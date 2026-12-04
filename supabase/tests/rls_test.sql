@@ -1,0 +1,147 @@
+-- RLS / privilege tests for Reps.
+--
+-- Works in two places:
+--  * Supabase SQL editor: paste the whole file and Run. It creates two fake
+--    users, tests everything as them, and ROLLS BACK at the end, so nothing is
+--    left behind. The last result row should say "ALL RLS TESTS PASSED".
+--    Any failure stops the script with an error saying what went wrong.
+--  * Locally: psql -v ON_ERROR_STOP=1 -f local_stub.sql -f ../migrations/0001_init.sql -f rls_test.sql
+--
+-- A = editor, B = normal user.
+
+begin;
+
+create function pg_temp.fails(q text) returns void language plpgsql as $$
+begin
+  begin execute q; exception when others then return; end;
+  raise exception 'EXPECTED FAILURE but it succeeded: %', q;
+end $$;
+
+create function pg_temp.eq(q text, expected bigint) returns void language plpgsql as $$
+declare got bigint;
+begin
+  execute q into got;
+  if got is distinct from expected then
+    raise exception 'EXPECTED % but got % for: %', expected, got, q;
+  end if;
+end $$;
+
+create function pg_temp.as_user(uid text) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', uid, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claim.sub', uid, true);
+  execute 'set local role authenticated';
+end $$;
+
+create function pg_temp.as_admin() returns void language plpgsql as $$
+begin
+  execute 'reset role';
+  perform set_config('request.jwt.claims', '', true);
+  perform set_config('request.jwt.claim.sub', '', true);
+end $$;
+
+-- Setup as admin: two users; the trigger must create their profiles.
+insert into auth.users (id, email) values
+  ('aaaaaaaa-0000-0000-0000-00000000000a', 'rls-test-editor@example.invalid'),
+  ('bbbbbbbb-0000-0000-0000-00000000000b', 'rls-test-user@example.invalid');
+select pg_temp.eq($q$select count(*) from public.profiles
+  where id in ('aaaaaaaa-0000-0000-0000-00000000000a', 'bbbbbbbb-0000-0000-0000-00000000000b')$q$, 2);
+update public.profiles set is_editor = true where id = 'aaaaaaaa-0000-0000-0000-00000000000a';
+
+-- anon (not logged in) can read nothing, but can call ping()
+set local role anon;
+select pg_temp.fails('select * from public.categories');
+select pg_temp.fails('select * from public.exercises');
+select pg_temp.fails('select * from public.trainings');
+select pg_temp.eq('select count(*) from (select public.ping()) x', 1);
+select pg_temp.as_admin();
+
+-- B (not an editor)
+select pg_temp.as_user('bbbbbbbb-0000-0000-0000-00000000000b');
+select pg_temp.eq('select count(*) from public.profiles', 1);          -- only own profile
+select pg_temp.eq('select count(*) from public.categories', 6);
+select pg_temp.eq('select public.is_editor()::int', 0);
+update public.profiles set colour_blind = true;
+select pg_temp.eq('select count(*) from public.profiles where colour_blind', 1);
+select pg_temp.fails('update public.profiles set is_editor = true');
+select pg_temp.fails($q$update public.categories set color = '#000000'$q$);
+select pg_temp.fails('delete from public.categories');
+select pg_temp.fails($q$insert into public.exercises (name, category_id) values ('RLS test nope', 1)$q$);
+select pg_temp.fails($q$insert into storage.objects (bucket_id, name) values ('exercise-images', 'rls-test-b.jpg')$q$);
+select pg_temp.as_admin();
+
+-- A (editor)
+select pg_temp.as_user('aaaaaaaa-0000-0000-0000-00000000000a');
+select pg_temp.eq('select public.is_editor()::int', 1);
+insert into public.exercises (name, category_id, measure)
+  select 'RLS test push-up', min(id), 'reps' from public.categories union all
+  select 'RLS test plank',   min(id), 'time' from public.categories;
+select pg_temp.eq($q$select count(*) from public.exercises
+  where name like 'RLS test %' and created_by = 'aaaaaaaa-0000-0000-0000-00000000000a'$q$, 2);
+select pg_temp.fails($q$insert into public.exercises (name, category_id, created_by)
+  select 'RLS test spoof', min(id), 'bbbbbbbb-0000-0000-0000-00000000000b' from public.categories$q$);
+select pg_temp.fails($q$insert into public.exercises (name, category_id, measure)
+  select 'RLS test bad', min(id), 'kg' from public.categories$q$);
+update public.exercises set name = 'RLS test push-ups' where name = 'RLS test push-up';
+select pg_temp.fails($q$update public.exercises set archived = true where name like 'RLS test %'$q$);
+select pg_temp.fails($q$delete from public.exercises where name like 'RLS test %'$q$);
+insert into storage.objects (bucket_id, name) values ('exercise-images', 'rls-test-a.jpg');
+select pg_temp.fails($q$insert into storage.objects (bucket_id, name) values ('some-other-bucket', 'rls-test-a.jpg')$q$);
+insert into public.trainings default values;                           -- A's own training
+select pg_temp.as_admin();
+
+-- B: trainings, items, sets, favourites
+select pg_temp.as_user('bbbbbbbb-0000-0000-0000-00000000000b');
+select pg_temp.eq($q$select count(*) from public.exercises where name like 'RLS test %'$q$, 2);
+update public.exercises set name = 'RLS test hacked';                  -- RLS: silently 0 rows
+select pg_temp.eq($q$select count(*) from public.exercises where name = 'RLS test hacked'$q$, 0);
+select pg_temp.eq($q$select count(*) from storage.objects where name = 'rls-test-a.jpg'$q$, 1);
+select pg_temp.eq('select count(*) from public.trainings', 0);         -- cannot see A's training
+insert into public.trainings default values;
+select set_config('rls_test.b_training', (select id::text from public.trainings), true);
+select pg_temp.fails('insert into public.trainings default values');  -- only one in progress
+select pg_temp.fails($q$insert into public.trainings (user_id) values ('aaaaaaaa-0000-0000-0000-00000000000a')$q$);
+insert into public.training_items (training_id, position, kind, exercise_id)
+  select t.id, 1, 'exercise', e.id from public.trainings t, public.exercises e where e.name = 'RLS test push-ups';
+insert into public.training_items (training_id, position, kind, break_seconds)
+  select id, 2, 'break', 90 from public.trainings;
+select pg_temp.fails($q$insert into public.training_items (training_id, position, kind)
+  select id, 3, 'break' from public.trainings$q$);                     -- break without duration
+insert into public.sets (item_id, position, value, weight_kg)
+  select id, 1, 12, 20.5 from public.training_items where kind = 'exercise';
+insert into public.favourites (exercise_id) select id from public.exercises where name = 'RLS test plank';
+update public.trainings set ended_at = now() + interval '1 hour', archived = true;
+select pg_temp.fails($q$update public.trainings set user_id = 'aaaaaaaa-0000-0000-0000-00000000000a'$q$);
+select pg_temp.fails('delete from public.trainings');
+delete from public.sets;                                               -- editing own training is allowed
+select pg_temp.eq('select count(*) from public.sets', 0);
+insert into public.sets (item_id, position, value)
+  select id, 1, 10 from public.training_items where kind = 'exercise';
+select pg_temp.as_admin();
+
+-- A cannot see or touch B's data
+select pg_temp.as_user('aaaaaaaa-0000-0000-0000-00000000000a');
+select pg_temp.eq('select count(*) from public.trainings', 1);         -- only A's own
+select pg_temp.eq('select count(*) from public.training_items', 0);
+select pg_temp.eq('select count(*) from public.sets', 0);
+select pg_temp.eq('select count(*) from public.favourites', 0);
+select pg_temp.eq('select count(*) from public.profiles', 1);
+select pg_temp.fails($q$insert into public.training_items (training_id, position, kind, break_seconds)
+  values (current_setting('rls_test.b_training')::bigint, 9, 'break', 10)$q$);
+update public.trainings set archived = true where id = current_setting('rls_test.b_training')::bigint;
+update public.sets set value = 999;
+delete from public.training_items;
+select pg_temp.as_admin();
+
+-- Verify as admin that B's data was untouched by A
+select pg_temp.eq($q$select count(*) from public.sets s join public.training_items i on i.id = s.item_id
+  where i.training_id = current_setting('rls_test.b_training')::bigint and s.value = 999$q$, 0);
+select pg_temp.eq($q$select count(*) from public.training_items
+  where training_id = current_setting('rls_test.b_training')::bigint$q$, 2);
+select pg_temp.eq($q$select count(*) from public.favourites
+  where user_id = 'bbbbbbbb-0000-0000-0000-00000000000b'$q$, 1);
+
+rollback;
+-- Only reached if nothing above failed.
+select 'ALL RLS TESTS PASSED' as result;

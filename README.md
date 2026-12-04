@@ -1,1 +1,63 @@
-# fit
+# Reps
+
+A small personal fitness tracker. Static site (plain HTML/CSS/JS, no build step) on
+GitHub Pages; Supabase (Postgres + Auth + Storage) as the backend. The browser
+talks to Supabase directly and Row Level Security protects all data.
+
+Live site: https://welko.github.io/fit/
+
+> The current page is only a setup check (log in, show profile + categories).
+> The real frontend comes later.
+
+## Layout
+
+| Path | What |
+| --- | --- |
+| `index.html`, `app.js`, `style.css` | Setup check page |
+| `config.js` | Supabase project URL + **publishable** key (public by design) |
+| `manifest.webmanifest`, `icons/` | Add-to-home-screen support |
+| `supabase/migrations/` | Database schema, RLS, storage bucket, seed data |
+| `supabase/tests/rls_test.sql` | RLS tests (runs in the SQL editor, rolls back) |
+| `.github/workflows/pages.yml` | Deploys the site on push to `main` |
+| `.github/workflows/keepalive.yml` | Daily ping so the free project is not paused |
+
+**Never commit the Supabase secret / `service_role` key.**
+
+## Auth
+
+- Login with a 6-digit email code (`signInWithOtp` + `verifyOtp`, type `email`), not
+  a magic link: an iPhone home-screen app has storage separate from Safari.
+- Sessions persist; log in once per device. "Log out" only logs out that device.
+- Public sign-ups are disabled; users are invited from the Supabase dashboard
+  (Authentication → Users → Invite user).
+- The built-in Supabase email sender only delivers to your organisation's team
+  members and has a very low hourly limit. Set up custom SMTP (e.g. Resend) before
+  inviting anyone else.
+
+## Roles
+
+- `profiles.is_editor`: can add/edit exercises and upload exercise images. Set only by
+  the admin: `update public.profiles set is_editor = true where id = (select id from auth.users where email = '...');`
+- `profiles.colour_blind`: the user's own setting.
+- Exercises are archived or deleted only by the admin, in the dashboard. Trainings
+  can be archived by their owner; only the admin deletes them.
+
+## Database changes
+
+Migrations live in `supabase/migrations/` and are run by hand in the Supabase SQL
+editor, in order. To test locally with a plain Postgres:
+
+```sh
+createdb reps_test
+psql -d reps_test -v ON_ERROR_STOP=1 -f supabase/tests/local_stub.sql \
+  -f supabase/migrations/0001_init.sql -f supabase/tests/rls_test.sql
+```
+
+`rls_test.sql` can also be pasted into the Supabase SQL editor: it uses fake users
+inside a transaction that is rolled back, and ends with `ALL RLS TESTS PASSED`.
+
+## Keep-alive
+
+Free Supabase projects are paused after about a week without database activity. The
+`keepalive` workflow calls `rpc/ping` daily with the publishable key. If it starts
+failing, restore the project in the dashboard.

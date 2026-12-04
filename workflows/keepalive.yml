@@ -1,0 +1,39 @@
+name: Keep Supabase awake
+
+# Free Supabase projects are paused after ~7 days without database activity.
+# This calls the tiny public.ping() function through the REST API once a day.
+on:
+  schedule:
+    - cron: '17 6 * * *'   # daily, 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  actions: write   # to re-enable this workflow (see last step)
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Ping Supabase
+        run: |
+          URL=$(sed -nE "s/.*supabaseUrl: *'([^']+)'.*/\1/p" config.js)
+          KEY=$(sed -nE "s/.*supabaseKey: *'([^']+)'.*/\1/p" config.js)
+          test -n "$URL" && test -n "$KEY"
+          for i in 1 2 3; do
+            if curl -fsS -X POST "$URL/rest/v1/rpc/ping" \
+                 -H "apikey: $KEY" -H "Content-Type: application/json" -d '{}'; then
+              echo; echo "Supabase answered."; exit 0
+            fi
+            sleep 30
+          done
+          echo "::error::Supabase did not answer. Is the project paused? Restore it from the dashboard."
+          exit 1
+      # GitHub disables scheduled workflows after 60 days without repo activity.
+      # Re-enabling via the API keeps this one running.
+      - name: Keep this workflow enabled
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/keepalive.yml/enable"

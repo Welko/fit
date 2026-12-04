@@ -1,0 +1,55 @@
+import { state, exerciseById } from './data/state.js';
+import { loggedSets } from './data/trainings.js';
+import { addDays, isoWeek, startOfWeek } from './dates.js';
+
+const WEEK = 6048e5;
+
+export const total = counts => Object.values(counts).reduce((a, b) => a + b, 0);
+
+export const exerciseItems = (training, exerciseId) =>
+  training.items.filter(item => item.kind === 'exercise' && (exerciseId === undefined || item.exerciseId === exerciseId));
+
+/** Logged sets per category id. */
+export function setsByCategory(trainings) {
+  const counts = {};
+  for (const item of trainings.flatMap(t => exerciseItems(t))) {
+    const sets = loggedSets(item).length;
+    const categoryId = exerciseById(item.exerciseId).categoryId;
+    if (sets) counts[categoryId] = (counts[categoryId] ?? 0) + sets;
+  }
+  return counts;
+}
+
+/** Sets of this exercise in the latest other training, shown as hints. */
+export function previousSets(exerciseId, trainingId) {
+  const previous = state.trainings.find(t => t.id !== trainingId && exerciseItems(t, exerciseId).length);
+  return previous ? exerciseItems(previous, exerciseId).flatMap(loggedSets) : [];
+}
+
+/**
+ * Weekly volume of one exercise: reps × kg if it was ever done with weight,
+ * otherwise total reps or seconds. `range` is 'year' or 'max'.
+ */
+export function weeklyVolume(exerciseId, range) {
+  const trainings = state.trainings.filter(t => exerciseItems(t, exerciseId).length);
+  const setsIn = training => exerciseItems(training, exerciseId).flatMap(loggedSets);
+  const weighted = trainings.flatMap(setsIn).some(set => set.weight > 0);
+  const volume = set => set.value * (weighted ? (set.weight ?? 0) : 1);
+
+  const thisWeek = startOfWeek(new Date());
+  const firstWeek = startOfWeek(new Date(Math.min(Date.now(), ...trainings.map(t => t.start))));
+  const weeks = range === 'year' ? 52 : Math.max(2, Math.round((thisWeek - firstWeek) / WEEK) + 1);
+
+  const rows = [];
+  for (let i = weeks - 1; i >= 0; i--) {
+    const from = addDays(thisWeek, -7 * i);
+    const to = addDays(from, 7);
+    const sets = trainings.filter(t => t.start >= from && t.start < to).flatMap(setsIn);
+    const value = sets.length ? sets.reduce((sum, set) => sum + volume(set), 0) : null;
+    rows.push({ from, week: isoWeek(from), value });
+  }
+
+  if (weighted) return { rows, unit: 'kg', label: 'Volume (reps × kg)' };
+  if (exerciseById(exerciseId).measure === 'time') return { rows, unit: 's', label: 'Total seconds' };
+  return { rows, unit: 'reps', label: 'Total reps' };
+}

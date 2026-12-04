@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Reps</title>
-  <meta name="theme-color" content="#2a9d8f">
+  <meta name="theme-color" content="#f4f4f1" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111213" media="(prefers-color-scheme: dark)">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -12,44 +13,18 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Reps">
-  <link rel="stylesheet" href="style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/screens.css">
 </head>
 <body>
-  <main>
-    <h1>Reps</h1>
-    <p class="muted">Setup check page. The real app comes later.</p>
-
-    <section id="loading">Loading…</section>
-
-    <form id="email-form" hidden>
-      <label for="email">Email</label>
-      <input id="email" type="email" autocomplete="email" required placeholder="you@example.com">
-      <button type="submit">Send code</button>
-    </form>
-
-    <form id="code-form" hidden>
-      <p>We sent a code to <strong id="code-email"></strong>.</p>
-      <label for="code">Code from the email</label>
-      <input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" required placeholder="123456">
-      <button type="submit">Log in</button>
-      <button type="button" id="back" class="link">Use a different email</button>
-    </form>
-
-    <section id="signed-in" hidden>
-      <dl>
-        <dt>Signed in as</dt><dd id="who"></dd>
-        <dt>Editor</dt><dd id="editor"></dd>
-      </dl>
-      <h2>Categories (from the database)</h2>
-      <ul id="categories"></ul>
-      <button type="button" id="logout">Log out</button>
-    </section>
-
-    <p id="message" role="status"></p>
-  </main>
+  <div id="app"><p class="loading">Loading…</p></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
   <script src="config.js"></script>
-  <script src="app.js"></script>
+  <script type="module" src="js/main.js"></script>
 </body>
 </html>

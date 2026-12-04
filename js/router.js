@@ -1,0 +1,49 @@
+// Screens are picked from the URL hash: #/history/2026-11, #/exercises/12, …
+// Each view module exports render(param) and optionally enter, mount,
+// actions (keyed by data-act), input, change and submit.
+import { state, currentTraining } from './data/state.js';
+import { liveBar, tickTimers } from './ui/parts.js';
+import * as login from './views/login.js';
+import * as home from './views/home.js';
+import * as history from './views/history.js';
+import * as detail from './views/detail.js';
+import * as progress from './views/progress.js';
+import * as exercises from './views/exercises.js';
+import * as exerciseEdit from './views/exercise-edit.js';
+import * as training from './views/training.js';
+import * as settings from './views/settings.js';
+
+const ROUTES = { '': home, history, trainings: detail, progress, exercises, training, settings };
+const app = document.getElementById('app');
+let current = login;
+
+export const currentView = () => current;
+
+function resolve() {
+  const [name = '', param = null] = location.hash.replace(/^#\/?/, '').split('/');
+  if (!state.user) return [login, null];
+  if (name === 'exercises' && param) return [exerciseEdit, param];
+  return [ROUTES[name] ?? home, param];
+}
+
+/** Renders the current screen again, keeping the scroll position. */
+export function refresh() {
+  const [view, param] = resolve();
+  current = view;
+  const showLiveBar = state.user && view !== training && currentTraining();
+  app.innerHTML = view.render(param) + (showLiveBar ? liveBar() : '');
+  view.mount?.(app, param);
+  tickTimers();
+}
+
+export function go(hash) {
+  if (location.hash === hash) refresh();
+  else location.hash = hash;
+}
+
+window.addEventListener('hashchange', () => {
+  const [view, param] = resolve();
+  view.enter?.(param);
+  refresh();
+  window.scrollTo(0, 0);
+});

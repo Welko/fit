@@ -1,0 +1,80 @@
+import { db } from './supabase.js';
+import { esc } from './dom.js';
+import { state, resetState } from './data/state.js';
+import { loadAll } from './data/load.js';
+import { flushSaves } from './data/queue.js';
+import { currentView, refresh } from './router.js';
+import { tickTimers } from './ui/parts.js';
+import { toastError } from './ui/toast.js';
+
+const app = document.getElementById('app');
+const RELOAD_AFTER_MS = 60_000;
+let started = false;
+
+/** Runs a view handler. Buttons stay disabled while an async handler works. */
+function run(handler, el, ev) {
+  if (!handler) return;
+  let result;
+  try {
+    result = handler(el, ev);
+  } catch (error) {
+    toastError(error);
+    return;
+  }
+  if (!(result instanceof Promise)) return;
+  const buttons = el.tagName === 'FORM' ? [...el.querySelectorAll('button')] : el.tagName === 'BUTTON' ? [el] : [];
+  buttons.forEach(b => { b.disabled = true; });
+  result.catch(toastError).finally(() => buttons.forEach(b => { b.disabled = false; }));
+}
+
+app.addEventListener('click', ev => {
+  const el = ev.target.closest('[data-act]');
+  if (el && !el.disabled) run(currentView().actions?.[el.dataset.act], el, ev);
+});
+app.addEventListener('input', ev => run(currentView().input, ev.target, ev));
+app.addEventListener('change', ev => run(currentView().change, ev.target, ev));
+app.addEventListener('submit', ev => {
+  ev.preventDefault();
+  run(currentView().submit, ev.target, ev);
+});
+
+async function load() {
+  app.innerHTML = '<p class="loading">Loading…</p>';
+  try {
+    await loadAll();
+    refresh();
+  } catch (error) {
+    console.error(error);
+    app.innerHTML = `<div class="empty"><p>Could not load your data.</p><p class="small">${esc(error.message)}</p>
+      <button class="btn" id="retry">Try again</button></div>`;
+    document.getElementById('retry').onclick = load;
+  }
+}
+
+async function onSession(session) {
+  const user = session?.user ?? null;
+  if (started && user?.id === state.user?.id) return;
+  started = true;
+  resetState();
+  state.user = user;
+  if (user) await load();
+  else refresh();
+}
+
+// Supabase advises not to call it from inside this callback, hence setTimeout.
+db.auth.onAuthStateChange((_event, session) => setTimeout(() => onSession(session), 0));
+
+// Save before the phone suspends the app; reload when it comes back later.
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden) {
+    hiddenAt = Date.now();
+    flushSaves();
+    return;
+  }
+  if (!state.user || Date.now() - hiddenAt < RELOAD_AFTER_MS) return;
+  await flushSaves();
+  loadAll().then(refresh, console.warn);
+});
+
+setInterval(tickTimers, 1000);

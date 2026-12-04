@@ -1,0 +1,77 @@
+import { esc } from '../dom.js';
+import { icon } from '../icons.js';
+import { fmtDay, fmtTime } from '../format.js';
+import { monthKey } from '../dates.js';
+import { state, currentTraining, exerciseById, trainingById } from '../data/state.js';
+import { archiveTraining, resumeTraining } from '../data/trainings.js';
+import { setsByCategory } from '../stats.js';
+import { categoryChip, countChips, thumb, topBar } from '../ui/parts.js';
+import { confirmDialog } from '../ui/dialog.js';
+import { go } from '../router.js';
+
+const quote = note => (note ? `<div class="small mute quote">“${esc(note)}”</div>` : '');
+
+function breakLine(item) {
+  const length = item.breakStartedAt ? 'running' : `${Math.round(item.breakSeconds / 60)} min`;
+  return `<div class="detail-ex brk-line mute small">${icon('pause', 14)} Break · ${length}${item.note ? ` · “${esc(item.note)}”` : ''}</div>`;
+}
+
+function exerciseBlock(item) {
+  const exercise = exerciseById(item.exerciseId);
+  const unit = exercise.measure === 'time' ? 's' : 'reps';
+  const sets = item.sets.filter(set => set.value !== null).map((set, i) => `<div>
+      <span class="mute">${i + 1}</span>
+      <b>${set.value}</b><span class="mute">${unit}</span>
+      <b>${set.weight ?? ''}</b><span class="mute">${set.weight === null ? '' : 'kg'}</span>
+    </div>`);
+  return `<div class="detail-ex">
+    <div class="head">${thumb(exercise)}<div><div class="name">${esc(exercise.name)}</div>${categoryChip(exercise.categoryId)}</div></div>
+    <div class="sl">${sets.join('')}</div>
+    ${quote(item.note)}
+  </div>`;
+}
+
+function actionsRow(training) {
+  const isLatest = state.trainings[0] === training;
+  const canResume = isLatest && training.end !== null;
+  const blocked = canResume && currentTraining();
+  return `<div class="detail-actions">
+    ${canResume ? `<button class="btn ink" data-act="resume" data-id="${training.id}" ${blocked ? 'disabled' : ''}>Resume</button>` : ''}
+    <button class="btn" data-act="archive" data-id="${training.id}">Archive</button>
+    ${blocked ? '<span class="small mute">Finish the current training to resume this one</span>' : ''}
+  </div>`;
+}
+
+export function render(param) {
+  const training = trainingById(Number(param));
+  if (!training) return `${topBar('Training', '#/history')}<p class="mute">This training is not available.</p>`;
+
+  const minutes = training.end && Math.round((training.end - training.start) / 6e4);
+  const times = training.end ? `${fmtTime(training.start)} – ${fmtTime(training.end)} · ${minutes} min` : `${fmtTime(training.start)} – in progress`;
+  const body = training.items.map(item => (item.kind === 'break' ? breakLine(item) : exerciseBlock(item)));
+
+  return `${topBar(fmtDay(training.start), `#/history/${monthKey(new Date(training.start))}`)}
+    <div class="dhead">
+      <div class="mute small">${times}</div>
+      ${countChips(setsByCategory([training]))}
+    </div>
+    ${body.join('')}
+    ${actionsRow(training)}`;
+}
+
+export const actions = {
+  async resume(el) {
+    await resumeTraining(trainingById(Number(el.dataset.id)));
+    go('#/training');
+  },
+  async archive(el) {
+    const ok = await confirmDialog({
+      title: 'Archive this training?',
+      text: 'It will be hidden from the app. Only the database admin can delete it.',
+      ok: 'Archive',
+    });
+    if (!ok) return;
+    await archiveTraining(trainingById(Number(el.dataset.id)));
+    go('#/history');
+  },
+};

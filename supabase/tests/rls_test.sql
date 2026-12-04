@@ -5,7 +5,7 @@
 --    users, tests everything as them, and ROLLS BACK at the end, so nothing is
 --    left behind. The last result row should say "ALL RLS TESTS PASSED".
 --    Any failure stops the script with an error saying what went wrong.
---  * Locally: psql -v ON_ERROR_STOP=1 -f local_stub.sql -f ../migrations/0001_init.sql -f rls_test.sql
+--  * Locally: psql -v ON_ERROR_STOP=1 -f local_stub.sql -f ../migrations/0001_init.sql -f ../migrations/0002_break_started_at.sql -f rls_test.sql
 --
 -- A = editor, B = normal user.
 
@@ -108,6 +108,12 @@ insert into public.training_items (training_id, position, kind, break_seconds)
   select id, 2, 'break', 90 from public.trainings;
 select pg_temp.fails($q$insert into public.training_items (training_id, position, kind)
   select id, 3, 'break' from public.trainings$q$);                     -- break without duration
+insert into public.training_items (training_id, position, kind, break_started_at)
+  select id, 3, 'break', now() from public.trainings;                  -- running break
+update public.training_items set break_seconds = 60, break_started_at = null where position = 3;
+select pg_temp.fails($q$insert into public.training_items (training_id, position, kind, exercise_id, break_started_at)
+  select t.id, 4, 'exercise', e.id, now() from public.trainings t, public.exercises e
+  where e.name = 'RLS test push-ups'$q$);                              -- exercise with a break time
 insert into public.sets (item_id, position, value, weight_kg)
   select id, 1, 12, 20.5 from public.training_items where kind = 'exercise';
 insert into public.favourites (exercise_id) select id from public.exercises where name = 'RLS test plank';
@@ -138,7 +144,7 @@ select pg_temp.as_admin();
 select pg_temp.eq($q$select count(*) from public.sets s join public.training_items i on i.id = s.item_id
   where i.training_id = current_setting('rls_test.b_training')::bigint and s.value = 999$q$, 0);
 select pg_temp.eq($q$select count(*) from public.training_items
-  where training_id = current_setting('rls_test.b_training')::bigint$q$, 2);
+  where training_id = current_setting('rls_test.b_training')::bigint$q$, 3);
 select pg_temp.eq($q$select count(*) from public.favourites
   where user_id = 'bbbbbbbb-0000-0000-0000-00000000000b'$q$, 1);
 

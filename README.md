@@ -6,14 +6,16 @@ talks to Supabase directly and Row Level Security protects all data.
 
 Live site: https://welko.github.io/fit/
 
-> The current page is only a setup check (log in, show profile + categories).
-> The real frontend comes later.
-
 ## Layout
 
 | Path | What |
 | --- | --- |
-| `index.html`, `app.js`, `style.css` | Setup check page |
+| `index.html` | Page shell; loads supabase-js, `config.js` and `js/main.js` |
+| `js/main.js`, `js/router.js` | Start-up, login state, screen routing (`#/history`, …) |
+| `js/views/` | One module per screen |
+| `js/data/` | Loading and saving through Supabase |
+| `js/ui/` | Shared pieces: dialogs, exercise grid, chart, toast |
+| `css/` | Styles: base, shared components, screens |
 | `config.js` | Supabase project URL + **publishable** key (public by design) |
 | `manifest.webmanifest`, `icons/` | Add-to-home-screen support |
 | `supabase/migrations/` | Database schema, RLS, storage bucket, seed data |
@@ -50,7 +52,8 @@ editor, in order. To test locally with a plain Postgres:
 ```sh
 createdb reps_test
 psql -d reps_test -v ON_ERROR_STOP=1 -f supabase/tests/local_stub.sql \
-  -f supabase/migrations/0001_init.sql -f supabase/tests/rls_test.sql
+  -f supabase/migrations/0001_init.sql -f supabase/migrations/0002_break_started_at.sql \
+  -f supabase/tests/rls_test.sql
 ```
 
 `rls_test.sql` can also be pasted into the Supabase SQL editor: it uses fake users

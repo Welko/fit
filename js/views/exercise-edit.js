@@ -51,12 +51,13 @@ export function render(param) {
 
   return `${topBar(title, '#/exercises', star)}
     <label class="imgbox">${photo}${photoPicker}</label>
+    ${editable ? '<p class="hint img-hint">Photos are cropped square and saved as a 256 px JPEG</p>' : ''}
     <label class="field">Name
       <input data-field="name" value="${esc(d.name)}" placeholder="e.g. Cable fly" autocomplete="off" maxlength="100" ${disabled}>
     </label>
     <div class="field">Category<div class="catpick">${categories.join('')}</div></div>
     <div class="field">Measured in<div class="seg2">${measure('reps', 'Reps')}${measure('time', 'Seconds')}</div></div>
-    ${editable ? '<button class="btn ink wide" data-act="save">Save</button><p class="hint">Photos are cropped square and saved as a 256 px JPEG</p>' : ''}`;
+    ${editable ? '<button class="btn ink wide" data-act="save">Save</button>' : ''}`;
 }
 
 export function input(el) {

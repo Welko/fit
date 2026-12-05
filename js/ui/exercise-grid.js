@@ -6,15 +6,20 @@ import { openSheet } from './dialog.js';
 
 /**
  * Favourites first, then all exercises by category.
- * Tiles are links when `href` is given, otherwise buttons with data-pick.
+ * Tiles are links when `href` is given, buttons with data-pick when `pick`
+ * is set, otherwise plain. `stars` adds a favourite toggle to each tile.
  */
-export function exerciseGrid({ href = null, selected = null } = {}) {
+export function exerciseGrid({ href = null, selected = null, pick = false, stars = false } = {}) {
   const tile = exercise => {
     const inner = `${thumb(exercise)}<span>${esc(exercise.name)}</span>`;
-    const target = href
-      ? `<a href="${href(exercise)}">${inner}</a>`
-      : `<button data-pick="${exercise.id}">${inner}</button>`;
-    return `<div class="pick${exercise.id === selected ? ' on' : ''}">${target}</div>`;
+    const target = href ? `<a href="${href(exercise)}">${inner}</a>`
+      : pick ? `<button data-pick="${exercise.id}">${inner}</button>`
+      : `<div>${inner}</div>`;
+    const fav = state.favourites.has(exercise.id);
+    const star = stars
+      ? `<button class="tstar${fav ? ' on' : ''}" data-act="favourite" data-id="${exercise.id}" aria-pressed="${fav}" aria-label="Favourite ${esc(exercise.name)}">${icon('star', 18)}</button>`
+      : '';
+    return `<div class="pick${exercise.id === selected ? ' on' : ''}">${target}${star}</div>`;
   };
   const grid = list => `<div class="grid4">${list.map(tile).join('')}</div>`;
 
@@ -37,7 +42,7 @@ export function exerciseGrid({ href = null, selected = null } = {}) {
 /** Resolves with the picked exercise id, or null if the sheet was dismissed. */
 export function pickExercise() {
   return new Promise(resolve => {
-    openSheet('Add exercise', exerciseGrid(), {
+    openSheet('Add exercise', exerciseGrid({ pick: true }), {
       onClick(ev, close) {
         const tile = ev.target.closest('[data-pick]');
         if (tile) close(Number(tile.dataset.pick));

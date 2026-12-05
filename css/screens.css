@@ -114,3 +114,5 @@ a.hday:hover { background: var(--field); }
 .swatches i { flex: 1; height: 10px; border-radius: 3px; background: var(--c); }
 .account { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
 .account .who { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.prog-head + .metric { margin-top: 12px; }
+.img-hint { margin: -8px 0 18px; }

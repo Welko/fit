@@ -27,10 +27,11 @@ export function previousSets(exerciseId, trainingId) {
 }
 
 /**
- * Weekly volume of one exercise: reps × kg if it was ever done with weight,
- * otherwise total reps or seconds. `range` is 'year' or 'max'.
+ * One value per week for one exercise. `range` is 'year' or 'max'.
+ * metric 'max': heaviest weight, or the best single set if never weighted.
+ * metric 'volume': reps × kg, or total reps or seconds if never weighted.
  */
-export function weeklyVolume(exerciseId, range) {
+export function weeklySeries(exerciseId, range, metric) {
   const trainings = state.trainings.filter(t => exerciseItems(t, exerciseId).length);
   const setsIn = training => exerciseItems(training, exerciseId).flatMap(loggedSets);
   const weighted = trainings.flatMap(setsIn).some(set => set.weight > 0);
@@ -45,11 +46,14 @@ export function weeklyVolume(exerciseId, range) {
     const from = addDays(thisWeek, -7 * i);
     const to = addDays(from, 7);
     const sets = trainings.filter(t => t.start >= from && t.start < to).flatMap(setsIn);
-    const value = sets.length ? sets.reduce((sum, set) => sum + volume(set), 0) : null;
+    const value = !sets.length ? null
+      : metric === 'max' ? Math.max(...sets.map(set => (weighted ? (set.weight ?? 0) : set.value)))
+      : sets.reduce((sum, set) => sum + volume(set), 0);
     rows.push({ from, week: isoWeek(from), value });
   }
 
-  if (weighted) return { rows, unit: 'kg', label: 'Volume (reps × kg)' };
-  if (exerciseById(exerciseId).measure === 'time') return { rows, unit: 's', label: 'Total seconds' };
-  return { rows, unit: 'reps', label: 'Total reps' };
+  const max = metric === 'max';
+  if (weighted) return { rows, unit: 'kg', label: max ? 'Max weight' : 'Volume (reps × kg)' };
+  if (exerciseById(exerciseId).measure === 'time') return { rows, unit: 's', label: max ? 'Longest set' : 'Total seconds' };
+  return { rows, unit: 'reps', label: max ? 'Most reps in a set' : 'Total reps' };
 }

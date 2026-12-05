@@ -58,7 +58,7 @@ export function render() {
     </section>
     <button class="big" data-act="start">${currentTraining() ? 'Continue' : 'Start'} training ${icon('chev', 28)}</button>
     <a class="sec" href="#/exercises">
-      <span>${state.profile.isEditor ? 'Edit exercises' : 'Exercises'}</span>
+      <span>${state.profile.isEditor ? 'Edit exercises' : 'Browse exercises'}</span>
       <span>${visibleExercises().length} ›</span>
     </a>`;
 }

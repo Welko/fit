@@ -9,6 +9,12 @@ const nextPosition = list => Math.max(0, ...list.map(x => x.position)) + 1;
 export const isRunningBreak = item => item.kind === 'break' && item.breakStartedAt !== null;
 export const loggedSets = item => item.sets.filter(set => set.value !== null);
 
+/** Set numbers for a list of sets; null for a set that continues the one before. */
+export function setNumbers(sets) {
+  let n = 0;
+  return sets.map((set, i) => (i > 0 && set.continues ? null : ++n));
+}
+
 // Trainings
 
 /** Starts a training, or picks up the one already running on another device. */
@@ -119,7 +125,7 @@ export function removeItem(training, item) {
 // Sets. Only sets with reps or seconds are stored.
 
 export function addSet(item) {
-  const set = { id: null, position: nextPosition(item.sets), value: null, weight: null };
+  const set = { id: null, position: nextPosition(item.sets), value: null, weight: null, continues: false };
   item.sets.push(set);
   return set;
 }
@@ -131,7 +137,7 @@ export function saveSet(item, set) {
       set.id = null;
       return;
     }
-    const fields = { value: set.value, weight_kg: set.weight };
+    const fields = { value: set.value, weight_kg: set.weight, continues: set.continues };
     if (set.id) {
       must(await db.from('sets').update(fields).eq('id', set.id));
     } else {

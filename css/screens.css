@@ -116,3 +116,4 @@ a.hday:hover { background: var(--field); }
 .account .who { flex: 1; overflow: hidden; text-overflow: ellipsis; }
 .prog-head + .metric { margin-top: 12px; }
 .img-hint { margin: -8px 0 18px; }
+.set button.i { align-self: stretch; min-height: 40px; border-radius: 10px; }

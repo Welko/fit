@@ -3,7 +3,7 @@ import { icon } from '../icons.js';
 import { fmtDay, fmtTime } from '../format.js';
 import { monthKey } from '../dates.js';
 import { state, currentTraining, exerciseById, trainingById } from '../data/state.js';
-import { archiveTraining, resumeTraining } from '../data/trainings.js';
+import { archiveTraining, loggedSets, resumeTraining, setNumbers } from '../data/trainings.js';
 import { setsByCategory } from '../stats.js';
 import { categoryChip, countChips, thumb, topBar } from '../ui/parts.js';
 import { confirmDialog } from '../ui/dialog.js';
@@ -19,8 +19,10 @@ function breakLine(item) {
 function exerciseBlock(item) {
   const exercise = exerciseById(item.exerciseId);
   const unit = exercise.measure === 'time' ? 's' : 'reps';
-  const sets = item.sets.filter(set => set.value !== null).map((set, i) => `<div>
-      <span class="mute">${i + 1}</span>
+  const logged = loggedSets(item);
+  const numbers = setNumbers(logged);
+  const sets = logged.map((set, i) => `<div>
+      <span class="mute">${numbers[i] ?? ''}</span>
       <b>${set.value}</b><span class="mute">${unit}</span>
       <b>${set.weight ?? ''}</b><span class="mute">${set.weight === null ? '' : 'kg'}</span>
     </div>`);

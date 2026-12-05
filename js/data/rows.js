@@ -2,7 +2,7 @@
 
 export const EXERCISE_COLUMNS = 'id, name, category_id, measure, image_path, archived';
 export const ITEM_COLUMNS = 'id, position, kind, exercise_id, break_seconds, break_started_at, note';
-export const SET_COLUMNS = 'id, position, value, weight_kg';
+export const SET_COLUMNS = 'id, position, value, weight_kg, continues';
 export const TRAINING_COLUMNS = `id, started_at, ended_at, note, training_items(${ITEM_COLUMNS}, sets(${SET_COLUMNS}))`;
 
 export const toMs = timestamp => (timestamp ? Date.parse(timestamp) : null);
@@ -31,6 +31,7 @@ export const toSet = row => ({
   position: row.position,
   value: row.value,
   weight: row.weight_kg === null ? null : Number(row.weight_kg),
+  continues: row.continues,
 });
 
 export const toItem = row => ({

@@ -3,7 +3,7 @@ import { icon } from '../icons.js';
 import { fmtTime, fmtTimeInput, parseNumber, withTime } from '../format.js';
 import { currentTraining, exerciseById } from '../data/state.js';
 import {
-  addExercise, addSet, endBreaks, finishTraining, isRunningBreak,
+  addExercise, addSet, endBreaks, finishTraining, isRunningBreak, setNumbers,
   removeItem, removeSet, saveItem, saveSet, saveStart, saveTrainingNote, startBreak,
 } from '../data/trainings.js';
 import { previousSets } from '../stats.js';
@@ -14,7 +14,8 @@ import { toast } from '../ui/toast.js';
 import { go, refresh } from '../router.js';
 
 // Every exercise shows its sets plus one empty row. Typing into the empty
-// row turns it into a set and adds a new empty row below.
+// row turns it into a set and adds a new empty row below. Tapping a set's
+// number (not the first) marks it as continuing the set before: it loses its number.
 
 let plannedEnd = null; // { trainingId, ms }: end time typed in before finishing
 
@@ -35,9 +36,13 @@ function setRow(training, item, k, i) {
   const hints = previousSets(exercise.id, training.id);
   const hint = hints[i] ?? hints.at(-1);
   const set = item.sets[i];
+  const number = set ? setNumbers(item.sets)[i] ?? '' : '';
   const field = name => `data-k="${k}" data-i="${i}" data-field="${name}"`;
+  const numberCell = set && i > 0
+    ? `<button class="num i" data-act="continues" data-k="${k}" data-i="${i}" aria-pressed="${set.continues}" aria-label="Continues the set before">${number}</button>`
+    : `<span class="num i">${number}</span>`;
   return `<div class="set">
-    <span class="num i">${set ? i + 1 : ''}</span>
+    ${numberCell}
     <input inputmode="numeric" ${field('value')} value="${set?.value ?? ''}" placeholder="${hint?.value ?? ''}" aria-label="Set ${i + 1} ${unit}">
     <span class="u">${unit}</span>
     <input inputmode="decimal" ${field('weight')} value="${set?.weight ?? ''}" placeholder="${hint?.weight ?? ''}" aria-label="Set ${i + 1} weight">
@@ -97,6 +102,13 @@ export function render() {
     </div>`;
 }
 
+/** The number cell of row i, taken from a freshly rendered row. */
+function numberOnly(item, k, i) {
+  const tmp = document.createElement('div');
+  tmp.innerHTML = setRow(currentTraining(), item, k, i);
+  return tmp.querySelector('.i').outerHTML;
+}
+
 function editSet(item, el) {
   const i = Number(el.dataset.i);
   const row = el.closest('.set');
@@ -106,7 +118,7 @@ function editSet(item, el) {
   if (!set) {
     if (!el.value.trim()) return;
     set = addSet(item);
-    row.querySelector('.i').textContent = i + 1;
+    row.querySelector('.i').outerHTML = numberOnly(item, el.dataset.k, i);
     row.insertAdjacentHTML('afterend', setRow(currentTraining(), item, el.dataset.k, i + 1));
     el.closest('.ex').querySelector('[data-act="remove"]')?.remove();
   }
@@ -119,7 +131,7 @@ function editSet(item, el) {
     // The emptied last set becomes the empty row again.
     removeSet(item, set);
     row.nextElementSibling.remove();
-    row.querySelector('.i').textContent = '';
+    row.querySelector('.i').outerHTML = '<span class="num i"></span>';
   } else {
     saveSet(item, set);
   }
@@ -203,6 +215,14 @@ export const actions = {
       saveItem(item);
       refresh();
     }
+  },
+  continues(el) {
+    const item = itemOf(el);
+    const set = item.sets[Number(el.dataset.i)];
+    if (!set) return;
+    set.continues = !set.continues;
+    saveSet(item, set);
+    refresh();
   },
   remove(el) {
     removeItem(currentTraining(), itemOf(el));

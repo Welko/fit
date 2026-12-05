@@ -1,5 +1,5 @@
 import { state, exerciseById } from './data/state.js';
-import { loggedSets } from './data/trainings.js';
+import { loggedSets, setNumbers } from './data/trainings.js';
 import { addDays, isoWeek, startOfWeek } from './dates.js';
 
 const WEEK = 6048e5;
@@ -13,7 +13,7 @@ export const exerciseItems = (training, exerciseId) =>
 export function setsByCategory(trainings) {
   const counts = {};
   for (const item of trainings.flatMap(t => exerciseItems(t))) {
-    const sets = loggedSets(item).length;
+    const sets = setNumbers(loggedSets(item)).filter(n => n !== null).length;
     const categoryId = exerciseById(item.exerciseId).categoryId;
     if (sets) counts[categoryId] = (counts[categoryId] ?? 0) + sets;
   }

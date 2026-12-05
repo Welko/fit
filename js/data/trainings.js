@@ -22,6 +22,20 @@ export async function startTraining() {
   return training;
 }
 
+// The note gets its own save queue so it never replaces a pending start-time save.
+const noteKeys = new WeakMap();
+const noteKey = training => {
+  if (!noteKeys.has(training)) noteKeys.set(training, {});
+  return noteKeys.get(training);
+};
+
+export function saveTrainingNote(training) {
+  const note = training.note?.trim() || null;
+  saveLater(noteKey(training), async () => {
+    must(await db.from('trainings').update({ note }).eq('id', training.id));
+  });
+}
+
 export function saveStart(training) {
   saveLater(training, async () => {
     must(await db.from('trainings').update({ started_at: toIso(training.start) }).eq('id', training.id));

@@ -4,7 +4,7 @@ import { fmtTime, fmtTimeInput, parseNumber, withTime } from '../format.js';
 import { currentTraining, exerciseById } from '../data/state.js';
 import {
   addExercise, addSet, endBreaks, finishTraining, isRunningBreak,
-  removeItem, removeSet, saveItem, saveSet, saveStart, startBreak,
+  removeItem, removeSet, saveItem, saveSet, saveStart, saveTrainingNote, startBreak,
 } from '../data/trainings.js';
 import { previousSets } from '../stats.js';
 import { categoryChip, thumb, timer, topBar } from '../ui/parts.js';
@@ -87,6 +87,7 @@ export function render() {
         <label>Start<input type="time" data-field="start" value="${fmtTimeInput(training.start)}"></label>
         <label>End<input type="time" data-field="end" value="${end}"></label>
       </div>
+      <input class="note" data-field="trainingNote" value="${esc(training.note ?? '')}" placeholder="Training note" maxlength="1000">
     </div>
     ${items.join('') || '<div class="card empty">Add your first exercise to get going.</div>'}
     <div class="dock">
@@ -125,6 +126,12 @@ function editSet(item, el) {
 }
 
 export function input(el) {
+  if (el.dataset.field === 'trainingNote') {
+    const training = currentTraining();
+    training.note = el.value;
+    saveTrainingNote(training);
+    return;
+  }
   const item = itemOf(el);
   if (!item) return;
   const field = el.dataset.field;

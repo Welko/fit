@@ -54,6 +54,7 @@ export function render(param) {
     <div class="dhead">
       <div class="mute small">${times}</div>
       ${countChips(setsByCategory([training]))}
+      ${quote(training.note)}
     </div>
     ${body.join('')}
     ${actionsRow(training)}`;

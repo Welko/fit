@@ -116,4 +116,6 @@ a.hday:hover { background: var(--field); }
 .account .who { flex: 1; overflow: hidden; text-overflow: ellipsis; }
 .prog-head + .metric { margin-top: 12px; }
 .img-hint { margin: -8px 0 18px; }
-.set button.i { align-self: stretch; min-height: 40px; border-radius: 10px; }
+.set button.i { position: relative; align-self: stretch; min-height: 40px; border-radius: 10px; touch-action: manipulation; }
+/* A blank number (a continuation) is easy to miss, so the tap area reaches the card edge and the input. */
+.set button.i::before { content: ''; position: absolute; inset: -3px -6px -3px -12px; }

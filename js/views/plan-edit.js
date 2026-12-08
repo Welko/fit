@@ -1,0 +1,168 @@
+import { esc } from '../dom.js';
+import { icon } from '../icons.js';
+import { initials, parseNumber } from '../format.js';
+import { state, exerciseById, planById } from '../data/state.js';
+import { deletePlan, planToJson, savePlan } from '../data/plans.js';
+import { categoryChip, planThumb, thumb, topBar } from '../ui/parts.js';
+import { pickExercise } from '../ui/exercise-grid.js';
+import { confirmDialog } from '../ui/dialog.js';
+import { toast } from '../ui/toast.js';
+import { go, refresh } from '../router.js';
+
+const GREY = '#686a6e';
+let draft = null; // unsaved edits of the plan on screen
+
+function draftFor(param) {
+  if (draft?.param === param) return draft;
+  const plan = param === 'new' ? null : planById(Number(param));
+  draft = {
+    param,
+    found: param === 'new' || Boolean(plan),
+    id: plan?.id ?? null,
+    name: plan?.name ?? '',
+    abbr: plan?.abbr ?? '',
+    abbrTyped: Boolean(plan), // until typed, the abbreviation follows the name
+    color: plan?.color ?? state.categories[0]?.color ?? GREY,
+    note: plan?.note ?? '',
+    items: (plan?.items ?? []).map(item => ({ ...item })),
+  };
+  return draft;
+}
+
+export function enter() {
+  draft = null;
+}
+
+const numberField = (k, name, label, value) => `<label>${label}
+  <input inputmode="${name === 'weight' ? 'decimal' : 'numeric'}" data-k="${k}" data-field="${name}" value="${value ?? ''}"></label>`;
+
+function itemRow(item, k, count) {
+  const exercise = exerciseById(item.exerciseId);
+  const unit = exercise.measure === 'time' ? 'Seconds' : 'Reps';
+  return `<div class="pitem">
+    <div class="ex-h">${thumb(exercise)}<div class="meta"><div class="name">${esc(exercise.name)}</div>${categoryChip(exercise.categoryId)}</div>
+      <button class="ic" data-act="move" data-k="${k}" data-by="-1" aria-label="Move up" ${k === 0 ? 'disabled' : ''}>${icon('up')}</button>
+      <button class="ic" data-act="move" data-k="${k}" data-by="1" aria-label="Move down" ${k === count - 1 ? 'disabled' : ''}>${icon('down')}</button>
+      <button class="ic" data-act="removeItem" data-k="${k}" aria-label="Remove">${icon('x')}</button>
+    </div>
+    <div class="tgt">
+      ${numberField(k, 'sets', 'Sets', item.sets)}
+      ${numberField(k, 'min', `${unit} from`, item.min)}
+      ${numberField(k, 'max', 'to', item.max)}
+      ${numberField(k, 'weight', 'kg', item.weight)}
+    </div>
+    <input class="note" data-k="${k}" data-field="itemNote" value="${esc(item.note ?? '')}" placeholder="Note, e.g. per arm, alternate with next" maxlength="200">
+  </div>`;
+}
+
+export function render(param) {
+  const d = draftFor(param);
+  if (!d.found) return `${topBar('Plan', '#/plans')}<p class="mute">Plan not found.</p>`;
+  const colors = [...new Set([...state.categories.map(c => c.color), GREY])];
+  const swatches = colors.map(c => `<button class="swatch${c === d.color ? ' on' : ''}" style="--c:${c}" data-act="color" data-color="${c}" aria-label="Colour ${c}"></button>`);
+  const exportButton = d.id ? `<button class="ic" data-act="export" aria-label="Export">${icon('share')}</button>` : '';
+
+  return `${topBar(d.id ? 'Edit plan' : 'New plan', '#/plans', exportButton)}
+    <div class="phead">
+      <div class="pthumb">${planThumb(d, { large: true })}</div>
+      <div>
+        <label class="field">Name<input data-field="name" value="${esc(d.name)}" placeholder="e.g. Gym A" maxlength="60" autocomplete="off"></label>
+        <label class="field">Abbreviation<input class="abbr" data-field="abbr" value="${esc(d.abbr)}" maxlength="2" autocomplete="off"></label>
+      </div>
+    </div>
+    <div class="field">Colour<div class="swatch-row">${swatches.join('')}</div></div>
+    <label class="field">Notes<textarea data-field="note" rows="3" maxlength="1000" placeholder="Warm-up, setup, …">${esc(d.note)}</textarea></label>
+    <div class="field">Exercises</div>
+    ${d.items.map((item, k) => itemRow(item, k, d.items.length)).join('')}
+    <button class="btn wide" data-act="addItem">${icon('plus', 18)} Add exercise</button>
+    <button class="btn ink wide save" data-act="save">Save</button>
+    ${d.id ? '<button class="btn wide danger" data-act="delete">Delete plan</button>' : ''}`;
+}
+
+export function input(el) {
+  const field = el.dataset.field;
+  if (field === 'name') {
+    draft.name = el.value;
+    if (!draft.abbrTyped) {
+      draft.abbr = initials(el.value);
+      el.closest('#app').querySelector('.abbr').value = draft.abbr;
+      el.closest('#app').querySelector('.pthumb').innerHTML = planThumb(draft, { large: true });
+    }
+  } else if (field === 'abbr') {
+    draft.abbr = el.value.toUpperCase();
+    draft.abbrTyped = true;
+    el.closest('#app').querySelector('.pthumb').innerHTML = planThumb(draft, { large: true });
+  } else if (field === 'note') {
+    draft.note = el.value;
+  } else if (field === 'itemNote') {
+    draft.items[Number(el.dataset.k)].note = el.value;
+  } else if (['sets', 'min', 'max', 'weight'].includes(field)) {
+    const n = parseNumber(el.value);
+    draft.items[Number(el.dataset.k)][field] = n === null ? null : field === 'weight' ? n : Math.round(n);
+  }
+}
+
+export const actions = {
+  color(el) {
+    draft.color = el.dataset.color;
+    refresh();
+  },
+  async addItem() {
+    const exerciseId = await pickExercise();
+    if (exerciseId === null) return;
+    draft.items.push({ exerciseId, sets: null, min: null, max: null, weight: null, note: null });
+    refresh();
+    window.scrollTo(0, document.body.scrollHeight);
+  },
+  move(el) {
+    const k = Number(el.dataset.k);
+    const to = k + Number(el.dataset.by);
+    [draft.items[k], draft.items[to]] = [draft.items[to], draft.items[k]];
+    refresh();
+  },
+  removeItem(el) {
+    draft.items.splice(Number(el.dataset.k), 1);
+    refresh();
+  },
+  async save() {
+    const name = draft.name.trim();
+    if (!name) return toast('Give the plan a name.');
+    if (!draft.abbr.trim()) return toast('Give the plan an abbreviation.');
+    const bad = draft.items.find(i => i.min !== null && i.max !== null && i.max < i.min);
+    if (bad) return toast(`${exerciseById(bad.exerciseId).name}: “to” is smaller than “from”.`);
+    await savePlan({ ...draft, name, abbr: draft.abbr.trim() });
+    draft = null;
+    go('#/plans');
+  },
+  async delete() {
+    const plan = planById(draft.id);
+    const ok = await confirmDialog({
+      title: `Delete “${plan.name}”?`,
+      text: 'Trainings that followed it are kept. Export it first if you may want it back.',
+      ok: 'Delete',
+    });
+    if (!ok) return;
+    await deletePlan(plan);
+    draft = null;
+    go('#/plans');
+  },
+  async export() {
+    const plan = planById(draft.id);
+    const name = `${plan.name.replace(/[^\w -]+/g, '').trim() || 'plan'}.json`;
+    const file = new File([JSON.stringify(planToJson(plan), null, 2)], name, { type: 'application/json' });
+    // On a phone the share sheet can save to Files or send the plan on.
+    if (navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file] });
+      } catch (error) {
+        if (error.name !== 'AbortError') throw error;
+      }
+      return;
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(file);
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  },
+};

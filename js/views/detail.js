@@ -2,7 +2,7 @@ import { esc } from '../dom.js';
 import { icon } from '../icons.js';
 import { fmtDay, fmtTime } from '../format.js';
 import { monthKey } from '../dates.js';
-import { state, currentTraining, exerciseById, trainingById } from '../data/state.js';
+import { state, currentTraining, exerciseById, planById, trainingById } from '../data/state.js';
 import { archiveTraining, loggedSets, resumeTraining, setNumbers } from '../data/trainings.js';
 import { setsByCategory } from '../stats.js';
 import { categoryChip, countChips, thumb, topBar } from '../ui/parts.js';
@@ -54,7 +54,7 @@ export function render(param) {
 
   return `${topBar(fmtDay(training.start), `#/history/${monthKey(new Date(training.start))}`)}
     <div class="dhead">
-      <div class="mute small">${times}</div>
+      <div class="mute small">${times}${planById(training.planId) ? ` · ${esc(planById(training.planId).name)}` : ''}</div>
       ${countChips(setsByCategory([training]))}
       ${quote(training.note)}
     </div>

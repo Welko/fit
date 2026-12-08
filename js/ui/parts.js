@@ -56,3 +56,8 @@ export function liveBar() {
     <b>${timer(training.start)}</b>
   </a>`;
 }
+
+/** A plan's abbreviation on its colour. */
+export function planThumb(plan, { large = false } = {}) {
+  return `<div class="th${large ? ' lg' : ''}" style="--c:${esc(plan.color)}">${esc(plan.abbr || '?')}</div>`;
+}

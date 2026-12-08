@@ -11,9 +11,11 @@ import * as progress from './views/progress.js';
 import * as exercises from './views/exercises.js';
 import * as exerciseEdit from './views/exercise-edit.js';
 import * as training from './views/training.js';
+import * as plans from './views/plans.js';
+import * as planEdit from './views/plan-edit.js';
 import * as settings from './views/settings.js';
 
-const ROUTES = { '': home, history, trainings: detail, progress, exercises, training, settings };
+const ROUTES = { '': home, history, trainings: detail, progress, exercises, training, settings, plans };
 const app = document.getElementById('app');
 let current = login;
 
@@ -23,6 +25,7 @@ function resolve() {
   const [name = '', param = null] = location.hash.replace(/^#\/?/, '').split('/');
   if (!state.user) return [login, null];
   if (name === 'exercises' && param) return [exerciseEdit, param];
+  if (name === 'plans' && param) return [planEdit, param];
   return [ROUTES[name] ?? home, param];
 }
 

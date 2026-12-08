@@ -1,6 +1,6 @@
 import { db, must } from '../supabase.js';
 import { state } from './state.js';
-import { EXERCISE_COLUMNS, TRAINING_COLUMNS, toCategory, toExercise, toTraining } from './rows.js';
+import { EXERCISE_COLUMNS, PLAN_COLUMNS, TRAINING_COLUMNS, toCategory, toExercise, toPlan, toTraining } from './rows.js';
 import { signImages } from './images.js';
 
 export async function loadAll() {
@@ -10,14 +10,16 @@ export async function loadAll() {
     db.from('exercises').select(EXERCISE_COLUMNS).order('name'),
     db.from('favourites').select('exercise_id'),
     db.from('trainings').select(TRAINING_COLUMNS).eq('archived', false).order('started_at', { ascending: false }),
+    db.from('plans').select(PLAN_COLUMNS).order('name'),
   ]);
-  const [profile, categories, exercises, favourites, trainings] = results.map(must);
+  const [profile, categories, exercises, favourites, trainings, plans] = results.map(must);
 
   state.profile = { isEditor: profile.is_editor, colourBlind: profile.colour_blind };
   state.categories = categories.map(toCategory);
   state.exercises = exercises.map(toExercise);
   state.favourites = new Set(favourites.map(f => f.exercise_id));
   state.trainings = trainings.map(toTraining);
+  state.plans = plans.map(toPlan);
 
   // Without signed URLs the thumbnails show initials, so don't fail the load.
   await signImages(state.exercises.map(e => e.imagePath)).catch(console.warn);

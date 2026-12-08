@@ -60,6 +60,10 @@ export function render() {
     <a class="sec" href="#/exercises">
       <span>${state.profile.isEditor ? 'Edit exercises' : 'Browse exercises'}</span>
       <span>${visibleExercises().length} ›</span>
+    </a>
+    <a class="sec" href="#/plans">
+      <span>Training plans</span>
+      <span>${state.plans.length} ›</span>
     </a>`;
 }
 

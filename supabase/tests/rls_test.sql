@@ -148,6 +148,40 @@ select pg_temp.eq($q$select count(*) from public.training_items
 select pg_temp.eq($q$select count(*) from public.favourites
   where user_id = 'bbbbbbbb-0000-0000-0000-00000000000b'$q$, 1);
 
+-- Plans (0005): private per user; a training can only follow its owner's plan.
+select pg_temp.as_user('bbbbbbbb-0000-0000-0000-00000000000b');
+insert into public.plans (name, abbr) values ('RLS test plan', 'RT');
+select set_config('rls_test.b_plan', (select id::text from public.plans), true);
+insert into public.plan_items (plan_id, position, exercise_id, sets, value_min, value_max)
+  select current_setting('rls_test.b_plan')::bigint, 1, id, 3, 8, 12 from public.exercises where name = 'RLS test plank';
+select pg_temp.fails($q$insert into public.plan_items (plan_id, position, exercise_id, value_min, value_max)
+  select current_setting('rls_test.b_plan')::bigint, 2, id, 12, 8 from public.exercises where name = 'RLS test plank'$q$);
+select pg_temp.fails($q$insert into public.plans (name, abbr) values ('RLS test long', 'ABC')$q$);
+select pg_temp.fails($q$insert into public.plans (name, abbr, user_id)
+  values ('RLS test spoof', 'RS', 'aaaaaaaa-0000-0000-0000-00000000000a')$q$);
+update public.trainings set plan_id = current_setting('rls_test.b_plan')::bigint;
+select pg_temp.as_admin();
+
+select pg_temp.as_user('aaaaaaaa-0000-0000-0000-00000000000a');
+select pg_temp.eq('select count(*) from public.plans', 0);
+select pg_temp.eq('select count(*) from public.plan_items', 0);
+select pg_temp.fails($q$insert into public.plan_items (plan_id, position, exercise_id)
+  select current_setting('rls_test.b_plan')::bigint, 9, id from public.exercises limit 1$q$);
+select pg_temp.fails($q$update public.trainings set plan_id = current_setting('rls_test.b_plan')::bigint$q$);
+update public.plans set name = 'hacked';
+delete from public.plans;
+insert into public.plans (name, abbr) values ('RLS test A plan', 'RA');
+update public.trainings set plan_id = (select id from public.plans);
+select pg_temp.as_admin();
+
+select pg_temp.eq($q$select count(*) from public.plans where name = 'RLS test plan'$q$, 1);
+select pg_temp.eq($q$select count(*) from public.trainings where plan_id = current_setting('rls_test.b_plan')::bigint$q$, 1);
+select pg_temp.as_user('bbbbbbbb-0000-0000-0000-00000000000b');
+delete from public.plans;                                              -- own plan: allowed
+select pg_temp.as_admin();
+select pg_temp.eq('select count(*) from public.plan_items', 0);       -- items cascade
+select pg_temp.eq('select count(*) from public.trainings where plan_id is not null', 1);  -- only A's
+
 rollback;
 -- Only reached if nothing above failed.
 select 'ALL RLS TESTS PASSED' as result;

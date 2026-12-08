@@ -54,7 +54,8 @@ createdb reps_test
 psql -d reps_test -v ON_ERROR_STOP=1 -f supabase/tests/local_stub.sql \
   -f supabase/migrations/0001_init.sql -f supabase/migrations/0002_break_started_at.sql \
   -f supabase/migrations/0003_training_note.sql \
-  -f supabase/migrations/0004_set_continues.sql -f supabase/tests/rls_test.sql
+  -f supabase/migrations/0004_set_continues.sql -f supabase/migrations/0005_plans.sql \
+  -f supabase/tests/rls_test.sql
 ```
 
 `rls_test.sql` can also be pasted into the Supabase SQL editor: it uses fake users

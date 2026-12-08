@@ -1,14 +1,15 @@
 import { $, esc } from '../dom.js';
 import { icon } from '../icons.js';
 import { fmtTime, fmtTimeInput, parseNumber, withTime } from '../format.js';
-import { currentTraining, exerciseById } from '../data/state.js';
+import { state, currentTraining, exerciseById, planById } from '../data/state.js';
+import { fmtTarget, remainingItems, setTrainingPlan } from '../data/plans.js';
 import {
   addExercise, addSet, endBreaks, finishTraining, isRunningBreak, setNumbers,
   removeItem, removeSet, saveItem, saveSet, saveStart, saveTrainingNote, startBreak,
 } from '../data/trainings.js';
 import { previousSets } from '../stats.js';
-import { categoryChip, thumb, timer, topBar } from '../ui/parts.js';
-import { confirmDialog } from '../ui/dialog.js';
+import { categoryChip, planThumb, thumb, timer, topBar } from '../ui/parts.js';
+import { confirmDialog, openSheet } from '../ui/dialog.js';
 import { pickExercise } from '../ui/exercise-grid.js';
 import { toast } from '../ui/toast.js';
 import { go, refresh } from '../router.js';
@@ -20,6 +21,11 @@ import { go, refresh } from '../router.js';
 let plannedEnd = null; // { trainingId, ms }: end time typed in before finishing
 
 const itemOf = el => currentTraining()?.items[Number(el.dataset.k)];
+
+/** The plan's target for an exercise, if the training follows a plan that has it. */
+const targetFor = (training, exerciseId) => planById(training.planId)?.items.find(i => i.exerciseId === exerciseId) ?? null;
+const range = target => (target.min !== null && target.max !== null && target.max !== target.min
+  ? `${target.min}–${target.max}` : target.min ?? target.max ?? null);
 
 function noteButton(item, k) {
   return `<button class="ic${item.note !== null ? ' on' : ''}" data-act="note" data-k="${k}" aria-label="Note">${icon('note')}</button>`;
@@ -34,7 +40,10 @@ function setRow(training, item, k, i) {
   const exercise = exerciseById(item.exerciseId);
   const unit = exercise.measure === 'time' ? 's' : 'reps';
   const hints = previousSets(exercise.id, training.id);
-  const hint = hints[i] ?? hints.at(-1);
+  const last = hints[i] ?? hints.at(-1);
+  // The plan's reps range and weight win over last time's numbers.
+  const target = targetFor(training, exercise.id);
+  const hint = { value: (target && range(target)) ?? last?.value, weight: target?.weight ?? last?.weight };
   const set = item.sets[i];
   const number = set ? setNumbers(item.sets)[i] ?? '' : '';
   const field = name => `data-k="${k}" data-i="${i}" data-field="${name}"`;
@@ -62,9 +71,56 @@ function exerciseCard(training, item, k) {
       <div class="meta"><div class="name">${esc(exercise.name)}</div>${categoryChip(exercise.categoryId)}</div>
       ${noteButton(item, k)}${removeButton}
     </div>
+    ${planLine(training, item)}
     ${noteInput(item, k)}
     <div class="sets">${rows.join('')}</div>
   </div>`;
+}
+
+function planLine(training, item) {
+  const target = targetFor(training, item.exerciseId);
+  if (!target) return '';
+  const text = [fmtTarget(target), target.note].filter(Boolean).join(' · ');
+  return text ? `<div class="planline">Plan: ${esc(text)}</div>` : '';
+}
+
+function upNext(training) {
+  const plan = planById(training.planId);
+  if (!plan) return `<button class="planbtn none" data-act="plan">${icon('list', 18)} Follow a plan</button>`;
+  const left = remainingItems(plan, training);
+  const done = plan.items.length - left.length;
+  const cards = left.map(target => {
+    const exercise = exerciseById(target.exerciseId);
+    const sub = [fmtTarget(target), target.note].filter(Boolean).join(' · ');
+    return `<button class="ghost" data-act="planAdd" data-id="${exercise.id}">${thumb(exercise)}
+      <span class="meta"><span class="name">${esc(exercise.name)}</span>${sub ? `<br><span class="mute small">${esc(sub)}</span>` : ''}</span>
+      <span class="add">${icon('plus')}</span></button>`;
+  });
+  return `<section class="upnext">
+    <div class="uh"><h2>Up next <button class="planbtn" data-act="plan" aria-label="Change plan">${esc(plan.name)} ${icon('caret', 18)}</button></h2>
+      <span class="mute small">${done} of ${plan.items.length}</span></div>
+    <div class="pbar"><i style="width:${plan.items.length ? Math.round((100 * done) / plan.items.length) : 100}%"></i></div>
+    ${plan.note ? `<p class="small mute pnote">${esc(plan.note)}</p>` : ''}
+    ${cards.join('') || `<div class="pdone">${icon('check', 18)} Plan complete</div>`}
+  </section>`;
+}
+
+/** Resolves with the chosen plan id, null for no plan, or undefined if dismissed. */
+function pickPlan(training) {
+  const option = (id, th, name, sub) => `<button class="opt${(training.planId ?? '') === id ? ' on' : ''}" data-plan="${id}">${th}
+    <span class="meta"><span class="name">${esc(name)}</span><br><span class="mute small">${sub}</span></span></button>`;
+  const plans = state.plans.map(p => option(p.id, planThumb(p), p.name, `${p.items.length} exercises`));
+  const none = option('', `<div class="th" style="--c:#686a6e">${icon('x')}</div>`, 'No plan', 'Just log freely');
+  const help = state.plans.length ? '' : '<p class="mute small">You have no plans yet. Make them under Home → Training plans.</p>';
+  return new Promise(resolve => {
+    openSheet('Follow a plan', plans.join('') + none + help, {
+      onClick(ev, close) {
+        const option = ev.target.closest('[data-plan]');
+        if (option) close(option.dataset.plan);
+      },
+      onClose: value => resolve(value === null ? undefined : value === '' ? null : Number(value)),
+    });
+  });
 }
 
 function breakCard(item, k) {
@@ -95,6 +151,7 @@ export function render() {
       <input class="note" data-field="trainingNote" value="${esc(training.note ?? '')}" placeholder="Training note" maxlength="1000">
     </div>
     ${items.join('') || '<div class="card empty">Add your first exercise to get going.</div>'}
+    ${upNext(training)}
     <div class="dock">
       <button class="btn" data-act="addExercise">${icon('plus', 24)} Exercise</button>
       <button class="btn" data-act="takeBreak" ${breakRunning ? 'disabled' : ''}>${icon('pause', 18)} Break</button>
@@ -186,6 +243,7 @@ export function change(el) {
 }
 
 const scrollToBottom = () => window.scrollTo(0, document.body.scrollHeight);
+const scrollToLastExercise = () => [...document.querySelectorAll('.ex')].at(-1)?.scrollIntoView({ block: 'center' });
 
 export const actions = {
   async addExercise() {
@@ -194,6 +252,18 @@ export const actions = {
     await addExercise(currentTraining(), exerciseId);
     refresh();
     scrollToBottom();
+  },
+  async plan() {
+    const training = currentTraining();
+    const planId = await pickPlan(training);
+    if (planId === undefined || planId === training.planId) return;
+    await setTrainingPlan(training, planId);
+    refresh();
+  },
+  async planAdd(el) {
+    await addExercise(currentTraining(), Number(el.dataset.id));
+    refresh();
+    scrollToLastExercise();
   },
   async takeBreak() {
     await startBreak(currentTraining());

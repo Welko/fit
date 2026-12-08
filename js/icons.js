@@ -8,6 +8,12 @@ const PATHS = {
   note: '<path d="M5 4h10l4 4v12H5zM9 12h6M9 16h4"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
   pause: '<path d="M9 5v14M15 5v14"/>',
+  up: '<path d="M12 19V5M5 12l7-7 7 7"/>',
+  down: '<path d="M12 5v14M5 12l7 7 7-7"/>',
+  caret: '<path d="M6 9l6 6 6-6"/>',
+  list: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
+  check: '<path d="M5 12l5 5 9-10"/>',
+  share: '<path d="M12 15V3M7 8l5-5 5 5M5 13v7h14v-7"/>',
 };
 
 export function icon(name, size = 22, className = '') {

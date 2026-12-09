@@ -34,6 +34,18 @@ listed) and tiles them two per row with labels (ImageMagick `montage`).
   `dumbbell`, `pullupBar` and `mat` ported from `attic/figure-spindle-muscles.js` into `figure.js`.
   Arms, neck and head use a plain material so the shorts never show on them.
 - The six attic poses moved to `poses/`, plus a new `calf-raise.json`.
+- **Glutes and abs are part of the torso surface** (user: the glute ellipsoids looked like
+  "2 big balls"). `torsoRelief` adds glute lobes with a cleft and the six-pack blocks to the
+  lofted torso; the back of the lowest rings drops (`GLUTE.drop`) to form the gluteal fold.
+  When highlighted they are painted by the shader with an ink edge: glutes as a field of the
+  pelvis-frame position (so it also covers the thighs where they come through the buttocks when
+  the hip bends), abs as a field of the rest position (`aRest`), with ink for the linea alba,
+  the tendinous lines and the cleft.
+- **New head**: lofted (`HEAD_RINGS`, squarer chin and jaw) with facial relief (eye sockets,
+  brow, cheekbones, nose ridge, lips) displaced into the surface; no separate nose ellipsoid.
+  `./heads.sh out.png` renders front, 3/4 and side close-ups.
+- Still to do: hamstrings (ellipsoids) leave a grey gap below the glutes in the deadlift; other
+  muscles are still ellipsoids.
 
 ## How it works (start state)
 

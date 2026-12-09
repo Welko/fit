@@ -31,14 +31,11 @@ const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness
 // Muscles: [group, centre, radii, rotation in degrees]. Left side; mirrored.
 const BODY = {
   pelvis: {
-    muscles: [['glutes', [0.075, -0.02, -0.062], [0.085, 0.1, 0.07]]],
+    muscles: [], // glutes are part of the torso surface (TORSO_RELIEF, painted)
   },
   abdomen: {
     at: [0, 0.1, 0],
     muscles: [
-      ['abs', [0.03, 0.0, 0.085], [0.03, 0.032, 0.02]],
-      ['abs', [0.032, 0.068, 0.0875], [0.031, 0.032, 0.02]],
-      ['abs', [0.033, 0.136, 0.091], [0.032, 0.032, 0.02]],
       ['obliques', [0.105, 0.06, 0.035], [0.042, 0.09, 0.06]],
       ['lower_back', [0.045, 0.06, -0.08], [0.04, 0.1, 0.032]],
     ],
@@ -109,8 +106,29 @@ const TORSO_RINGS = [
 const SEG_ORIGINS = [0, 0.1, 0.26]; // pelvis, abdomen, chest (pelvis frame)
 const smooth = (a, b, x) => { const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
+// Relief added to the lofted torso, outwards from its axis (pelvis frame at rest; x = |x|).
+// Glutes: two lobes with a cleft. Abs: rectus blocks in three rows plus a smooth lower part.
+// Abs rows: [centre y, half height, half width]; each block's inner edge is 4 mm from the midline.
+const ABS_ROWS = [[0.045, 0.04, 0.024], [0.11, 0.031, 0.026], [0.175, 0.03, 0.029], [0.24, 0.029, 0.032]];
+const ABS_Z0 = 0.02;
+// Glutes; the back of the lowest rings is pulled down (GLUTE.drop) to form the gluteal fold.
+const GLUTE = { x: 0.074, y: -0.06, rx: 0.06, ry: 0.07, depth: 0.026, drop: 0.045 };
+function torsoRelief(x, y, z) {
+  let d = 0;
+  if (z < 0) {
+    const g = Math.exp(-(((x - GLUTE.x) / GLUTE.rx) ** 2 + ((y - GLUTE.y) / GLUTE.ry) ** 2));
+    d += GLUTE.depth * g * smooth(0.003, 0.022, x) * smooth(0, -0.04, z);
+  } else {
+    const f = smooth(ABS_Z0, 0.07, z), block = (dx, dy, hw, hh) => Math.max(0, 1 - ((dx / hw) ** 4 + (dy / hh) ** 4)) ** 0.5;
+    let b = 0;
+    ABS_ROWS.forEach(([cy, hh, hw], i) => { b = Math.max(b, (i ? 1 : 0.6) * block(x - hw - 0.004, y - cy, hw, hh)); });
+    d += 0.006 * b * f;
+  }
+  return d;
+}
+
 class Torso {
-  constructor(material, segments, N = 56, sub = 4) {
+  constructor(material, segments, N = 112, sub = 8) {
     this.segments = segments;
     // Catmull-Rom between rings for a smooth profile.
     const R = TORSO_RINGS, rings = [];
@@ -122,7 +140,10 @@ class Torso {
     const sp = (v, e) => Math.sign(v) * Math.abs(v) ** e, rest = [], idx = [];
     for (const [y, a, zf, zb] of rings) for (let j = 0; j < N; j++) {
       const th = (j / N) * Math.PI * 2, c = Math.cos(th);
-      rest.push([a * sp(Math.sin(th), 0.82), y, (c >= 0 ? zf : zb) * sp(c, 0.82)]);
+      const x = a * sp(Math.sin(th), 0.82), z = (c >= 0 ? zf : zb) * sp(c, 0.82), r = Math.hypot(x, z) || 1;
+      const d = torsoRelief(Math.abs(x), y, z);
+      const drop = GLUTE.drop * smooth(0.0, -0.11, y) * smooth(0.0, -0.06, z) * (1 - smooth(0.1, 0.16, Math.abs(x))) * (0.35 + 0.65 * smooth(0.0, 0.045, Math.abs(x)));
+      rest.push([x + d * x / r, y - drop, z + d * z / r]);
     }
     const nr = rings.length;
     for (let r = 0; r < nr - 1; r++) for (let j = 0; j < N; j++) {
@@ -143,6 +164,7 @@ class Torso {
     });
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(rest.flat(), 3));
+    g.setAttribute('aRest', new THREE.Float32BufferAttribute(rest.flat(), 3)); // for painted muscles
     g.setIndex(idx);
     this.mesh = new THREE.Mesh(g, material);
   }
@@ -165,13 +187,40 @@ class Torso {
 // thigh (a function of position in the pelvis and thigh frames), with an ink line
 // along the edges. Highlighted muscles keep their colour on top.
 const SHORTS = { waist: 0.1, hem: -0.2, shade: 0.55 };
-function withShorts(material, U) {
-  material.userData.shortsU = U;
+// Painted muscles on the torso (glutes, abs): fields of the rest position, in metres.
+// paint: { uGlute: vec4 (rgb, on), uAbs: vec4, uFibres: texture } or null.
+const PAINT_GLSL = `
+  #ifdef REST
+  varying vec3 vRest;
+  #endif
+  uniform vec4 uGlute, uAbs; uniform sampler2D uFibres;
+  float gluteField(vec3 p) {
+    // Rounded-square lobes; the inner side reaches the cleft, the lower side the gluteal fold.
+    float dx = abs(p.x) - ${GLUTE.x.toFixed(3)}, dy = p.y - ${(GLUTE.y + 0.005).toFixed(3)};
+    vec2 q = abs(vec2(dx / (dx < 0.0 ? 0.088 : 0.07), dy / (dy < 0.0 ? 0.14 : 0.1)));
+    return min((1.0 - pow(pow(q.x, 2.5) + pow(q.y, 2.5), 0.4)) * 0.07, -p.z + 0.01);
+  }
+  float rbox(vec2 c, vec2 h, float r) { vec2 d = abs(c) - h + r; return -(length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r); }
+  // Union of the rows (each grown by 4 mm so the grooves are inside).
+  float absField(vec3 p) {
+    float f = -1.0;
+    ${ABS_ROWS.map(([cy, hh, hw]) => `f = max(f, rbox(vec2(abs(p.x) - ${(hw + 0.004).toFixed(4)}, p.y - ${cy.toFixed(4)}), vec2(${(hw + 0.004).toFixed(4)}, ${(hh + 0.004).toFixed(4)}), 0.01));`).join('\n    ')}
+    return min(f, p.z - 0.03);
+  }
+  // Lines inside the abs: linea alba and the tendinous intersections.
+  float absLines(vec3 p) {
+    float l = abs(p.x);
+    ${ABS_ROWS.slice(1).map(([cy, hh]) => `l = min(l, abs(p.y - ${(cy - hh - 0.002).toFixed(4)}));`).join('\n    ')}
+    return l;
+  }`;
+function withShorts(material, U, paint = null) {
+  material.userData.shortsU = U; material.userData.paint = paint;
+  if (paint) material.defines = { ...(material.defines || {}), PAINT: '', ...(paint.rest ? { REST: '' } : {}) };
   material.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, U);
+    Object.assign(sh.uniforms, U, paint || {});
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vShortsPos;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvShortsPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vShortsPos;\n#ifdef REST\nattribute vec3 aRest; varying vec3 vRest;\n#endif')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvShortsPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#ifdef REST\nvRest = aRest;\n#endif');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vShortsPos;
@@ -181,18 +230,107 @@ function withShorts(material, U) {
           vec3 a = (uThighInvL * vec4(p, 1.0)).xyz, b = (uThighInvR * vec4(p, 1.0)).xyz;
           vec3 t = length(a.xz) < length(b.xz) ? a : b;
           return min(vw, t.y - uHem);
-        }`)
+        }
+        #ifdef PAINT
+        ${PAINT_GLSL}
+        #endif`)
       .replace('#include <color_fragment>', `#include <color_fragment>
+        vec3 bare = diffuseColor.rgb;
         float sv = shortsField(vShortsPos), sfw = max(fwidth(sv), 1e-6);
-        diffuseColor.rgb *= mix(1.0, uShade, smoothstep(-sfw, sfw, sv));`)
+        diffuseColor.rgb *= mix(1.0, uShade, smoothstep(-sfw, sfw, sv));
+        float pink = 0.0; // ink from painted muscle edges
+        #ifdef PAINT
+        {
+          // Glutes: pelvis frame, so they also cover the thighs where those come through the buttocks.
+          vec3 p = (uPelvisInv * vec4(vShortsPos, 1.0)).xyz;
+          if (uGlute.a > 0.5) {
+            float f = gluteField(p), w = max(fwidth(f), 1e-6);
+            vec2 uv = vec2(abs(p.x) * 0.8 + p.y * 0.6, p.y * 0.8 - abs(p.x) * 0.6) * vec2(14.0, 3.0);
+            vec3 col = bare * uGlute.rgb * texture2D(uFibres, uv).rgb;
+            diffuseColor.rgb = mix(diffuseColor.rgb, col, smoothstep(-w, w, f));
+            float inside = smoothstep(-w, w, f), cw = max(fwidth(p.x), 1e-6);
+            pink = max(pink, max(1.0 - smoothstep(w * 0.7, w * 2.0, abs(f)), inside * 0.8 * (1.0 - smoothstep(cw * 0.5, cw * 1.5, abs(p.x)))));
+          }
+          #ifdef REST
+          p = vRest;
+          if (uAbs.a > 0.5) {
+            float f = absField(p), w = max(fwidth(f), 1e-6);
+            vec3 col = bare * uAbs.rgb * texture2D(uFibres, vec2(p.x * 14.0, p.y * 3.0)).rgb;
+            float inside = smoothstep(-w, w, f);
+            diffuseColor.rgb = mix(diffuseColor.rgb, col, inside);
+            float l = absLines(p), lw = max(fwidth(l), 1e-6);
+            pink = max(pink, max(1.0 - smoothstep(w * 0.7, w * 2.0, abs(f)), inside * 0.45 * (1.0 - smoothstep(lw * 0.5, lw * 1.5, l))));
+          }
+          #endif
+        }
+        #endif`)
       .replace('#include <opaque_fragment>', `#include <opaque_fragment>
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, uInk, 1.0 - smoothstep(sfw * 0.7, sfw * 2.0, abs(sv)));`);
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, uInk, max(pink, 1.0 - smoothstep(sfw * 0.7, sfw * 2.0, abs(sv))));`);
   };
-  material.customProgramCacheKey = () => 'shorts';
+  material.customProgramCacheKey = () => paint ? (paint.rest ? 'shorts-paint-rest' : 'shorts-paint') : 'shorts';
   return material;
 }
 
 const ARM_GROUPS = new Set(['front_delts', 'side_delts', 'rear_delts', 'biceps', 'brachialis', 'triceps', 'forearms', 'neck']);
+
+// ---- Head: one lofted surface (cranium, face, jaw and chin); +Z is the face ----
+// Rings: [y, half width, z of the front surface, z of the back surface, front squareness].
+const HEAD_RINGS = [
+  [0.000, 0.028, 0.080, 0.058, 0.55], // underside of the chin
+  [0.010, 0.040, 0.086, 0.004, 0.55], // chin
+  [0.030, 0.051, 0.090, -0.030, 0.6],  // mouth
+  [0.052, 0.059, 0.093, -0.052, 0.65], // jaw angle
+  [0.075, 0.065, 0.095, -0.072, 0.7],
+  [0.098, 0.070, 0.096, -0.086, 0.72], // cheekbones
+  [0.122, 0.074, 0.094, -0.097, 0.75], // eyes
+  [0.146, 0.076, 0.090, -0.102, 0.78], // brow
+  [0.170, 0.075, 0.085, -0.102, 0.8],
+  [0.194, 0.068, 0.071, -0.094, 0.85],
+  [0.214, 0.054, 0.049, -0.077, 0.9],
+  [0.229, 0.032, 0.016, -0.047, 0.9],
+  [0.236, 0.010, -0.006, -0.022, 0.9],
+];
+function headGeometry(R = HEAD_RINGS, N = 96, sub = 6) {
+  const rings = [];
+  for (let i = 0; i < R.length - 1; i++) for (let k = 0; k < sub; k++) {
+    const t = k / sub, p0 = R[Math.max(i - 1, 0)], p1 = R[i], p2 = R[i + 1], p3 = R[Math.min(i + 2, R.length - 1)];
+    rings.push(p1.map((_, j) => 0.5 * (2 * p1[j] + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t * t + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t * t * t)));
+  }
+  rings.push(R.at(-1));
+  const sp = (v, e) => Math.sign(v) * Math.abs(v) ** e, pos = [], idx = [];
+  for (const [y, a, zF, zB, eF] of rings) {
+    const c = (zF + zB) / 2, hf = zF - c;
+    for (let j = 0; j < N; j++) {
+      const th = j / N * Math.PI * 2, co = Math.cos(th), e = co > 0 ? eF : 0.9;
+      pos.push(a * sp(Math.sin(th), e), y, c + hf * sp(co, e));
+    }
+  }
+  const nr = rings.length;
+  for (let r = 0; r < nr - 1; r++) for (let j = 0; j < N; j++) { const a = r * N + j, b = r * N + (j + 1) % N; idx.push(a, b, a + N, b, b + N, a + N); }
+  const bot = pos.length / 3; pos.push(0, rings[0][0] - 0.003, (rings[0][2] + rings[0][3]) / 2);
+  const top = bot + 1; pos.push(0, rings.at(-1)[0] + 0.002, (rings.at(-1)[2] + rings.at(-1)[3]) / 2);
+  for (let j = 0; j < N; j++) { idx.push(bot, (j + 1) % N, j); const t0 = (nr - 1) * N; idx.push(top, t0 + j, t0 + (j + 1) % N); }
+  // Facial relief: eye sockets, brow ridge, cheekbones (only on the face side).
+  const bump = (x, y, cx, cy, rx, ry) => Math.exp(-(((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2));
+  for (let i = 0; i < pos.length; i += 3) {
+    const x = Math.abs(pos[i]), y = pos[i + 1], z = pos[i + 2];
+    if (z <= 0.02) continue;
+    const front = THREE.MathUtils.smoothstep(z, 0.02, 0.07);
+    const d = -0.007 * bump(x, y, 0.031, 0.118, 0.019, 0.013)   // eye socket
+      + 0.004 * bump(x, y, 0.03, 0.142, 0.03, 0.009)            // brow ridge
+      + 0.004 * bump(x, y, 0.052, 0.092, 0.018, 0.014)          // cheekbone
+      + 0.003 * bump(x, y, 0.0, 0.006, 0.022, 0.012)            // chin point
+      + 0.003 * bump(x, y, 0.0, 0.045, 0.02, 0.006)             // lips
+      + 0.004 * bump(x, y, 0.014, 0.081, 0.006, 0.005);         // nostril wings
+    // Nose: a ridge from the brow to the tip, then a quick fall to its base.
+    const t = THREE.MathUtils.clamp((0.128 - y) / 0.04, 0, 1);
+    const a = y >= 0.088 ? 0.003 + 0.019 * t ** 1.5 : 0.022 * THREE.MathUtils.smoothstep(y, 0.074, 0.088);
+    const sx = 0.006 + 0.006 * t;
+    pos[i + 2] += (d + a * Math.exp(-((x / sx) ** 2))) * front;
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
 
 function ellipsoid(c, r, m, rot) {
   const e = new THREE.Mesh(SPHERE, m);
@@ -214,10 +352,13 @@ export class Figure {
     this.U = { uPelvisInv: { value: new THREE.Matrix4() }, uThighInvL: { value: new THREE.Matrix4() }, uThighInvR: { value: new THREE.Matrix4() },
       uWaist: { value: SHORTS.waist }, uHem: { value: SHORTS.hem }, uShade: { value: SHORTS.shade }, uInk: { value: new THREE.Color(0x1a1a1a) } };
     // skin: body with shorts painted on; plain: arms, neck and head (never inside the shorts).
-    this.mats = { skin: withShorts(mat(COLORS.skin), this.U), plain: mat(COLORS.skin), primary: muscleMat(COLORS.primary), secondary: muscleMat(COLORS.secondary) };
+    this.mats = { skin: null, plain: mat(COLORS.skin), primary: muscleMat(COLORS.primary), secondary: muscleMat(COLORS.secondary) };
     this.hl = {};
     for (const g of highlight.primary || []) this.hl[g] = this.mats.primary;
     for (const g of highlight.secondary || []) this.hl[g] = this.mats.secondary;
+    const tint = g => { const m = this.hl[g]; return new THREE.Vector4(...(m ? m.color.toArray() : [1, 1, 1]), m ? 1 : 0); };
+    this.paint = { uGlute: { value: tint('glutes') }, uAbs: { value: tint('abs') }, uFibres: { value: fibres() } };
+    this.mats.skin = withShorts(mat(COLORS.skin), this.U, this.paint);
     this.root = new THREE.Group();
     this.build();
   }
@@ -241,17 +382,15 @@ export class Figure {
     this.abdomen = new THREE.Group(); this.abdomen.position.set(...B.abdomen.at); this.pelvis.add(this.abdomen);
     this.muscles(this.abdomen, B.abdomen.muscles, 1, true);
     this.chest = new THREE.Group(); this.chest.position.set(...B.chest.at); this.abdomen.add(this.chest);
-    this.torso = new Torso(S, [this.pelvis, this.abdomen, this.chest]);
+    this.torso = new Torso(withShorts(mat(COLORS.skin), this.U, { ...this.paint, rest: true }), [this.pelvis, this.abdomen, this.chest]);
     this.root.add(this.torso.mesh);
     this.muscles(this.chest, B.chest.muscles, 1, true);
     this.neck = new THREE.Group(); this.neck.position.set(...B.neck.at); this.chest.add(this.neck);
     const H = this.mats.plain;
     const nk = taper(0.1, 0.052, 0.056, H); nk.rotation.x = Math.PI; this.neck.add(nk);
     this.head = new THREE.Group(); this.head.position.set(...B.head.at); this.neck.add(this.head);
-    this.head.add(ellipsoid([0, 0.115, -0.005], [0.078, 0.108, 0.098], H));
-    this.head.add(ellipsoid([0, 0.05, 0.035], [0.058, 0.055, 0.07], H)); // jaw
-    this.head.add(ellipsoid([0, 0.1, 0.098], [0.011, 0.022, 0.016], H, [-15, 0, 0])); // nose
-    for (const s of [1, -1]) this.head.add(ellipsoid([0.078 * s, 0.1, -0.01], [0.012, 0.028, 0.018], H)); // ears
+    this.head.add(new THREE.Mesh(headGeometry(), H));
+    for (const s of [1, -1]) this.head.add(ellipsoid([0.072 * s, 0.11, -0.012], [0.012, 0.027, 0.018], H)); // ears
 
     // Limbs (posed in world space by IK)
     this.limbs = {};
@@ -509,8 +648,9 @@ function restyle(root, style) {
     : new THREE.MeshToonMaterial({ color: new THREE.Color(color).multiplyScalar(0.62), map, gradientMap: toonRamp() });
   root.traverse(o => {
     if (!o.isMesh) return;
-    const m = o.material, U = m.userData.shortsU, key = m.userData.muscle ? m.color.getHex() : U ? 'white-shorts' : 'white';
-    if (!cache.has(key)) cache.set(key, m.userData.muscle ? make(m.color, m.map) : U ? withShorts(make(0xffffff), U) : make(0xffffff));
+    const m = o.material, U = m.userData.shortsU, P = m.userData.paint;
+    const key = m.userData.muscle ? m.color.getHex() : U ? (P ? (P.rest ? 'white-paint-rest' : 'white-paint') : 'white-shorts') : 'white';
+    if (!cache.has(key)) cache.set(key, m.userData.muscle ? make(m.color, m.map) : U ? withShorts(make(0xffffff), U, P) : make(0xffffff));
     o.material = cache.get(key);
   });
 }

@@ -19,7 +19,8 @@ export function topBar(title, backHref = '#/', extra = '') {
 /** Photo, or initials on the category colour. `src` overrides the stored photo. */
 export function thumb(exercise, { large = false, src = imageUrl(exercise.imagePath) } = {}) {
   const content = src ? `<img src="${esc(src)}" alt="">` : esc(initials(exercise.name || '?'));
-  return `<div class="th${large ? ' lg' : ''}" style="${colorVar(exercise.categoryId)}">${content}</div>`;
+  const full = src ? ` data-full="${esc(src)}" data-name="${esc(exercise.name)}"` : '';
+  return `<div class="th${large ? ' lg' : ''}" style="${colorVar(exercise.categoryId)}"${full}>${content}</div>`;
 }
 
 export function categoryChip(categoryId) {

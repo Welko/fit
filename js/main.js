@@ -7,6 +7,7 @@ import { currentView, refresh } from './router.js';
 import { tickTimers } from './ui/parts.js';
 import { toastError } from './ui/toast.js';
 import { fit } from './ui/grow.js';
+import './ui/viewer.js';
 
 const app = document.getElementById('app');
 const RELOAD_AFTER_MS = 60_000;

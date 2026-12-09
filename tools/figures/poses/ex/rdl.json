@@ -1,0 +1,83 @@
+{
+ "name": "Deadlift (Romanian)",
+ "muscles": {
+  "primary": [
+   "hamstrings",
+   "glutes"
+  ],
+  "secondary": [
+   "lower_back",
+   "adductors"
+  ]
+ },
+ "camera": {
+  "position": [
+   2.8,
+   1.4,
+   -2.0
+  ],
+  "target": [
+   0,
+   0.7,
+   0
+  ],
+  "fov": 30
+ },
+ "pose": {
+  "position": [
+   0,
+   0.86,
+   -0.16
+  ],
+  "rotation": [
+   68,
+   0,
+   0
+  ],
+  "neck": [
+   -30,
+   0,
+   0
+  ],
+  "arms": {
+   "both": {
+    "target": {
+     "hang": 0.99
+    },
+    "pole": {
+     "in": "chest",
+     "d": [
+      0.2,
+      0,
+      -1
+     ]
+    }
+   }
+  },
+  "legs": {
+   "both": {
+    "target": [
+     0.13,
+     0.085,
+     0.04
+    ],
+    "pole": [
+     0,
+     0,
+     1
+    ],
+    "forward": [
+     0.15,
+     0,
+     1
+    ]
+   }
+  }
+ },
+ "equipment": [
+  {
+   "type": "barbell",
+   "at": "hands"
+  }
+ ]
+}

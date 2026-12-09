@@ -1,0 +1,85 @@
+{
+ "name": "Deadlift",
+ "muscles": {
+  "primary": [
+   "glutes",
+   "hamstrings",
+   "lower_back"
+  ],
+  "secondary": [
+   "quads",
+   "traps",
+   "forearms"
+  ]
+ },
+ "camera": {
+  "position": [
+   2.8,
+   1.3,
+   1.8
+  ],
+  "target": [
+   0,
+   0.5,
+   0
+  ],
+  "fov": 30
+ },
+ "pose": {
+  "position": [
+   0,
+   0.55,
+   -0.2
+  ],
+  "rotation": [
+   58,
+   0,
+   0
+  ],
+  "neck": [
+   -30,
+   0,
+   0
+  ],
+  "arms": {
+   "both": {
+    "target": {
+     "hang": 0.99
+    },
+    "pole": {
+     "in": "chest",
+     "d": [
+      0.2,
+      0,
+      -1
+     ]
+    }
+   }
+  },
+  "legs": {
+   "both": {
+    "target": [
+     0.16,
+     0.085,
+     0.08
+    ],
+    "pole": [
+     0.3,
+     0,
+     1
+    ],
+    "forward": [
+     0.15,
+     0,
+     1
+    ]
+   }
+  }
+ },
+ "equipment": [
+  {
+   "type": "barbell",
+   "at": "hands"
+  }
+ ]
+}

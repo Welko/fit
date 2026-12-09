@@ -1,0 +1,89 @@
+{
+ "name": "Plank",
+ "muscles": {
+  "primary": [
+   "abs"
+  ],
+  "secondary": [
+   "obliques",
+   "front_delts",
+   "quads",
+   "glutes"
+  ]
+ },
+ "camera": {
+  "position": [
+   2.6,
+   1.0,
+   1.8
+  ],
+  "target": [
+   0,
+   0.25,
+   0
+  ],
+  "fov": 30
+ },
+ "pose": {
+  "position": [
+   0,
+   0.33,
+   0
+  ],
+  "orient": {
+   "up": [
+    0,
+    0.02,
+    1
+   ],
+   "front": [
+    0,
+    -1,
+    0.02
+   ]
+  },
+  "arms": {
+   "both": {
+    "target": [
+     0.13,
+     0.05,
+     0.82
+    ],
+    "pole": [
+     0,
+     -1,
+     0
+    ]
+   }
+  },
+  "legs": {
+   "both": {
+    "target": [
+     0.1,
+     0.13,
+     -0.86
+    ],
+    "pole": [
+     0,
+     -1,
+     0.3
+    ],
+    "forward": [
+     0,
+     -0.9,
+     0.3
+    ]
+   }
+  }
+ },
+ "equipment": [
+  {
+   "type": "mat",
+   "rotation": [
+    0,
+    90,
+    0
+   ]
+  }
+ ]
+}

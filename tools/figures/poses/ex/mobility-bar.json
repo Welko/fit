@@ -1,0 +1,71 @@
+{
+ "name": "Mobility (bar)",
+ "muscles": {
+  "primary": [
+   "lats"
+  ],
+  "secondary": [
+   "forearms",
+   "abs"
+  ]
+ },
+ "camera": {
+  "position": [
+   -2.2,
+   1.7,
+   2.6
+  ],
+  "target": [
+   0,
+   1.4,
+   0
+  ],
+  "fov": 30
+ },
+ "equipment": [
+  {
+   "type": "pullupBar",
+   "height": 2.3
+  }
+ ],
+ "pose": {
+  "position": [
+   0,
+   1.32,
+   0.0
+  ],
+  "arms": {
+   "both": {
+    "target": [
+     0.3,
+     2.3,
+     0
+    ],
+    "pole": [
+     0.5,
+     -1,
+     -0.4
+    ]
+   }
+  },
+  "legs": {
+   "both": {
+    "target": [
+     0.1,
+     0.46,
+     0.0
+    ],
+    "pole": [
+     0,
+     0,
+     1
+    ],
+    "forward": [
+     0.1,
+     -0.8,
+     0.6
+    ]
+   }
+  }
+ }
+}

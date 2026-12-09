@@ -1,0 +1,91 @@
+{
+ "name": "Rowing machine",
+ "muscles": {
+  "primary": [
+   "lats",
+   "quads"
+  ],
+  "secondary": [
+   "hamstrings",
+   "glutes",
+   "biceps",
+   "rear_delts"
+  ]
+ },
+ "camera": {
+  "position": [
+   -2.8,
+   1.4,
+   1.0
+  ],
+  "target": [
+   0,
+   0.55,
+   0.1
+  ],
+  "fov": 30
+ },
+ "equipment": [
+  {
+   "type": "rower",
+   "seat": -0.4
+  },
+  {
+   "type": "barbell",
+   "at": "hands",
+   "length": 0.5,
+   "sleeves": false
+  }
+ ],
+ "pose": {
+  "position": [
+   0,
+   0.48,
+   -0.4
+  ],
+  "rotation": [
+   -18,
+   0,
+   0
+  ],
+  "arms": {
+   "both": {
+    "target": {
+     "at": "chest",
+     "p": [
+      0.16,
+      -0.1,
+      0.24
+     ]
+    },
+    "pole": {
+     "in": "chest",
+     "d": [
+      0.3,
+      0,
+      -1
+     ]
+    }
+   }
+  },
+  "legs": {
+   "both": {
+    "target": [
+     0.12,
+     0.45,
+     0.45
+    ],
+    "pole": [
+     0,
+     1,
+     0.2
+    ],
+    "forward": [
+     0,
+     0.8,
+     0.5
+    ]
+   }
+  }
+ }
+}

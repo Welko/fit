@@ -1,0 +1,77 @@
+{
+ "extends": "ex/_stand",
+ "name": "Mobility (upper)",
+ "muscles": {
+  "primary": [
+   "lats",
+   "obliques"
+  ],
+  "secondary": [
+   "triceps",
+   "side_delts"
+  ]
+ },
+ "camera": {
+  "position": [
+   -1.2,
+   1.5,
+   3.0
+  ],
+  "target": [
+   0,
+   1.1,
+   0
+  ],
+  "fov": 30
+ },
+ "pose": {
+  "spine": [
+   0,
+   0,
+   12
+  ],
+  "chest": [
+   0,
+   0,
+   12
+  ],
+  "arms": {
+   "L": {
+    "target": {
+     "at": "chest",
+     "p": [
+      -0.1,
+      0.78,
+      0.0
+     ]
+    },
+    "pole": {
+     "in": "chest",
+     "d": [
+      1,
+      0.5,
+      0
+     ]
+    }
+   },
+   "R": {
+    "target": {
+     "at": "chest",
+     "p": [
+      -0.18,
+      0.62,
+      -0.02
+     ]
+    },
+    "pole": {
+     "in": "chest",
+     "d": [
+      -1,
+      0.3,
+      0
+     ]
+    }
+   }
+  }
+ }
+}

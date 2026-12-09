@@ -1,0 +1,60 @@
+{
+ "extends": "ex/_stand",
+ "name": "Lateral raise (cable)",
+ "muscles": {
+  "primary": [
+   "side_delts"
+  ],
+  "secondary": [
+   "front_delts",
+   "traps"
+  ]
+ },
+ "pose": {
+  "arms": {
+   "L": {
+    "target": {
+     "at": "chest",
+     "p": [
+      0.74,
+      0.22,
+      0.05
+     ]
+    },
+    "pole": {
+     "in": "chest",
+     "d": [
+      0,
+      0.3,
+      -1
+     ]
+    }
+   },
+   "R": {
+    "target": {
+     "hang": 0.99
+    },
+    "pole": {
+     "in": "chest",
+     "d": [
+      -0.2,
+      0,
+      -1
+     ]
+    }
+   }
+  }
+ },
+ "equipment": [
+  {
+   "type": "cable",
+   "pulley": [
+    -0.45,
+    0.12,
+    0.05
+   ],
+   "hands": "L",
+   "handle": "d"
+  }
+ ]
+}

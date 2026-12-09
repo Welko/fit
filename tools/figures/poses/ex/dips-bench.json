@@ -1,0 +1,92 @@
+{
+ "name": "Dips (bench)",
+ "muscles": {
+  "primary": [
+   "triceps"
+  ],
+  "secondary": [
+   "chest",
+   "front_delts"
+  ]
+ },
+ "camera": {
+  "position": [
+   2.6,
+   1.3,
+   1.8
+  ],
+  "target": [
+   0,
+   0.55,
+   0.2
+  ],
+  "fov": 30
+ },
+ "equipment": [
+  {
+   "type": "bench",
+   "position": [
+    0,
+    0,
+    -0.32
+   ]
+  }
+ ],
+ "pose": {
+  "position": [
+   0,
+   0.52,
+   0.0
+  ],
+  "rotation": [
+   -5,
+   0,
+   0
+  ],
+  "arms": {
+   "both": {
+    "target": [
+     0.19,
+     0.45,
+     -0.2
+    ],
+    "pole": [
+     0,
+     0,
+     -1
+    ],
+    "open": {
+     "normal": [
+      0,
+      1,
+      0
+     ],
+     "fingers": [
+      0,
+      0,
+      1
+     ]
+    }
+   }
+  },
+  "legs": {
+   "both": {
+    "target": [
+     0.12,
+     0.085,
+     0.85
+    ],
+    "pole": [
+     0,
+     1,
+     0.2
+    ],
+    "forward": [
+     0.1,
+     0.7,
+     1
+    ]
+   }
+  }
+ }
+}

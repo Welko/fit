@@ -1,0 +1,28 @@
+{
+ "extends": "ex/upright-row-barbell",
+ "name": "Upright row (dumbbell)",
+ "pose": {
+  "arms": {
+   "both": {
+    "target": {
+     "at": "chest",
+     "p": [
+      0.14,
+      0.15,
+      0.15
+     ]
+    }
+   }
+  }
+ },
+ "equipment": [
+  {
+   "type": "dumbbell",
+   "at": "handL"
+  },
+  {
+   "type": "dumbbell",
+   "at": "handR"
+  }
+ ]
+}

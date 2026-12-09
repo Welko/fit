@@ -1,0 +1,66 @@
+{
+ "extends": "ex/push-up",
+ "name": "Push-up (feet elevated)",
+ "muscles": {
+  "primary": [
+   "chest",
+   "front_delts"
+  ],
+  "secondary": [
+   "triceps"
+  ]
+ },
+ "pose": {
+  "position": [
+   0,
+   0.5,
+   0
+  ],
+  "orient": {
+   "up": [
+    0,
+    -0.08715574274765817,
+    1
+   ],
+   "front": [
+    0,
+    -1,
+    0
+   ]
+  },
+  "legs": {
+   "both": {
+    "target": [
+     0.1,
+     0.52,
+     -0.86
+    ],
+    "pole": [
+     0,
+     -1,
+     0.3
+    ],
+    "forward": [
+     0,
+     -0.9,
+     0.3
+    ]
+   }
+  }
+ },
+ "equipment": [
+  {
+   "type": "block",
+   "size": [
+    0.5,
+    0.45,
+    0.4
+   ],
+   "position": [
+    0,
+    0,
+    -0.95
+   ]
+  }
+ ]
+}

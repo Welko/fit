@@ -1,0 +1,29 @@
+{
+ "extends": "ex/push-up",
+ "name": "Push-up (close-grip)",
+ "muscles": {
+  "primary": [
+   "triceps",
+   "chest"
+  ],
+  "secondary": [
+   "front_delts"
+  ]
+ },
+ "pose": {
+  "arms": {
+   "both": {
+    "target": [
+     0.09,
+     0,
+     0.53
+    ],
+    "pole": [
+     0,
+     0,
+     -1
+    ]
+   }
+  }
+ }
+}

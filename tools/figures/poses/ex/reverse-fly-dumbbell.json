@@ -1,0 +1,92 @@
+{
+ "name": "Reverse fly (dumbbell)",
+ "muscles": {
+  "primary": [
+   "rear_delts"
+  ],
+  "secondary": [
+   "traps",
+   "side_delts"
+  ]
+ },
+ "camera": {
+  "position": [
+   -2.0,
+   1.8,
+   2.6
+  ],
+  "target": [
+   0,
+   0.9,
+   0
+  ],
+  "fov": 30
+ },
+ "pose": {
+  "position": [
+   0,
+   0.86,
+   -0.16
+  ],
+  "rotation": [
+   70,
+   0,
+   0
+  ],
+  "neck": [
+   -28,
+   0,
+   0
+  ],
+  "legs": {
+   "both": {
+    "target": [
+     0.14,
+     0.085,
+     0.05
+    ],
+    "pole": [
+     0,
+     0,
+     1
+    ],
+    "forward": [
+     0.15,
+     0,
+     1
+    ]
+   }
+  },
+  "arms": {
+   "both": {
+    "target": {
+     "at": "chest",
+     "p": [
+      0.72,
+      0.18,
+      -0.12
+     ]
+    },
+    "pole": {
+     "in": "chest",
+     "d": [
+      0,
+      0.3,
+      -1
+     ]
+    },
+    "twist": 90
+   }
+  }
+ },
+ "equipment": [
+  {
+   "type": "dumbbell",
+   "at": "handL"
+  },
+  {
+   "type": "dumbbell",
+   "at": "handR"
+  }
+ ]
+}

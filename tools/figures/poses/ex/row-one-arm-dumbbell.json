@@ -1,0 +1,151 @@
+{
+ "name": "Row (one-arm dumbbell)",
+ "muscles": {
+  "primary": [
+   "lats",
+   "traps"
+  ],
+  "secondary": [
+   "rear_delts",
+   "biceps",
+   "lower_back"
+  ]
+ },
+ "camera": {
+  "position": [
+   2.6,
+   1.7,
+   1.4
+  ],
+  "target": [
+   0,
+   0.7,
+   0
+  ],
+  "fov": 30
+ },
+ "equipment": [
+  {
+   "type": "bench",
+   "rotation": [
+    0,
+    90,
+    0
+   ],
+   "position": [
+    -0.12,
+    0,
+    0.0
+   ]
+  },
+  {
+   "type": "dumbbell",
+   "at": "handL"
+  }
+ ],
+ "pose": {
+  "position": [
+   0.0,
+   0.88,
+   -0.3
+  ],
+  "orient": {
+   "up": [
+    0,
+    0.25,
+    1
+   ],
+   "front": [
+    0,
+    -1,
+    0.25
+   ]
+  },
+  "neck": [
+   -20,
+   0,
+   0
+  ],
+  "arms": {
+   "R": {
+    "target": [
+     -0.15,
+     0.45,
+     0.32
+    ],
+    "pole": [
+     0,
+     0,
+     -1
+    ],
+    "open": {
+     "normal": [
+      0,
+      1,
+      0
+     ],
+     "fingers": [
+      0,
+      0,
+      1
+     ]
+    }
+   },
+   "L": {
+    "target": {
+     "at": "chest",
+     "p": [
+      0.22,
+      -0.2,
+      0.02
+     ]
+    },
+    "pole": {
+     "in": "chest",
+     "d": [
+      0.15,
+      0.1,
+      -1
+     ]
+    },
+    "twist": 90
+   }
+  },
+  "legs": {
+   "R": {
+    "target": [
+     -0.12,
+     0.5,
+     -0.75
+    ],
+    "pole": [
+     0,
+     -1,
+     0.2
+    ],
+    "forward": [
+     0,
+     0,
+     -1
+    ]
+   },
+   "L": {
+    "target": [
+     0.28,
+     0.085,
+     -0.25
+    ],
+    "pole": [
+     0.3,
+     0,
+     1
+    ],
+    "forward": [
+     0.2,
+     0,
+     1
+    ]
+   }
+  }
+ }
+}

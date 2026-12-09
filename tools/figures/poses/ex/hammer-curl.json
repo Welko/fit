@@ -1,0 +1,20 @@
+{
+ "extends": "ex/curl-dumbbell",
+ "name": "Hammer curl",
+ "muscles": {
+  "primary": [
+   "biceps",
+   "forearms"
+  ],
+  "secondary": [
+   "front_delts"
+  ]
+ },
+ "pose": {
+  "arms": {
+   "both": {
+    "twist": 90
+   }
+  }
+ }
+}

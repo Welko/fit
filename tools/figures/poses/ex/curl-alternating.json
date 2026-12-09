@@ -1,0 +1,41 @@
+{
+ "extends": "ex/curl-dumbbell",
+ "name": "Biceps curl (alternating)",
+ "pose": {
+  "arms": {
+   "both": null,
+   "L": {
+    "target": {
+     "at": "chest",
+     "p": [
+      0.21,
+      0.16,
+      0.2
+     ]
+    },
+    "pole": {
+     "in": "chest",
+     "d": [
+      0,
+      -1,
+      -0.25
+     ]
+    }
+   },
+   "R": {
+    "target": {
+     "hang": 0.99
+    },
+    "pole": {
+     "in": "chest",
+     "d": [
+      -0.2,
+      0,
+      -1
+     ]
+    },
+    "twist": 0
+   }
+  }
+ }
+}

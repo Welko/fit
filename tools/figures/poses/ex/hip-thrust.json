@@ -1,0 +1,99 @@
+{
+ "name": "Hip thrust",
+ "muscles": {
+  "primary": [
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "quads"
+  ]
+ },
+ "camera": {
+  "position": [
+   2.8,
+   1.4,
+   1.4
+  ],
+  "target": [
+   0,
+   0.45,
+   0
+  ],
+  "fov": 30
+ },
+ "equipment": [
+  {
+   "type": "bench",
+   "position": [
+    0,
+    0,
+    -0.5
+   ]
+  },
+  {
+   "type": "barbell",
+   "at": "hands"
+  }
+ ],
+ "pose": {
+  "position": [
+   0,
+   0.55,
+   0.02
+  ],
+  "orient": {
+   "up": [
+    0,
+    -0.1,
+    -1
+   ],
+   "front": [
+    0,
+    1,
+    -0.1
+   ]
+  },
+  "neck": [
+   20,
+   0,
+   0
+  ],
+  "arms": {
+   "both": {
+    "target": {
+     "at": "pelvis",
+     "p": [
+      0.3,
+      0.02,
+      0.17
+     ]
+    },
+    "pole": [
+     0.5,
+     0,
+     -1
+    ]
+   }
+  },
+  "legs": {
+   "both": {
+    "target": [
+     0.16,
+     0.085,
+     0.5
+    ],
+    "pole": [
+     0.2,
+     1,
+     0.5
+    ],
+    "forward": [
+     0.1,
+     0,
+     1
+    ]
+   }
+  }
+ }
+}

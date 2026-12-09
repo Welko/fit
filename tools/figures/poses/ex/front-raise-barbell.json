@@ -1,0 +1,25 @@
+{
+ "extends": "ex/front-raise-dumbbell",
+ "name": "Front raise (barbell)",
+ "pose": {
+  "arms": {
+   "both": {
+    "target": {
+     "at": "chest",
+     "p": [
+      0.22,
+      0.28,
+      0.6
+     ]
+    }
+   }
+  }
+ },
+ "equipment": [
+  {
+   "type": "barbell",
+   "at": "hands",
+   "plateR": 0.17
+  }
+ ]
+}

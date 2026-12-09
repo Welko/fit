@@ -1,0 +1,44 @@
+{
+ "extends": "ex/_bench",
+ "name": "Bench press (dumbbell)",
+ "muscles": {
+  "primary": [
+   "chest"
+  ],
+  "secondary": [
+   "front_delts",
+   "triceps"
+  ]
+ },
+ "pose": {
+  "arms": {
+   "L": {
+    "target": [
+     -0.15,
+     1.1,
+     -0.3
+    ]
+   },
+   "R": {
+    "target": [
+     -0.15,
+     1.1,
+     0.3
+    ]
+   }
+  }
+ },
+ "equipment": [
+  {
+   "type": "bench"
+  },
+  {
+   "type": "dumbbell",
+   "at": "handL"
+  },
+  {
+   "type": "dumbbell",
+   "at": "handR"
+  }
+ ]
+}

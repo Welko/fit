@@ -1,0 +1,47 @@
+{
+ "extends": "ex/push-up",
+ "name": "Push-up (step, alternating)",
+ "pose": {
+  "arms": {
+   "L": {
+    "target": [
+     0.22,
+     0.2,
+     0.53
+    ],
+    "pole": [
+     0.3,
+     0,
+     -1
+    ],
+    "open": {
+     "normal": [
+      0,
+      1,
+      0
+     ],
+     "fingers": [
+      0,
+      0,
+      1
+     ]
+    }
+   }
+  }
+ },
+ "equipment": [
+  {
+   "type": "block",
+   "size": [
+    0.4,
+    0.2,
+    0.4
+   ],
+   "position": [
+    0.26,
+    0,
+    0.55
+   ]
+  }
+ ]
+}

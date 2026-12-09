@@ -1,0 +1,133 @@
+{
+ "name": "Lateral raise (lying)",
+ "muscles": {
+  "primary": [
+   "side_delts"
+  ],
+  "secondary": [
+   "rear_delts",
+   "traps"
+  ]
+ },
+ "camera": {
+  "position": [
+   0.4,
+   1.8,
+   3.0
+  ],
+  "target": [
+   0,
+   0.75,
+   0
+  ],
+  "fov": 30
+ },
+ "equipment": [
+  {
+   "type": "bench"
+  },
+  {
+   "type": "dumbbell",
+   "at": "handL"
+  }
+ ],
+ "pose": {
+  "position": [
+   0.25,
+   0.62,
+   0.0
+  ],
+  "orient": {
+   "up": [
+    -1,
+    0.08,
+    0
+   ],
+   "front": [
+    0,
+    0,
+    1
+   ]
+  },
+  "arms": {
+   "L": {
+    "target": {
+     "at": "chest",
+     "p": [
+      0.7,
+      0.25,
+      0.08
+     ]
+    },
+    "pole": {
+     "in": "chest",
+     "d": [
+      0,
+      0.2,
+      -1
+     ]
+    }
+   },
+   "R": {
+    "target": [
+     -0.35,
+     0.58,
+     0.18
+    ],
+    "pole": [
+     0.3,
+     -1,
+     0
+    ],
+    "open": {
+     "normal": [
+      0,
+      1,
+      0
+     ],
+     "fingers": [
+      -1,
+      0,
+      0
+     ]
+    }
+   }
+  },
+  "legs": {
+   "L": {
+    "target": [
+     0.9,
+     0.7,
+     0.05
+    ],
+    "pole": [
+     0,
+     0,
+     1
+    ],
+    "forward": [
+     0,
+     0.3,
+     1
+    ]
+   },
+   "R": {
+    "target": [
+     0.88,
+     0.55,
+     0.12
+    ],
+    "pole": [
+     0,
+     0,
+     1
+    ],
+    "forward": [
+     0,
+     0,
+     1
+    ]
+   }
+  }
+ }
+}

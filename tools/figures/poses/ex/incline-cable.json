@@ -1,0 +1,56 @@
+{
+ "extends": "ex/_incline",
+ "name": "Incline bench press (cable)",
+ "muscles": {
+  "primary": [
+   "chest",
+   "front_delts"
+  ],
+  "secondary": [
+   "triceps"
+  ]
+ },
+ "pose": {
+  "arms": {
+   "L": {
+    "target": [
+     -0.3,
+     1.47,
+     -0.3
+    ]
+   },
+   "R": {
+    "target": [
+     -0.3,
+     1.47,
+     0.3
+    ]
+   }
+  }
+ },
+ "equipment": [
+  {
+   "type": "bench",
+   "incline": 40,
+   "hinge": 0.1
+  },
+  {
+   "type": "cable",
+   "pulley": [
+    -0.3,
+    0.12,
+    -0.75
+   ],
+   "hands": "L"
+  },
+  {
+   "type": "cable",
+   "pulley": [
+    -0.3,
+    0.12,
+    0.75
+   ],
+   "hands": "R"
+  }
+ ]
+}

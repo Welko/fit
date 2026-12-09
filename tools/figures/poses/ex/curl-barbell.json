@@ -1,0 +1,42 @@
+{
+ "extends": "ex/_stand",
+ "name": "Biceps curl (barbell)",
+ "muscles": {
+  "primary": [
+   "biceps"
+  ],
+  "secondary": [
+   "forearms",
+   "front_delts"
+  ]
+ },
+ "pose": {
+  "arms": {
+   "both": {
+    "target": {
+     "at": "chest",
+     "p": [
+      0.2,
+      0.15,
+      0.22
+     ]
+    },
+    "pole": {
+     "in": "chest",
+     "d": [
+      0,
+      -1,
+      -0.25
+     ]
+    }
+   }
+  }
+ },
+ "equipment": [
+  {
+   "type": "barbell",
+   "at": "hands",
+   "plateR": 0.17
+  }
+ ]
+}

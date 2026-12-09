@@ -1,0 +1,4 @@
+{
+ "extends": "ex/hip-thrust",
+ "name": "Hip thrust (hold)"
+}

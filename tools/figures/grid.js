@@ -20,6 +20,6 @@ const extra = process.env.EXTRA || '&w=560&h=560&style=shade&dpr=1.5';
     files.push('-label', name, f);
   }
   await b.close();
-  execFileSync('montage', [...files, '-tile', '2x', '-geometry', '+12+12', '-pointsize', '30', '-background', 'white', out]);
+  execFileSync('montage', [...files, '-tile', process.env.TILE || '2x', '-geometry', '+12+12', '-pointsize', process.env.PT || '30', '-background', 'white', out]);
   console.log('wrote', out);
 })();

@@ -1,0 +1,22 @@
+{
+ "extends": "ex/_bench",
+ "name": "Bench press (barbell)",
+ "muscles": {
+  "primary": [
+   "chest"
+  ],
+  "secondary": [
+   "front_delts",
+   "triceps"
+  ]
+ },
+ "equipment": [
+  {
+   "type": "bench"
+  },
+  {
+   "type": "barbell",
+   "at": "hands"
+  }
+ ]
+}

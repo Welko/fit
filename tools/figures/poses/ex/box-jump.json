@@ -1,0 +1,97 @@
+{
+ "name": "Box jump",
+ "muscles": {
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "calves",
+   "hamstrings"
+  ]
+ },
+ "camera": {
+  "position": [
+   -2.6,
+   1.3,
+   1.8
+  ],
+  "target": [
+   0,
+   0.7,
+   0
+  ],
+  "fov": 30
+ },
+ "equipment": [
+  {
+   "type": "block",
+   "size": [
+    0.5,
+    0.6,
+    0.6
+   ],
+   "position": [
+    0,
+    0,
+    0.1
+   ]
+  }
+ ],
+ "pose": {
+  "position": [
+   0,
+   1.08,
+   -0.08
+  ],
+  "rotation": [
+   35,
+   0,
+   0
+  ],
+  "neck": [
+   -25,
+   0,
+   0
+  ],
+  "arms": {
+   "both": {
+    "target": {
+     "at": "chest",
+     "p": [
+      0.2,
+      0.05,
+      0.5
+     ]
+    },
+    "pole": {
+     "in": "chest",
+     "d": [
+      0.3,
+      -1,
+      0
+     ]
+    }
+   }
+  },
+  "legs": {
+   "both": {
+    "target": [
+     0.15,
+     0.685,
+     0.12
+    ],
+    "pole": [
+     0.3,
+     0,
+     1
+    ],
+    "forward": [
+     0.2,
+     0,
+     1
+    ]
+   }
+  }
+ }
+}

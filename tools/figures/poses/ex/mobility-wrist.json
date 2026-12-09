@@ -1,0 +1,87 @@
+{
+ "extends": "ex/_stand",
+ "name": "Mobility (wrist)",
+ "muscles": {
+  "primary": [
+   "forearms"
+  ],
+  "secondary": []
+ },
+ "camera": {
+  "position": [
+   -2.4,
+   1.6,
+   2.2
+  ],
+  "target": [
+   0,
+   1.15,
+   0.2
+  ],
+  "fov": 26
+ },
+ "pose": {
+  "arms": {
+   "L": {
+    "target": {
+     "at": "chest",
+     "p": [
+      0.12,
+      0.2,
+      0.62
+     ]
+    },
+    "pole": {
+     "in": "chest",
+     "d": [
+      1,
+      -0.5,
+      0
+     ]
+    },
+    "open": {
+     "normal": [
+      0,
+      0,
+      -1
+     ],
+     "fingers": [
+      0,
+      -1,
+      0
+     ]
+    }
+   },
+   "R": {
+    "target": {
+     "at": "chest",
+     "p": [
+      0.08,
+      0.12,
+      0.6
+     ]
+    },
+    "pole": {
+     "in": "chest",
+     "d": [
+      -1,
+      -0.5,
+      0
+     ]
+    },
+    "open": {
+     "normal": [
+      0,
+      0,
+      1
+     ],
+     "fingers": [
+      1,
+      0,
+      0
+     ]
+    }
+   }
+  }
+ }
+}

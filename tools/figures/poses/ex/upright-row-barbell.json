@@ -1,0 +1,43 @@
+{
+ "extends": "ex/_stand",
+ "name": "Upright row (barbell)",
+ "muscles": {
+  "primary": [
+   "side_delts",
+   "traps"
+  ],
+  "secondary": [
+   "front_delts",
+   "biceps"
+  ]
+ },
+ "pose": {
+  "arms": {
+   "both": {
+    "target": {
+     "at": "chest",
+     "p": [
+      0.12,
+      0.16,
+      0.15
+     ]
+    },
+    "pole": {
+     "in": "chest",
+     "d": [
+      1,
+      0.6,
+      -0.2
+     ]
+    }
+   }
+  }
+ },
+ "equipment": [
+  {
+   "type": "barbell",
+   "at": "hands",
+   "plateR": 0.17
+  }
+ ]
+}

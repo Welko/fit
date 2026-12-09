@@ -1,0 +1,15 @@
+{
+ "extends": "ex/upright-row-barbell",
+ "name": "Upright row (cable)",
+ "equipment": [
+  {
+   "type": "cable",
+   "pulley": [
+    0,
+    0.12,
+    0.6
+   ],
+   "handle": "bar"
+  }
+ ]
+}

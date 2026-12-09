@@ -1,0 +1,73 @@
+{
+ "extends": "ex/_stand",
+ "name": "Crossover",
+ "muscles": {
+  "primary": [
+   "chest"
+  ],
+  "secondary": [
+   "front_delts"
+  ]
+ },
+ "camera": {
+  "position": [
+   -2.2,
+   1.5,
+   2.6
+  ],
+  "target": [
+   0,
+   0.95,
+   0
+  ],
+  "fov": 30
+ },
+ "pose": {
+  "rotation": [
+   8,
+   0,
+   0
+  ],
+  "arms": {
+   "both": {
+    "target": {
+     "at": "chest",
+     "p": [
+      0.07,
+      -0.22,
+      0.42
+     ]
+    },
+    "pole": {
+     "in": "chest",
+     "d": [
+      1,
+      0,
+      -0.4
+     ]
+    },
+    "twist": 70
+   }
+  }
+ },
+ "equipment": [
+  {
+   "type": "cable",
+   "pulley": [
+    0.8,
+    2.05,
+    -0.1
+   ],
+   "hands": "L"
+  },
+  {
+   "type": "cable",
+   "pulley": [
+    -0.8,
+    2.05,
+    -0.1
+   ],
+   "hands": "R"
+  }
+ ]
+}

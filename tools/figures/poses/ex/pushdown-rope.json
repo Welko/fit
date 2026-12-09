@@ -1,0 +1,30 @@
+{
+ "extends": "ex/pushdown-bar",
+ "name": "Triceps pushdown (rope)",
+ "pose": {
+  "arms": {
+   "both": {
+    "target": {
+     "at": "chest",
+     "p": [
+      0.15,
+      -0.35,
+      0.12
+     ]
+    },
+    "twist": 90
+   }
+  }
+ },
+ "equipment": [
+  {
+   "type": "cable",
+   "pulley": [
+    0,
+    2.0,
+    0.42
+   ],
+   "handle": "rope"
+  }
+ ]
+}

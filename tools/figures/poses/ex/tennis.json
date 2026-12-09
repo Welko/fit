@@ -1,0 +1,124 @@
+{
+ "name": "Tennis",
+ "muscles": {
+  "primary": [
+   "front_delts",
+   "chest",
+   "obliques"
+  ],
+  "secondary": [
+   "forearms",
+   "quads"
+  ]
+ },
+ "camera": {
+  "position": [
+   -1.2,
+   1.5,
+   3.0
+  ],
+  "target": [
+   0,
+   0.95,
+   0
+  ],
+  "fov": 30
+ },
+ "equipment": [
+  {
+   "type": "racket",
+   "at": "handR"
+  }
+ ],
+ "pose": {
+  "position": [
+   0,
+   0.86,
+   0
+  ],
+  "rotation": [
+   6,
+   -25,
+   0
+  ],
+  "spine": [
+   0,
+   -15,
+   0
+  ],
+  "arms": {
+   "R": {
+    "target": {
+     "at": "chest",
+     "p": [
+      -0.55,
+      0.2,
+      0.35
+     ]
+    },
+    "pole": {
+     "in": "chest",
+     "d": [
+      -0.3,
+      -1,
+      0
+     ]
+    }
+   },
+   "L": {
+    "target": {
+     "at": "chest",
+     "p": [
+      0.4,
+      0.1,
+      0.3
+     ]
+    },
+    "pole": {
+     "in": "chest",
+     "d": [
+      0.3,
+      -1,
+      -0.3
+     ]
+    }
+   }
+  },
+  "legs": {
+   "L": {
+    "target": [
+     0.25,
+     0.085,
+     0.25
+    ],
+    "pole": [
+     0.3,
+     0,
+     1
+    ],
+    "forward": [
+     0.3,
+     0,
+     1
+    ]
+   },
+   "R": {
+    "target": [
+     -0.25,
+     0.085,
+     -0.2
+    ],
+    "pole": [
+     0,
+     0,
+     1
+    ],
+    "forward": [
+     0.2,
+     0,
+     1
+    ]
+   }
+  }
+ }
+}

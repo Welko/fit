@@ -1,0 +1,23 @@
+{
+ "extends": "ex/crunch",
+ "name": "Crunch (oblique)",
+ "muscles": {
+  "primary": [
+   "obliques",
+   "abs"
+  ],
+  "secondary": []
+ },
+ "pose": {
+  "spine": [
+   22,
+   0,
+   18
+  ],
+  "chest": [
+   16,
+   0,
+   16
+  ]
+ }
+}

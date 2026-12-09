@@ -1,0 +1,68 @@
+{
+ "extends": "ex/_stand",
+ "name": "Reverse fly (cable)",
+ "muscles": {
+  "primary": [
+   "rear_delts"
+  ],
+  "secondary": [
+   "traps",
+   "side_delts"
+  ]
+ },
+ "camera": {
+  "position": [
+   -1.6,
+   1.8,
+   -2.8
+  ],
+  "target": [
+   0,
+   1.2,
+   0
+  ],
+  "fov": 30
+ },
+ "pose": {
+  "arms": {
+   "both": {
+    "target": {
+     "at": "chest",
+     "p": [
+      0.76,
+      0.24,
+      0.05
+     ]
+    },
+    "pole": {
+     "in": "chest",
+     "d": [
+      0,
+      0.3,
+      -1
+     ]
+    }
+   }
+  }
+ },
+ "equipment": [
+  {
+   "type": "cable",
+   "pulley": [
+    -0.55,
+    1.5,
+    0.8
+   ],
+   "hands": "L"
+  },
+  {
+   "type": "cable",
+   "pulley": [
+    0.55,
+    1.5,
+    0.8
+   ],
+   "hands": "R"
+  }
+ ]
+}

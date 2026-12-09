@@ -1,0 +1,46 @@
+{
+ "extends": "ex/_stand",
+ "name": "Biceps curl (cable)",
+ "muscles": {
+  "primary": [
+   "biceps"
+  ],
+  "secondary": [
+   "forearms",
+   "front_delts"
+  ]
+ },
+ "pose": {
+  "arms": {
+   "both": {
+    "target": {
+     "at": "chest",
+     "p": [
+      0.17,
+      0.15,
+      0.22
+     ]
+    },
+    "pole": {
+     "in": "chest",
+     "d": [
+      0,
+      -1,
+      -0.25
+     ]
+    }
+   }
+  }
+ },
+ "equipment": [
+  {
+   "type": "cable",
+   "pulley": [
+    0,
+    0.12,
+    0.75
+   ],
+   "handle": "bar"
+  }
+ ]
+}

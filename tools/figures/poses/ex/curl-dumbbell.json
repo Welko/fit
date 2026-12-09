@@ -1,0 +1,45 @@
+{
+ "extends": "ex/_stand",
+ "name": "Biceps curl (dumbbell)",
+ "muscles": {
+  "primary": [
+   "biceps"
+  ],
+  "secondary": [
+   "forearms",
+   "front_delts"
+  ]
+ },
+ "pose": {
+  "arms": {
+   "both": {
+    "target": {
+     "at": "chest",
+     "p": [
+      0.21,
+      0.16,
+      0.2
+     ]
+    },
+    "pole": {
+     "in": "chest",
+     "d": [
+      0,
+      -1,
+      -0.25
+     ]
+    }
+   }
+  }
+ },
+ "equipment": [
+  {
+   "type": "dumbbell",
+   "at": "handL"
+  },
+  {
+   "type": "dumbbell",
+   "at": "handR"
+  }
+ ]
+}

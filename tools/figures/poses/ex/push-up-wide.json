@@ -1,0 +1,20 @@
+{
+ "extends": "ex/push-up",
+ "name": "Push-up (wide)",
+ "pose": {
+  "arms": {
+   "both": {
+    "target": [
+     0.36,
+     0,
+     0.53
+    ],
+    "pole": [
+     1,
+     0,
+     -0.5
+    ]
+   }
+  }
+ }
+}

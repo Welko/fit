@@ -1,0 +1,89 @@
+{
+ "name": "Row (barbell)",
+ "muscles": {
+  "primary": [
+   "lats",
+   "traps"
+  ],
+  "secondary": [
+   "rear_delts",
+   "biceps",
+   "lower_back"
+  ]
+ },
+ "camera": {
+  "position": [
+   -2.8,
+   1.4,
+   1.4
+  ],
+  "target": [
+   0,
+   0.8,
+   0
+  ],
+  "fov": 30
+ },
+ "pose": {
+  "position": [
+   0,
+   0.88,
+   -0.12
+  ],
+  "rotation": [
+   50,
+   0,
+   0
+  ],
+  "neck": [
+   -28,
+   0,
+   0
+  ],
+  "legs": {
+   "both": {
+    "target": [
+     0.14,
+     0.085,
+     0.05
+    ],
+    "pole": [
+     0,
+     0,
+     1
+    ],
+    "forward": [
+     0.15,
+     0,
+     1
+    ]
+   }
+  },
+  "arms": {
+   "both": {
+    "target": {
+     "at": "chest",
+     "p": [
+      0.22,
+      -0.12,
+      0.2
+     ]
+    },
+    "pole": {
+     "in": "chest",
+     "d": [
+      0.2,
+      0.3,
+      -1
+     ]
+    }
+   }
+  }
+ },
+ "equipment": [
+  {
+   "type": "barbell",
+   "at": "hands"
+  }
+ ]
+}

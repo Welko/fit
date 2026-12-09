@@ -1,0 +1,81 @@
+{
+ "name": "Wall bars",
+ "muscles": {
+  "primary": [
+   "abs"
+  ],
+  "secondary": [
+   "lats",
+   "forearms",
+   "obliques"
+  ]
+ },
+ "camera": {
+  "position": [
+   -2.0,
+   1.7,
+   2.8
+  ],
+  "target": [
+   0,
+   1.4,
+   0
+  ],
+  "fov": 30
+ },
+ "equipment": [
+  {
+   "type": "wallBars",
+   "position": [
+    0,
+    0,
+    -0.18
+   ]
+  }
+ ],
+ "pose": {
+  "position": [
+   0,
+   1.4,
+   0.0
+  ],
+  "rotation": [
+   -6,
+   0,
+   0
+  ],
+  "arms": {
+   "both": {
+    "target": [
+     0.27,
+     2.24,
+     -0.16
+    ],
+    "pole": [
+     0.5,
+     -1,
+     0
+    ]
+   }
+  },
+  "legs": {
+   "both": {
+    "target": [
+     0.1,
+     1.32,
+     0.42
+    ],
+    "pole": [
+     0,
+     1,
+     0.5
+    ],
+    "forward": [
+     0,
+     -0.3,
+     1
+    ]
+   }
+  }
+ }
+}

@@ -1,0 +1,46 @@
+{
+ "extends": "ex/_incline",
+ "name": "Incline bench press (dumbbell)",
+ "muscles": {
+  "primary": [
+   "chest",
+   "front_delts"
+  ],
+  "secondary": [
+   "triceps"
+  ]
+ },
+ "pose": {
+  "arms": {
+   "L": {
+    "target": [
+     -0.3,
+     1.47,
+     -0.3
+    ]
+   },
+   "R": {
+    "target": [
+     -0.3,
+     1.47,
+     0.3
+    ]
+   }
+  }
+ },
+ "equipment": [
+  {
+   "type": "bench",
+   "incline": 40,
+   "hinge": 0.1
+  },
+  {
+   "type": "dumbbell",
+   "at": "handL"
+  },
+  {
+   "type": "dumbbell",
+   "at": "handR"
+  }
+ ]
+}

@@ -1,0 +1,45 @@
+{
+ "extends": "ex/_stand",
+ "name": "Lateral raise (dumbbell)",
+ "muscles": {
+  "primary": [
+   "side_delts"
+  ],
+  "secondary": [
+   "front_delts",
+   "traps"
+  ]
+ },
+ "pose": {
+  "arms": {
+   "both": {
+    "target": {
+     "at": "chest",
+     "p": [
+      0.74,
+      0.22,
+      0.05
+     ]
+    },
+    "pole": {
+     "in": "chest",
+     "d": [
+      0,
+      0.3,
+      -1
+     ]
+    }
+   }
+  }
+ },
+ "equipment": [
+  {
+   "type": "dumbbell",
+   "at": "handL"
+  },
+  {
+   "type": "dumbbell",
+   "at": "handR"
+  }
+ ]
+}

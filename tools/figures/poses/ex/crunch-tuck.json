@@ -1,0 +1,90 @@
+{
+ "name": "Crunch (tuck)",
+ "muscles": {
+  "primary": [
+   "abs"
+  ],
+  "secondary": [
+   "obliques"
+  ]
+ },
+ "camera": {
+  "position": [
+   0.4,
+   1.4,
+   3.0
+  ],
+  "target": [
+   0,
+   0.35,
+   0
+  ],
+  "fov": 30
+ },
+ "equipment": [
+  {
+   "type": "mat",
+   "rotation": [
+    0,
+    90,
+    0
+   ]
+  }
+ ],
+ "pose": {
+  "position": [
+   0,
+   0.14,
+   -0.05
+  ],
+  "rotation": [
+   -42,
+   0,
+   0
+  ],
+  "spine": [
+   16,
+   0,
+   0
+  ],
+  "arms": {
+   "both": {
+    "target": {
+     "at": "chest",
+     "p": [
+      0.22,
+      0.0,
+      0.55
+     ]
+    },
+    "pole": {
+     "in": "chest",
+     "d": [
+      1,
+      -0.5,
+      0
+     ]
+    }
+   }
+  },
+  "legs": {
+   "both": {
+    "target": [
+     0.11,
+     0.3,
+     0.42
+    ],
+    "pole": [
+     0,
+     1,
+     0.2
+    ],
+    "forward": [
+     0,
+     0.1,
+     1
+    ]
+   }
+  }
+ }
+}

@@ -1,0 +1,47 @@
+{
+ "extends": "ex/_stand",
+ "name": "Face pull",
+ "muscles": {
+  "primary": [
+   "rear_delts"
+  ],
+  "secondary": [
+   "traps",
+   "side_delts",
+   "biceps"
+  ]
+ },
+ "pose": {
+  "arms": {
+   "both": {
+    "target": {
+     "at": "chest",
+     "p": [
+      0.2,
+      0.5,
+      0.2
+     ]
+    },
+    "pole": {
+     "in": "chest",
+     "d": [
+      1,
+      0.3,
+      -0.6
+     ]
+    }
+   }
+  }
+ },
+ "equipment": [
+  {
+   "type": "cable",
+   "pulley": [
+    0,
+    1.7,
+    1.0
+   ],
+   "handle": "rope"
+  }
+ ]
+}

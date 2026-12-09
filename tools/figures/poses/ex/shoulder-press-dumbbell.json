@@ -1,0 +1,46 @@
+{
+ "extends": "ex/_stand",
+ "name": "Shoulder press (dumbbell)",
+ "muscles": {
+  "primary": [
+   "front_delts",
+   "side_delts"
+  ],
+  "secondary": [
+   "triceps",
+   "traps"
+  ]
+ },
+ "pose": {
+  "arms": {
+   "both": {
+    "target": {
+     "at": "chest",
+     "p": [
+      0.24,
+      0.82,
+      0.03
+     ]
+    },
+    "pole": {
+     "in": "chest",
+     "d": [
+      1,
+      0,
+      -0.2
+     ]
+    }
+   }
+  }
+ },
+ "equipment": [
+  {
+   "type": "dumbbell",
+   "at": "handL"
+  },
+  {
+   "type": "dumbbell",
+   "at": "handR"
+  }
+ ]
+}

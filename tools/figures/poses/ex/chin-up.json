@@ -1,0 +1,43 @@
+{
+ "extends": "ex/pull-up",
+ "name": "Chin-up",
+ "muscles": {
+  "primary": [
+   "biceps",
+   "lats"
+  ],
+  "secondary": [
+   "traps",
+   "forearms"
+  ]
+ },
+ "camera": {
+  "position": [
+   -2.4,
+   1.8,
+   2.4
+  ],
+  "target": [
+   0,
+   1.5,
+   0
+  ],
+  "fov": 30
+ },
+ "pose": {
+  "arms": {
+   "both": {
+    "target": [
+     0.16,
+     2.15,
+     0.02
+    ],
+    "pole": [
+     0.1,
+     -1,
+     0.6
+    ]
+   }
+  }
+ }
+}

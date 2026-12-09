@@ -1,0 +1,24 @@
+{
+ "extends": "ex/shoulder-press-dumbbell",
+ "name": "Shoulder press (barbell)",
+ "pose": {
+  "arms": {
+   "both": {
+    "target": {
+     "at": "chest",
+     "p": [
+      0.27,
+      0.8,
+      0.05
+     ]
+    }
+   }
+  }
+ },
+ "equipment": [
+  {
+   "type": "barbell",
+   "at": "hands"
+  }
+ ]
+}

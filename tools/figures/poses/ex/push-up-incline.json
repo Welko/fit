@@ -1,0 +1,70 @@
+{
+ "extends": "ex/push-up",
+ "name": "Push-up (incline)",
+ "muscles": {
+  "primary": [
+   "chest"
+  ],
+  "secondary": [
+   "front_delts",
+   "triceps"
+  ]
+ },
+ "pose": {
+  "position": [
+   0,
+   0.6,
+   0
+  ],
+  "orient": {
+   "up": [
+    0,
+    0.573576436351046,
+    0.8191520442889918
+   ],
+   "front": [
+    0,
+    -0.8191520442889918,
+    0.573576436351046
+   ]
+  },
+  "arms": {
+   "both": {
+    "target": [
+     0.2,
+     0.45,
+     0.47
+    ]
+   }
+  },
+  "legs": {
+   "both": {
+    "target": [
+     0.1,
+     0.1,
+     -0.69
+    ],
+    "forward": [
+     0,
+     -0.7,
+     0.7
+    ]
+   }
+  }
+ },
+ "equipment": [
+  {
+   "type": "bench",
+   "rotation": [
+    0,
+    90,
+    0
+   ],
+   "position": [
+    0,
+    0,
+    0.55
+   ]
+  }
+ ]
+}

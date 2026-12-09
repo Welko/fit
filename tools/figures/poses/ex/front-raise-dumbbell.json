@@ -1,0 +1,45 @@
+{
+ "extends": "ex/_stand",
+ "name": "Front raise (dumbbell)",
+ "muscles": {
+  "primary": [
+   "front_delts"
+  ],
+  "secondary": [
+   "side_delts",
+   "chest"
+  ]
+ },
+ "pose": {
+  "arms": {
+   "both": {
+    "target": {
+     "at": "chest",
+     "p": [
+      0.2,
+      0.28,
+      0.6
+     ]
+    },
+    "pole": {
+     "in": "chest",
+     "d": [
+      1,
+      -0.3,
+      0
+     ]
+    }
+   }
+  }
+ },
+ "equipment": [
+  {
+   "type": "dumbbell",
+   "at": "handL"
+  },
+  {
+   "type": "dumbbell",
+   "at": "handR"
+  }
+ ]
+}

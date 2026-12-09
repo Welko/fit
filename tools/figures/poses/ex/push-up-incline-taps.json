@@ -1,0 +1,73 @@
+{
+ "extends": "ex/push-up-incline",
+ "name": "Push-up (incline, shoulder taps)",
+ "muscles": {
+  "primary": [
+   "chest",
+   "abs"
+  ],
+  "secondary": [
+   "front_delts",
+   "triceps",
+   "obliques"
+  ]
+ },
+ "pose": {
+  "arms": {
+   "R": {
+    "target": [
+     -0.2,
+     0.45,
+     0.47
+    ],
+    "pole": [
+     -0.3,
+     0,
+     -1
+    ],
+    "open": {
+     "normal": [
+      0,
+      1,
+      0
+     ],
+     "fingers": [
+      0,
+      0,
+      1
+     ]
+    }
+   },
+   "L": {
+    "target": {
+     "at": "chest",
+     "p": [
+      -0.2,
+      0.28,
+      0.1
+     ]
+    },
+    "pole": {
+     "in": "chest",
+     "d": [
+      1,
+      0,
+      -0.5
+     ]
+    },
+    "open": {
+     "normal": [
+      0,
+      0.3,
+      1
+     ],
+     "fingers": [
+      -1,
+      0.5,
+      0
+     ]
+    }
+   }
+  }
+ }
+}

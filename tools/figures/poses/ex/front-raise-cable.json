@@ -1,0 +1,29 @@
+{
+ "extends": "ex/front-raise-dumbbell",
+ "name": "Front raise (cable)",
+ "pose": {
+  "arms": {
+   "both": {
+    "target": {
+     "at": "chest",
+     "p": [
+      0.15,
+      0.28,
+      0.6
+     ]
+    }
+   }
+  }
+ },
+ "equipment": [
+  {
+   "type": "cable",
+   "pulley": [
+    0,
+    0.12,
+    -0.45
+   ],
+   "handle": "bar"
+  }
+ ]
+}

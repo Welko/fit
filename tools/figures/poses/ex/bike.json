@@ -1,0 +1,98 @@
+{
+ "name": "Bike",
+ "muscles": {
+  "primary": [
+   "quads"
+  ],
+  "secondary": [
+   "hamstrings",
+   "glutes",
+   "calves"
+  ]
+ },
+ "camera": {
+  "position": [
+   -3.0,
+   1.4,
+   0.6
+  ],
+  "target": [
+   0,
+   0.75,
+   0
+  ],
+  "fov": 30
+ },
+ "equipment": [
+  {
+   "type": "bike"
+  }
+ ],
+ "pose": {
+  "position": [
+   0,
+   0.99,
+   -0.24
+  ],
+  "rotation": [
+   32,
+   0,
+   0
+  ],
+  "neck": [
+   -25,
+   0,
+   0
+  ],
+  "arms": {
+   "both": {
+    "target": [
+     0.18,
+     1.1,
+     0.35
+    ],
+    "pole": [
+     0.3,
+     -1,
+     -0.4
+    ]
+   }
+  },
+  "legs": {
+   "L": {
+    "target": [
+     0.12,
+     0.47,
+     0.16
+    ],
+    "pole": [
+     0,
+     0.3,
+     1
+    ],
+    "forward": [
+     0,
+     -0.1,
+     1
+    ]
+   },
+   "R": {
+    "target": [
+     -0.12,
+     0.2,
+     -0.06
+    ],
+    "pole": [
+     0,
+     0,
+     1
+    ],
+    "forward": [
+     0,
+     -0.3,
+     1
+    ]
+   }
+  }
+ }
+}

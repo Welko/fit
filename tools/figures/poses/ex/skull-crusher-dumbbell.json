@@ -1,0 +1,55 @@
+{
+ "extends": "ex/_bench",
+ "name": "Skull crusher (dumbbell)",
+ "muscles": {
+  "primary": [
+   "triceps"
+  ],
+  "secondary": [
+   "forearms"
+  ]
+ },
+ "pose": {
+  "arms": {
+   "L": {
+    "target": [
+     -0.4,
+     0.8,
+     -0.11
+    ],
+    "pole": [
+     0.25,
+     1,
+     -0.1
+    ],
+    "twist": 90
+   },
+   "R": {
+    "target": [
+     -0.4,
+     0.8,
+     0.11
+    ],
+    "pole": [
+     0.25,
+     1,
+     0.1
+    ],
+    "twist": -90
+   }
+  }
+ },
+ "equipment": [
+  {
+   "type": "bench"
+  },
+  {
+   "type": "dumbbell",
+   "at": "handL"
+  },
+  {
+   "type": "dumbbell",
+   "at": "handR"
+  }
+ ]
+}

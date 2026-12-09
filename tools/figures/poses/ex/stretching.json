@@ -1,0 +1,100 @@
+{
+ "name": "Stretching",
+ "muscles": {
+  "primary": [
+   "hamstrings"
+  ],
+  "secondary": [
+   "lower_back",
+   "calves"
+  ]
+ },
+ "camera": {
+  "position": [
+   -2.6,
+   1.2,
+   1.6
+  ],
+  "target": [
+   0,
+   0.35,
+   0.25
+  ],
+  "fov": 30
+ },
+ "equipment": [
+  {
+   "type": "mat",
+   "rotation": [
+    0,
+    90,
+    0
+   ],
+   "position": [
+    0,
+    0,
+    0.2
+   ]
+  }
+ ],
+ "pose": {
+  "position": [
+   0,
+   0.12,
+   -0.05
+  ],
+  "rotation": [
+   50,
+   0,
+   0
+  ],
+  "spine": [
+   15,
+   0,
+   0
+  ],
+  "chest": [
+   12,
+   0,
+   0
+  ],
+  "neck": [
+   10,
+   0,
+   0
+  ],
+  "arms": {
+   "both": {
+    "target": [
+     0.1,
+     0.18,
+     0.78
+    ],
+    "pole": [
+     0.3,
+     -1,
+     0
+    ]
+   }
+  },
+  "legs": {
+   "both": {
+    "target": [
+     0.1,
+     0.09,
+     0.86
+    ],
+    "pole": [
+     0,
+     1,
+     0
+    ],
+    "forward": [
+     0,
+     1,
+     0.3
+    ]
+   }
+  }
+ }
+}

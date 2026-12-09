@@ -1,0 +1,60 @@
+{
+ "extends": "ex/_stand",
+ "name": "Squat with overhead press",
+ "camera": {
+  "position": [
+   -2.6,
+   1.3,
+   1.8
+  ],
+  "target": [
+   0,
+   0.7,
+   0
+  ],
+  "fov": 30
+ },
+ "muscles": {
+  "primary": [
+   "quads",
+   "glutes",
+   "front_delts"
+  ],
+  "secondary": [
+   "side_delts",
+   "triceps"
+  ]
+ },
+ "pose": {
+  "arms": {
+   "both": {
+    "target": {
+     "at": "chest",
+     "p": [
+      0.24,
+      0.82,
+      0.05
+     ]
+    },
+    "pole": {
+     "in": "chest",
+     "d": [
+      1,
+      0,
+      -0.2
+     ]
+    }
+   }
+  }
+ },
+ "equipment": [
+  {
+   "type": "dumbbell",
+   "at": "handL"
+  },
+  {
+   "type": "dumbbell",
+   "at": "handR"
+  }
+ ]
+}

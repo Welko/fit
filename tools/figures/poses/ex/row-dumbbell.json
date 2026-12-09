@@ -1,0 +1,29 @@
+{
+ "extends": "ex/row-barbell",
+ "name": "Row (dumbbell)",
+ "pose": {
+  "arms": {
+   "both": {
+    "target": {
+     "at": "chest",
+     "p": [
+      0.2,
+      -0.14,
+      0.18
+     ]
+    },
+    "twist": 90
+   }
+  }
+ },
+ "equipment": [
+  {
+   "type": "dumbbell",
+   "at": "handL"
+  },
+  {
+   "type": "dumbbell",
+   "at": "handR"
+  }
+ ]
+}

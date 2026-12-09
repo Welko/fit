@@ -2,6 +2,7 @@
 // posed from JSON. Units are metres; Y is up.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { EQUIPMENT, rope, tube, disc } from './equipment.js';
 
 const D = THREE.MathUtils.degToRad;
 const V = a => new THREE.Vector3(...a);
@@ -486,6 +487,10 @@ export class Figure {
       fa.add(taper(B.forearm.length, ...B.forearm.r, A, { bottom: false })); // wrist inside the fist
       this.muscles(fa, B.forearm.muscles, s);
       const fist = new THREE.Mesh(new RoundedBoxGeometry(0.075, 0.1, 0.085, 3, 0.03), A); fist.position.set(0, -B.forearm.grip + 0.005, 0.006); fa.add(fist);
+      // Open hand (flat on a floor, bench or wall): palm and fingers as one paddle, plus a thumb.
+      const open = new THREE.Group(); open.matrixAutoUpdate = false; open.visible = false; this.root.add(open);
+      open.add(new THREE.Mesh(new RoundedBoxGeometry(0.085, 0.026, 0.175, 3, 0.012), A));
+      const thumb = new THREE.Mesh(new RoundedBoxGeometry(0.024, 0.022, 0.07, 2, 0.01), A); thumb.position.set(-0.045 * s, 0, -0.02); thumb.rotation.y = 0.5 * s; open.add(thumb);
       const th = new THREE.Group(); th.matrixAutoUpdate = false;
       th.add(taper(B.thigh.length, ...B.thigh.r, this.mats.leg, { bottom: false })); // knee: shin's end
       this.muscles(th, B.thigh.muscles, s, false, true);
@@ -498,7 +503,7 @@ export class Figure {
       ft.add(ellipsoid([0, -0.05, 0.06], [0.04, 0.028, 0.105], P), ellipsoid([0, -0.035, 0.0], [0.034, 0.04, 0.05], P));
       
       this.root.add(ua, fa, th, sh, ft);
-      this.limbs[side] = { ua, fa, th, sh, ft, s };
+      this.limbs[side] = { ua, fa, th, sh, ft, s, fist, open };
     }
     this.torso.segments.push(this.limbs.L.th, this.limbs.R.th);
   }
@@ -532,6 +537,11 @@ export class Figure {
     this.pelvis.position.set(...(p.position || [0, 0, 0]));
     const rot = (o, r) => r && o.rotation.set(D(r[0]), D(r[1]), D(r[2]));
     rot(this.pelvis, p.rotation); rot(this.abdomen, p.spine); rot(this.chest, p.chest);
+    // orient: {up, front} — the pelvis's up (towards the head) and front, in world directions.
+    if (p.orient) {
+      const y = V(p.orient.up).normalize(), z = V(p.orient.front); z.addScaledVector(y, -z.dot(y)).normalize();
+      this.pelvis.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(y, z), y, z));
+    }
     rot(this.neck, p.neck); rot(this.head, p.head);
     this.root.updateMatrixWorld(true);
     const B = BODY;
@@ -540,13 +550,29 @@ export class Figure {
       const a = this.limbSpec(p.arms, side), l = this.limbSpec(p.legs, side);
       if (a) {
         const sh = V([B.chest.shoulder[0] * s, B.chest.shoulder[1], B.chest.shoulder[2]]).applyMatrix4(this.chest.matrixWorld);
-        const T = this.point(a.spec.target, side, a.mirrored, sh);
-        solve(sh, T, B.upperArm.length, B.forearm.grip, this.dir(a.spec.pole, side, a.mirrored), -1, L.ua, L.fa);
+        const T = this.point(a.spec.target, side, a.mirrored, sh), pole = this.dir(a.spec.pole, side, a.mirrored);
+        const o = a.spec.open;
+        L.fist.visible = !o; L.open.visible = !!o; L.palm = null;
+        if (o) {
+          // Open hand: the target is the middle of the palm on the surface; normal points out of the
+          // back of the hand, fingers along the hand.
+          const n = this.dir(o.normal || [0, 1, 0], side, a.mirrored).normalize();
+          const f = this.dir(o.fingers || [0, 0, 1], side, a.mirrored); f.addScaledVector(n, -f.dot(n)).normalize();
+          const wrist = T.clone().addScaledVector(n, 0.013).addScaledVector(f, -0.07);
+          solve(sh, wrist, B.upperArm.length, B.forearm.length, pole, -1, L.ua, L.fa);
+          // Hang the hand on the wrist actually reached (the target may be out of reach).
+          const reached = new THREE.Vector3(0, -B.forearm.length, 0).applyMatrix4(L.fa.matrix), c = reached.addScaledVector(f, 0.07);
+          L.open.matrix.makeBasis(new THREE.Vector3().crossVectors(n, f), n, f).setPosition(c);
+          L.palm = { p: c.clone().addScaledVector(n, -0.013), axis: new THREE.Vector3().crossVectors(n, f) };
+        } else solve(sh, T, B.upperArm.length, B.forearm.grip, pole, -1, L.ua, L.fa);
+        // Twist (deg): turns the forearm and fist about the forearm's axis (e.g. a neutral grip).
+        if (a.spec.twist) L.fa.matrix.multiply(new THREE.Matrix4().makeRotationY(D(a.spec.twist * (a.mirrored ? -1 : 1))));
       }
       if (l) {
         const hip = V([HIP * s, 0, 0]).applyMatrix4(this.pelvis.matrixWorld);
-        const ankle = this.point(l.spec.target, side, l.mirrored);
-        solve(hip, ankle, B.thigh.length, B.shin.length, this.dir(l.spec.pole, side, l.mirrored), 1, L.th, L.sh);
+        const target = this.point(l.spec.target, side, l.mirrored);
+        solve(hip, target, B.thigh.length, B.shin.length, this.dir(l.spec.pole, side, l.mirrored), 1, L.th, L.sh);
+        const ankle = new THREE.Vector3(0, -B.shin.length, 0).applyMatrix4(L.sh.matrix); // reached, not the target
         const f = this.dir(l.spec.forward || [0, 0, 1], side, l.mirrored).normalize();
         const y = new THREE.Vector3(0, 1, 0).addScaledVector(f, -f.y).normalize(), x = new THREE.Vector3().crossVectors(y, f);
         L.ft.matrix.makeBasis(x, y, f).setPosition(ankle);
@@ -561,6 +587,7 @@ export class Figure {
   }
   // Fist centre and grip axis (world), for placing a bar or dumbbell.
   hand(side) {
+    if (this.limbs[side].palm) return this.limbs[side].palm;
     const fa = this.limbs[side].fa;
     return { p: new THREE.Vector3(0, -BODY.forearm.grip, 0).applyMatrix4(fa.matrixWorld), axis: new THREE.Vector3().setFromMatrixColumn(fa.matrixWorld, 0).normalize() };
   }
@@ -584,70 +611,13 @@ function solve(S, T, a, b, pole, frontSign, upper, lower) {
   frame(S, E, upper); frame(E, T2, lower);
 }
 
-// ---- Equipment -------------------------------------------------------------
-export function bench({ length = 1.2, width = 0.3, height = 0.45 }) {
-  const g = new THREE.Group();
-  const pad = new THREE.Mesh(new RoundedBoxGeometry(length, 0.085, width, 4, 0.025), mat(COLORS.pad, { roughness: 0.85 }));
-  pad.position.y = height - 0.0425; g.add(pad);
-  const fm = mat(COLORS.frame, { roughness: 0.5 });
-  const tube = (w, h, d, x, y, z) => { const t = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, 0.008), fm); t.position.set(x, y, z); g.add(t); };
-  for (const xe of [-length / 2 + 0.15, length / 2 - 0.15]) {
-    tube(0.05, height - 0.1, 0.05, xe, (height - 0.1) / 2 + 0.02, 0);   // upright
-    tube(0.06, 0.04, width + 0.18, xe, 0.02, 0);                          // floor foot
-  }
-  tube(length - 0.3, 0.05, 0.05, 0, height - 0.11, 0);                    // rail under the pad
-  return g;
-}
-
-export function barbell({ plates = 1 }) {
-  const g = new THREE.Group();
-  const metal = mat(COLORS.bar, { metalness: 0.7, roughness: 0.35 });
-  const cyl = (r, len, m, z) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 40), m); c.rotation.x = Math.PI / 2; c.position.z = z; g.add(c); return c; };
-  cyl(0.0145, 1.32, metal, 0);
-  const pm = mat(COLORS.plate, { roughness: 0.55 });
-  for (const s of [1, -1]) {
-    cyl(0.025, 0.42, metal, s * 0.87);           // sleeve
-    cyl(0.04, 0.03, metal, s * 0.665);           // collar
-    for (let i = 0; i < plates; i++) {
-      const z = s * (0.71 + i * 0.05);
-      cyl(0.225, 0.045, pm, z);
-      cyl(0.06, 0.05, mat(0x333336), z);        // hub
-    }
-  }
-  return g;
-}
-
-export function dumbbell({ heads = 0.05 }) {
-  const g = new THREE.Group();
-  const metal = mat(COLORS.bar, { metalness: 0.7, roughness: 0.35 }), dark = mat(COLORS.plate, { roughness: 0.55 });
-  const cyl = (r, len, m, z, seg = 32) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, seg), m); c.rotation.x = Math.PI / 2; c.position.z = z; g.add(c); };
-  cyl(0.015, 0.17, metal, 0);
-  for (const s of [1, -1]) cyl(heads, 0.06, dark, s * 0.1, 6);
-  return g;
-}
-
-export function pullupBar({ height = 2.15, width = 1.3 }) {
-  const g = new THREE.Group(), metal = mat(COLORS.bar, { metalness: 0.7, roughness: 0.35 }), fm = mat(COLORS.frame, { roughness: 0.5 });
-  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, width + 0.1, 32), metal);
-  bar.rotation.z = Math.PI / 2; bar.position.y = height; g.add(bar);
-  for (const s of [1, -1]) {
-    const up = new THREE.Mesh(new RoundedBoxGeometry(0.06, height + 0.08, 0.06, 2, 0.01), fm); up.position.set(s * (width / 2 + 0.03), (height + 0.08) / 2, 0); g.add(up);
-    const ft = new THREE.Mesh(new RoundedBoxGeometry(0.07, 0.04, 0.8, 2, 0.01), fm); ft.position.set(s * (width / 2 + 0.03), 0.02, 0); g.add(ft);
-  }
-  return g;
-}
-
-export function mat_({ length = 1.8, width = 0.6 }) {
-  const g = new THREE.Group();
-  const m = new THREE.Mesh(new RoundedBoxGeometry(length, 0.015, width, 2, 0.006), mat(0x3a3c40, { roughness: 0.9 }));
-  m.position.y = 0.0075; g.add(m);
-  return g;
-}
-
-const EQUIPMENT = { bench, barbell, dumbbell, pullupBar, mat: mat_ };
-
+// ---- Equipment (builders in equipment.js) -----------------------------------
 // Place equipment: at 'hands' (between the fists), 'handL' / 'handR', or at position/rotation.
+// 'cable' and 'jumpRope' are drawn between fixed points and the hands.
 function placeEquipment(e, fig) {
+  if (e.type === 'cable') return cable(e, fig);
+  if (e.type === 'jumpRope') return jumpRope(fig);
+  if (e.type === 'link') return link(e, fig);
   const g = EQUIPMENT[e.type](e), Z = new THREE.Vector3(0, 0, 1);
   if (e.at === 'hands') {
     const L = fig.hand('L').p, R = fig.hand('R').p;
@@ -660,6 +630,57 @@ function placeEquipment(e, fig) {
     if (e.position) g.position.set(...e.position);
     if (e.rotation) g.rotation.set(...e.rotation.map(D));
   }
+  return g;
+}
+
+// Cable from a pulley (on a tower column unless tower: false) to the hands, with a handle:
+// 'bar' between the fists, 'rope' (two ends), or 'd' (one hand: hands 'L' or 'R').
+function cable(e, fig) {
+  const g = new THREE.Group(), P = V(e.pulley), handle = e.handle || 'd';
+  const L = fig.hand('L').p, R = fig.hand('R').p;
+  const hands = e.hands === 'L' ? [L] : e.hands === 'R' ? [R] : [L, R];
+  const mid = hands.reduce((a, h) => a.add(h), new THREE.Vector3()).multiplyScalar(1 / hands.length);
+  let attach = mid.clone();
+  if (handle === 'bar' && hands.length === 2) {
+    const d = L.clone().sub(R).normalize();
+    g.add(tube(R.clone().addScaledVector(d, -0.06).toArray(), L.clone().addScaledVector(d, 0.06).toArray(), 0.014, 'bar'));
+  } else if (handle === 'rope' && hands.length === 2) {
+    attach = mid.clone().add(P.clone().sub(mid).normalize().multiplyScalar(0.14));
+    for (const h of hands) g.add(rope([attach, attach.clone().lerp(h, 0.5).addScaledVector(P.clone().sub(mid).normalize(), -0.02), h], 0.012, 'grip'));
+  } else for (const h of hands) g.add(tube(h.clone().add(new THREE.Vector3(0, 0.05, 0)).toArray(), h.clone().add(new THREE.Vector3(0, -0.05, 0)).toArray(), 0.012, 'grip'));
+  g.add(tube(P.toArray(), attach.toArray(), 0.007, 'cable', 8));
+  g.add(disc(0.045, 0.025, P.toArray(), [1, 0, 0], 'hub', 24));
+  if (e.tower !== false) {
+    // Column behind the pulley, away from the figure.
+    const away = P.clone().sub(mid); away.y = 0; away.normalize();
+    const c = P.clone().addScaledVector(away, 0.07), top = Math.max(0.5, P.y + 0.2);
+    g.add(tube([c.x, 0, c.z], [c.x, top, c.z], 0.045, 'frame', 12));
+    g.add(tube([c.x - 0.15, 0.02, c.z], [c.x + 0.15, 0.02, c.z], 0.025, 'frame', 8)); // foot
+  }
+  return g;
+}
+
+// Machine handle: a grip in the hand ('h' along the fist, 'v' upright) and a lever arm to a fixed
+// pivot. hand: 'L', 'R' or 'both' (pivot mirrored in X for the right hand).
+function link(e, fig) {
+  const g = new THREE.Group(), sides = e.hand === 'both' ? ['L', 'R'] : [e.hand || 'L'];
+  for (const side of sides) {
+    const h = fig.hand(side), P = V(e.to); if (side === 'R' && e.hand === 'both') P.x = -P.x;
+    const ax = e.grip === 'v' ? new THREE.Vector3(0, 1, 0) : h.axis.clone();
+    if (e.grip !== 'none') g.add(tube(h.p.clone().addScaledVector(ax, 0.07).toArray(), h.p.clone().addScaledVector(ax, -0.07).toArray(), 0.016, 'grip'));
+    const end = h.p.clone().addScaledVector(ax, e.grip === 'v' ? 0.07 : (side === 'L' ? 0.07 : -0.07) * (e.outside ? 1 : 0));
+    g.add(tube(end.toArray(), P.toArray(), e.r || 0.022, 'frame'));
+    g.add(disc(0.045, 0.05, P.toArray(), e.axis || [1, 0, 0], 'hub', 20));
+  }
+  return g;
+}
+
+// Jump rope from hand to hand, passing under the feet.
+function jumpRope(fig) {
+  const g = new THREE.Group(), L = fig.hand('L').p, R = fig.hand('R').p;
+  const fz = (L.z + R.z) / 2 - 0.05;
+  g.add(rope([L, [L.x * 1.25, 0.35, L.z - 0.02], [L.x * 0.6, 0.012, fz], [R.x * 0.6, 0.012, fz], [R.x * 1.25, 0.35, R.z - 0.02], R], 0.005));
+  for (const h of [L, R]) g.add(tube(h.clone().add(new THREE.Vector3(0, 0.06, 0)).toArray(), h.clone().add(new THREE.Vector3(0, -0.06, 0)).toArray(), 0.014, 'grip'));
   return g;
 }
 

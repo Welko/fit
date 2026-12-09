@@ -9,10 +9,20 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildScene, samplePoints, fitCamera } from './figure.js';
 import { outlinePass } from './outline.js';
 const q = new URLSearchParams(location.search);
-const spec = await (await fetch(`poses/${q.get('pose') || 'bench-press'}.json`)).json();
+const merge = (a, b) => { const o = structuredClone(a); for (const k in b) o[k] = (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && o[k]) ? merge(o[k], b[k]) : b[k]; return o; };
+// A pose file can extend another ("extends": name): objects merge, arrays and values replace.
+// A single "pose" (no "frames") is one frame.
+async function load(name) {
+  const s = await (await fetch(`poses/${name}.json`)).json();
+  if (!s.extends) return s;
+  const { extends: parent, ...rest } = s;
+  return merge(await load(parent), rest);
+}
+const spec = await load(q.get('pose') || 'bench-press');
+if (!spec.frames) spec.frames = [{ pose: {} }];
+if (spec.pose) spec.base = merge(spec.base || {}, spec.pose);
 const W = +(q.get('w') || 800), H = +(q.get('h') || 720), dpr = +(q.get('dpr') || 1);
 const frames = q.get('frame') ? [spec.frames[+q.get('frame')]] : spec.frames;
-const merge = (a, b) => { const o = structuredClone(a); for (const k in b) o[k] = (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && o[k]) ? merge(o[k], b[k]) : b[k]; return o; };
 const out = document.createElement('canvas'); out.width = W * dpr * frames.length; out.height = H * dpr;
 out.style.width = W * frames.length + 'px'; document.body.appendChild(out);
 const ctx = out.getContext('2d');

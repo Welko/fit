@@ -15,7 +15,7 @@ fs.mkdirSync(outDir, { recursive: true });
     if (!e.pose) continue;
     const p = await b.newPage();
     p.on('pageerror', err => console.log(e.id, e.name, 'error:', err.message));
-    await p.goto(`http://localhost:8765/render.html?pose=${e.pose}&frame=0&w=256&h=256&dpr=${SS}&style=shade&lw=${e.lw || 1.9}`);
+    await p.goto(`http://localhost:8765/render.html?pose=${e.pose}&frame=0&w=256&h=256&dpr=${SS}&style=shade&lw=${e.lw || 0.5}`);
     await p.waitForFunction(() => window.renderDone, null, { timeout: 60000 });
     const png = path.join(outDir, `${e.id}.png`), jpg = path.join(outDir, `${e.id}.jpg`);
     await capture(p, png); await p.close();

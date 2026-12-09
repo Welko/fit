@@ -44,8 +44,16 @@ listed) and tiles them two per row with labels (ImageMagick `montage`).
 - **New head**: lofted (`HEAD_RINGS`, squarer chin and jaw) with facial relief (eye sockets,
   brow, cheekbones, nose ridge, lips) displaced into the surface; no separate nose ellipsoid.
   `./heads.sh out.png` renders front, 3/4 and side close-ups.
-- Still to do: hamstrings (ellipsoids) leave a grey gap below the glutes in the deadlift; other
-  muscles are still ellipsoids.
+- **Hip bend** (user: glutes "protruding in an awkward way" in the RDL). Tried and dropped:
+  rotating the lower buttock about the hip joint (hanging flaps); position blending of only the
+  back (box corner, then a folded band). What works: the whole bottom of the pelvis is skinned to
+  the thighs (`GLUTE_THIGH`, weight by height), the gluteal fold (`GLUTE.drop`) fades out as the
+  hip bends, and the buttock area gets Laplacian smoothing in proportion to the bend.
+  On the thigh, glute paint also covers its top 10 cm at the back (exposed when the hip bends).
+- **Shorts**: the waist is a field of the torso's rest position (pinned to the skin); the
+  thighs use only the hem (their own frame). Shins and feet use the plain material. Earlier the
+  waist plane cut through the front of the thighs in a deep hip bend.
+- Still to do: other muscles are still ellipsoids.
 
 ## How it works (start state)
 

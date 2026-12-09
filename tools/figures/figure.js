@@ -106,9 +106,10 @@ const TORSO_RINGS = [
 const HIP = 0.095; // hip joints at (±HIP, 0, 0) in the pelvis frame
 // Skinning segments: pelvis, abdomen, chest, left thigh, right thigh; their rest origins (pelvis frame).
 const SEG_ORIGINS = [[0, 0, 0], [0, 0.1, 0], [0, 0.26, 0], [HIP, 0, 0], [-HIP, 0, 0]];
-// The lower back of the buttocks partly follows the thighs, so they stretch over the back of
-// the thigh when the hip bends instead of sticking out as a shelf.
-const GLUTE_THIGH = 0.9;
+// When the hip bends, the lower buttock partly follows the thigh (skinning weight growing
+// downwards), so it stretches over the back of the thigh instead of sticking out as a shelf.
+// The blend leaves hard corners, so that region is then smoothed in proportion to the bend.
+const GLUTE_THIGH = 1, GLUTE_SMOOTH = 8;
 const smooth = (a, b, x) => { const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 // Relief added to the lofted torso, outwards from its axis (pelvis frame at rest; x = |x|).
@@ -117,7 +118,7 @@ const smooth = (a, b, x) => { const t = THREE.MathUtils.clamp((x - a) / (b - a),
 const ABS_ROWS = [[0.045, 0.04, 0.024], [0.11, 0.031, 0.026], [0.175, 0.03, 0.029], [0.24, 0.029, 0.032]];
 const ABS_Z0 = 0.02;
 // Glutes; the back of the lowest rings is pulled down (GLUTE.drop) to form the gluteal fold.
-const GLUTE = { x: 0.074, y: -0.06, rx: 0.06, ry: 0.07, depth: 0.026, drop: 0.045 };
+const GLUTE = { x: 0.074, y: -0.06, rx: 0.06, ry: 0.07, depth: 0.026, drop: 0.035 };
 function torsoRelief(x, y, z) {
   let d = 0;
   if (z < 0) {
@@ -142,13 +143,13 @@ class Torso {
       rings.push(p1.map((_, j) => 0.5 * (2 * p1[j] + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t * t + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t * t * t)));
     }
     rings.push(R.at(-1));
-    const sp = (v, e) => Math.sign(v) * Math.abs(v) ** e, rest = [], idx = [];
+    const sp = (v, e) => Math.sign(v) * Math.abs(v) ** e, rest = [], idx = [], drops = [];
     for (const [y, a, zf, zb] of rings) for (let j = 0; j < N; j++) {
       const th = (j / N) * Math.PI * 2, c = Math.cos(th);
       const x = a * sp(Math.sin(th), 0.82), z = (c >= 0 ? zf : zb) * sp(c, 0.82), r = Math.hypot(x, z) || 1;
       const d = torsoRelief(Math.abs(x), y, z);
       const drop = GLUTE.drop * smooth(0.0, -0.11, y) * smooth(0.0, -0.06, z) * (1 - smooth(0.1, 0.16, Math.abs(x))) * (0.35 + 0.65 * smooth(0.0, 0.045, Math.abs(x)));
-      rest.push([x + d * x / r, y - drop, z + d * z / r]);
+      rest.push([x + d * x / r, y, z + d * z / r]); drops.push(drop);
     }
     const nr = rings.length;
     for (let r = 0; r < nr - 1; r++) for (let j = 0; j < N; j++) {
@@ -162,27 +163,65 @@ class Torso {
       const t0 = (nr - 1) * N;
       idx.push(top, t0 + j, t0 + (j + 1) % N);
     }
+    // The gluteal fold (drop) is applied when posing: full standing, none when the hip is bent.
+    this.drops = rest.map((_, i) => drops[i] || 0);
     this.rest = rest.map(p => new THREE.Vector3(...p));
     this.weights = this.rest.map(p => {
       const t1 = smooth(0.05, 0.15, p.y), t2 = smooth(0.21, 0.31, p.y);
-      const th = GLUTE_THIGH * smooth(0.04, -0.14, p.y) * smooth(-0.01, -0.08, p.z), l = smooth(-0.03, 0.03, p.x);
+      const th = GLUTE_THIGH * smooth(0.05, -0.09, p.y), l = smooth(-0.03, 0.03, p.x);
       return [1 - t1 - th, t1 - t2, t2, th * l, th * (1 - l)];
+    });
+    // Vertices smoothed when the hip bends (the buttocks and around), with their grid neighbours.
+    this.N = N; this.nr = nr;
+    this.soft = [];
+    this.rest.forEach((p, i) => {
+      if (i >= nr * N) return; // caps
+      const s = smooth(0.06, -0.06, p.y) * smooth(0.03, -0.04, p.z);
+      if (s > 0) this.soft.push([i, s]);
     });
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(rest.flat(), 3));
-    g.setAttribute('aRest', new THREE.Float32BufferAttribute(rest.flat(), 3)); // for painted muscles
+    g.setAttribute('aRest', new THREE.Float32BufferAttribute(rest.flatMap((p, i) => [p[0], p[1] - this.drops[i], p[2]]), 3)); // for painted muscles
     g.setIndex(idx);
     this.mesh = new THREE.Mesh(g, material);
   }
-  // Blend each vertex between the pelvis, abdomen and chest frames (simple skinning).
+  // Blend each vertex between the pelvis, abdomen, chest and thigh frames (simple skinning).
   update(root) {
     const inv = root.matrixWorld.clone().invert(), M = this.segments.map(s => s.matrixWorld.clone().premultiply(inv));
+    // Hip bend: angle between each thigh's axis and the pelvis's (0 standing, 1 at 90°).
+    const pelvisUp = new THREE.Vector3().setFromMatrixColumn(M[0], 1).normalize();
+    const bend = M.length < 5 ? 0 : Math.max(...M.slice(3).map(t => {
+      const thighUp = new THREE.Vector3().setFromMatrixColumn(t, 1).normalize();
+      return THREE.MathUtils.clamp(Math.acos(THREE.MathUtils.clamp(thighUp.dot(pelvisUp), -1, 1)) / (Math.PI / 2), 0, 1.2);
+    }));
+    const fold = 1 - smooth(0.15, 0.6, bend);
     const pos = this.mesh.geometry.attributes.position, v = new THREE.Vector3(), out = new THREE.Vector3();
     this.rest.forEach((p, i) => {
       out.set(0, 0, 0);
-      this.weights[i].forEach((w, k) => { if (w > 0) out.addScaledVector(v.set(p.x - SEG_ORIGINS[k][0], p.y - SEG_ORIGINS[k][1], p.z - SEG_ORIGINS[k][2]).applyMatrix4(M[k]), w); });
+      const py = p.y - this.drops[i] * fold;
+      this.weights[i].forEach((w, k) => { if (w > 0 && M[k]) out.addScaledVector(v.set(p.x - SEG_ORIGINS[k][0], py - SEG_ORIGINS[k][1], p.z - SEG_ORIGINS[k][2]).applyMatrix4(M[k]), w); });
       pos.setXYZ(i, out.x, out.y, out.z);
     });
+    if (M.length < 5) return this.finish();
+    // Laplacian smoothing on the ring grid, strength growing with the bend.
+    const N = this.N, nr = this.nr, P = pos.array, tmp = new Float32Array(P.length);
+    for (let it = 0; it < GLUTE_SMOOTH; it++) {
+      tmp.set(P);
+      for (const [i, s] of this.soft) {
+        const r = Math.floor(i / N), j = i % N, nb = [r * N + (j + 1) % N, r * N + (j + N - 1) % N];
+        if (r > 0) nb.push(i - N);
+        if (r < nr - 1) nb.push(i + N);
+        const k = 0.5 * s * Math.min(bend, 1);
+        for (let c = 0; c < 3; c++) {
+          let avg = 0; for (const n of nb) avg += tmp[n * 3 + c];
+          P[i * 3 + c] = tmp[i * 3 + c] + k * (avg / nb.length - tmp[i * 3 + c]);
+        }
+      }
+    }
+    this.finish();
+  }
+  finish() {
+    const pos = this.mesh.geometry.attributes.position;
     pos.needsUpdate = true;
     this.mesh.geometry.computeVertexNormals();
     this.mesh.geometry.computeBoundingSphere();
@@ -196,15 +235,12 @@ const SHORTS = { waist: 0.1, hem: -0.2, shade: 0.55 };
 // Painted muscles on the torso (glutes, abs): fields of the rest position, in metres.
 // paint: { uGlute: vec4 (rgb, on), uAbs: vec4, uFibres: texture } or null.
 const PAINT_GLSL = `
-  #ifdef REST
-  varying vec3 vRest;
-  #endif
   uniform vec4 uGlute, uAbs; uniform sampler2D uFibres;
   float gluteField(vec3 p) {
     // Rounded-square lobes; the inner side reaches the cleft, the lower side the gluteal fold.
     float dx = abs(p.x) - ${GLUTE.x.toFixed(3)}, dy = p.y - ${(GLUTE.y + 0.005).toFixed(3)};
     vec2 q = abs(vec2(dx / (dx < 0.0 ? 0.088 : 0.07), dy / (dy < 0.0 ? 0.14 : 0.1)));
-    return min((1.0 - pow(pow(q.x, 2.5) + pow(q.y, 2.5), 0.4)) * 0.07, -p.z + 0.01);
+    return min((1.0 - pow(pow(q.x, 2.5) + pow(q.y, 2.5), 0.4)) * 0.07, -p.z - 0.01);
   }
   float rbox(vec2 c, vec2 h, float r) { vec2 d = abs(c) - h + r; return -(length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r); }
   // Union of the rows (each grown by 4 mm so the grooves are inside).
@@ -224,6 +260,7 @@ function withShorts(material, U, paint = null, leg = false) {
   material.userData.shortsU = U; material.userData.paint = paint; material.userData.leg = leg;
   material.defines = { ...(material.defines || {}), ...(leg ? { SHORTS_LEG: '' } : {}) };
   if (paint) Object.assign(material.defines, { PAINT: '' }, paint.rest ? { REST: '' } : {});
+  if (paint?.rest) material.side = THREE.DoubleSide; // the stretched buttocks can fold over when the hip bends
   material.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U, paint || {});
     sh.vertexShader = sh.vertexShader
@@ -232,12 +269,20 @@ function withShorts(material, U, paint = null, leg = false) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vShortsPos;
+        #ifdef REST
+        varying vec3 vRest;
+        #endif
         uniform mat4 uPelvisInv, uThighInvL, uThighInvR; uniform float uWaist, uHem, uShade; uniform vec3 uInk;
+        // Position in the frame of the nearer thigh.
+        vec3 thighPos(vec3 p) {
+          vec3 a = (uThighInvL * vec4(p, 1.0)).xyz, b = (uThighInvR * vec4(p, 1.0)).xyz;
+          return length(a.xz) < length(b.xz) ? a : b;
+        }
         float shortsField(vec3 p) {
           #ifdef SHORTS_LEG
-          vec3 a = (uThighInvL * vec4(p, 1.0)).xyz, b = (uThighInvR * vec4(p, 1.0)).xyz;
-          vec3 t = length(a.xz) < length(b.xz) ? a : b;
-          return t.y - uHem;
+          return thighPos(p).y - uHem;
+          #elif defined(REST)
+          return uWaist - vRest.y; // pinned to the torso surface
           #else
           return uWaist - (uPelvisInv * vec4(p, 1.0)).y;
           #endif
@@ -259,8 +304,18 @@ function withShorts(material, U, paint = null, leg = false) {
           vec3 p = (uPelvisInv * vec4(vShortsPos, 1.0)).xyz;
           #endif
           if (uGlute.a > 0.5) {
+            #ifdef SHORTS_LEG
+            // On the thigh: its top at the back, where the glute wraps over when the hip bends.
+            vec3 t = thighPos(vShortsPos);
+            float back = -t.z / max(length(t.xz), 1e-4); // 1 straight behind the thigh
+            float fh = min(t.y + 0.1, (back - 0.45) * 0.08), fg = gluteField(p);
+            float f = max(fg, fh), w = max(fwidth(f), 1e-6);
+            vec2 uv = fh > fg ? vec2(atan(t.x, -t.z) * 1.2, t.y * 3.0) // fibres along the thigh
+                              : vec2(abs(p.x) * 0.8 + p.y * 0.6, p.y * 0.8 - abs(p.x) * 0.6) * vec2(14.0, 3.0);
+            #else
             float f = gluteField(p), w = max(fwidth(f), 1e-6);
             vec2 uv = vec2(abs(p.x) * 0.8 + p.y * 0.6, p.y * 0.8 - abs(p.x) * 0.6) * vec2(14.0, 3.0);
+            #endif
             vec3 col = bare * uGlute.rgb * texture2D(uFibres, uv).rgb;
             diffuseColor.rgb = mix(diffuseColor.rgb, col, smoothstep(-w, w, f));
             float inside = smoothstep(-w, w, f), cw = max(fwidth(p.x), 1e-6);

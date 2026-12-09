@@ -195,11 +195,21 @@ class Torso {
       return THREE.MathUtils.clamp(Math.acos(THREE.MathUtils.clamp(thighUp.dot(pelvisUp), -1, 1)) / (Math.PI / 2), 0, 1.2);
     }));
     const fold = 1 - smooth(0.15, 0.6, bend);
-    const pos = this.mesh.geometry.attributes.position, v = new THREE.Vector3(), out = new THREE.Vector3();
+    // When the hip bends, the lower buttock (which follows the thigh) is pulled in to the thigh's
+    // own surface, so the two meet flush instead of the buttock diving into the thigh at an angle.
+    const conform = smooth(0.1, 0.6, bend), B = BODY.thigh;
+    const thighR = y => B.r[0] + (B.r[1] - B.r[0]) * THREE.MathUtils.clamp(-y / B.length, 0, 1);
+    const pos = this.mesh.geometry.attributes.position, v = new THREE.Vector3(), out = new THREE.Vector3(), q = new THREE.Vector3();
     this.rest.forEach((p, i) => {
       out.set(0, 0, 0);
-      const py = p.y - this.drops[i] * fold;
-      this.weights[i].forEach((w, k) => { if (w > 0 && M[k]) out.addScaledVector(v.set(p.x - SEG_ORIGINS[k][0], py - SEG_ORIGINS[k][1], p.z - SEG_ORIGINS[k][2]).applyMatrix4(M[k]), w); });
+      q.set(p.x, p.y - this.drops[i] * fold, p.z);
+      const w3 = this.weights[i][3] + this.weights[i][4];
+      if (conform > 0 && w3 > 0) {
+        const hx = q.x >= 0 ? HIP : -HIP, dx = q.x - hx, rr = Math.hypot(dx, q.z);
+        const R = thighR(q.y) + 0.006, c = conform * smooth(0.3, 1, w3 / GLUTE_THIGH) * smooth(0.0, -0.05, q.z);
+        if (rr > R && c > 0) { const k = (R + (rr - R) * (1 - c)) / rr; q.x = hx + dx * k; q.z *= k; }
+      }
+      this.weights[i].forEach((w, k) => { if (w > 0 && M[k]) out.addScaledVector(v.set(q.x - SEG_ORIGINS[k][0], q.y - SEG_ORIGINS[k][1], q.z - SEG_ORIGINS[k][2]).applyMatrix4(M[k]), w); });
       pos.setXYZ(i, out.x, out.y, out.z);
     });
     if (M.length < 5) return this.finish();

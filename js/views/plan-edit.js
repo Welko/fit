@@ -51,7 +51,7 @@ function itemRow(item, k, count) {
       ${numberField(k, 'max', 'to', item.max)}
       ${numberField(k, 'weight', 'kg', item.weight)}
     </div>
-    <input class="note" data-k="${k}" data-field="itemNote" value="${esc(item.note ?? '')}" placeholder="Note, e.g. per arm, alternate with next" maxlength="200">
+    <textarea class="note grow" rows="1" data-k="${k}" data-field="itemNote" placeholder="Note, e.g. per arm, alternate with next" maxlength="200">${esc(item.note ?? '')}</textarea>
   </div>`;
 }
 
@@ -71,7 +71,7 @@ export function render(param) {
       </div>
     </div>
     <div class="field">Colour<div class="swatch-row">${swatches.join('')}</div></div>
-    <label class="field">Notes<textarea data-field="note" rows="3" maxlength="1000" placeholder="Warm-up, setup, …">${esc(d.note)}</textarea></label>
+    <label class="field">Notes<textarea class="grow" data-field="note" rows="3" maxlength="1000" placeholder="Warm-up, setup, …">${esc(d.note)}</textarea></label>
     <div class="field">Exercises</div>
     ${d.items.map((item, k) => itemRow(item, k, d.items.length)).join('')}
     <button class="btn wide" data-act="addItem">${icon('plus', 18)} Add exercise</button>
@@ -79,7 +79,18 @@ export function render(param) {
     ${d.id ? '<button class="btn wide danger" data-act="delete">Delete plan</button>' : ''}`;
 }
 
+/** Notes grow to fit their text. */
+function fit(el) {
+  el.style.height = 'auto';
+  el.style.height = `${el.scrollHeight + 2}px`;
+}
+
+export function mount(root) {
+  root.querySelectorAll('textarea.grow').forEach(fit);
+}
+
 export function input(el) {
+  if (el.matches('textarea.grow')) fit(el);
   const field = el.dataset.field;
   if (field === 'name') {
     draft.name = el.value;

@@ -5,7 +5,6 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildScene, samplePoints, fitCamera } from './figure.js';
 import { outlinePass } from './outline.js';
@@ -28,12 +27,6 @@ else fitCamera(cam, scenes.flatMap(s => samplePoints(s)), c);
 scenes.forEach((scene, i) => {
   const comp = new EffectComposer(r);
   comp.addPass(new RenderPass(scene, cam));
-  if (q.get('ao') !== '0') {
-    const ao = new GTAOPass(scene, cam, W * dpr, H * dpr);
-    ao.updateGtaoMaterial({ radius: 0.12, distanceExponent: 1, thickness: 1, scale: 1.6, samples: 16 });
-    ao.blendIntensity = 1;
-    comp.addPass(ao);
-  }
   let ol;
   if (style !== 'clay') { ol = outlinePass(r, scene, cam, W * dpr, H * dpr, +(q.get('lw') || 1.4) * dpr); comp.addPass(ol); }
   comp.addPass(new OutputPass());

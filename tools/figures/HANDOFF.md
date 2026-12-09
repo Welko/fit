@@ -19,9 +19,21 @@ node shot.js bench-press out.png "&w=800&h=760&style=shade&dpr=2"
 
 `shot.js` uses the preinstalled Playwright Chromium with `--use-angle=swiftshader` (WebGL works
 headless). `render.html` query parameters: `pose` (file in `poses/`), `w`, `h` (per frame), `dpr`,
-`frame` (render only one frame), `style` (`shade` = the chosen style, `line`, `clay`),
-`ao=0` (no ambient occlusion), `lw` (line width), `cam` (JSON `{position, target, fov}`; skips
+`frame` (render only one frame), `style` (`shade` = the chosen style, `line`, `clay`), `lw` (line width), `cam` (JSON `{position, target, fov}`; skips
 automatic framing).
+
+## Grid of all poses
+
+`node grid.js out.png [pose[:frame] ...]` renders frame 0 of every pose in `poses/` (or the ones
+listed) and tiles them two per row with labels (ImageMagick `montage`).
+
+## Since the start state
+
+- Ambient occlusion removed (the user asked).
+- Painted-on shorts, pose conveniences (`both`, `at`, `hang`, `in`), hand-placed equipment,
+  `dumbbell`, `pullupBar` and `mat` ported from `attic/figure-spindle-muscles.js` into `figure.js`.
+  Arms, neck and head use a plain material so the shorts never show on them.
+- The six attic poses moved to `poses/`, plus a new `calf-raise.json`.
 
 ## How it works (start state)
 

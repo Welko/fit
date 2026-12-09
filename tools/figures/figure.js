@@ -161,6 +161,38 @@ class Torso {
   }
 }
 
+// ---- Shorts: painted on the body surface between the waist and a hem on each
+// thigh (a function of position in the pelvis and thigh frames), with an ink line
+// along the edges. Highlighted muscles keep their colour on top.
+const SHORTS = { waist: 0.1, hem: -0.2, shade: 0.55 };
+function withShorts(material, U) {
+  material.userData.shortsU = U;
+  material.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vShortsPos;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvShortsPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec3 vShortsPos;
+        uniform mat4 uPelvisInv, uThighInvL, uThighInvR; uniform float uWaist, uHem, uShade; uniform vec3 uInk;
+        float shortsField(vec3 p) {
+          float vw = uWaist - (uPelvisInv * vec4(p, 1.0)).y;
+          vec3 a = (uThighInvL * vec4(p, 1.0)).xyz, b = (uThighInvR * vec4(p, 1.0)).xyz;
+          vec3 t = length(a.xz) < length(b.xz) ? a : b;
+          return min(vw, t.y - uHem);
+        }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float sv = shortsField(vShortsPos), sfw = max(fwidth(sv), 1e-6);
+        diffuseColor.rgb *= mix(1.0, uShade, smoothstep(-sfw, sfw, sv));`)
+      .replace('#include <opaque_fragment>', `#include <opaque_fragment>
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, uInk, 1.0 - smoothstep(sfw * 0.7, sfw * 2.0, abs(sv)));`);
+  };
+  material.customProgramCacheKey = () => 'shorts';
+  return material;
+}
+
+const ARM_GROUPS = new Set(['front_delts', 'side_delts', 'rear_delts', 'biceps', 'brachialis', 'triceps', 'forearms', 'neck']);
 
 function ellipsoid(c, r, m, rot) {
   const e = new THREE.Mesh(SPHERE, m);
@@ -179,14 +211,22 @@ function taper(len, r0, r1, m) {
 
 export class Figure {
   constructor(highlight = {}) {
-    this.mats = { skin: mat(COLORS.skin), primary: muscleMat(COLORS.primary), secondary: muscleMat(COLORS.secondary) };
+    this.U = { uPelvisInv: { value: new THREE.Matrix4() }, uThighInvL: { value: new THREE.Matrix4() }, uThighInvR: { value: new THREE.Matrix4() },
+      uWaist: { value: SHORTS.waist }, uHem: { value: SHORTS.hem }, uShade: { value: SHORTS.shade }, uInk: { value: new THREE.Color(0x1a1a1a) } };
+    // skin: body with shorts painted on; plain: arms, neck and head (never inside the shorts).
+    this.mats = { skin: withShorts(mat(COLORS.skin), this.U), plain: mat(COLORS.skin), primary: muscleMat(COLORS.primary), secondary: muscleMat(COLORS.secondary) };
     this.hl = {};
     for (const g of highlight.primary || []) this.hl[g] = this.mats.primary;
     for (const g of highlight.secondary || []) this.hl[g] = this.mats.secondary;
     this.root = new THREE.Group();
     this.build();
   }
-  m(group) { return this.hl[group] || this.mats.skin; }
+  m(group) { return this.hl[group] || (ARM_GROUPS.has(group) ? this.mats.plain : this.mats.skin); }
+  seg(name, side) {
+    const L = this.limbs[side];
+    return { pelvis: this.pelvis, abdomen: this.abdomen, chest: this.chest, neck: this.neck, head: this.head,
+      upperArm: L.ua, forearm: L.fa, thigh: L.th, shin: L.sh, foot: L.ft }[name];
+  }
   muscles(parent, list, side = 1, mirror = false) {
     for (const [g, c, r, rot] of list) {
       const add = s => parent.add(ellipsoid([c[0] * s, c[1], c[2]], r, this.m(g), rot && [rot[0], rot[1] * s, rot[2] * s]));
@@ -205,23 +245,25 @@ export class Figure {
     this.root.add(this.torso.mesh);
     this.muscles(this.chest, B.chest.muscles, 1, true);
     this.neck = new THREE.Group(); this.neck.position.set(...B.neck.at); this.chest.add(this.neck);
-    const nk = taper(0.1, 0.052, 0.056, S); nk.rotation.x = Math.PI; this.neck.add(nk);
+    const H = this.mats.plain;
+    const nk = taper(0.1, 0.052, 0.056, H); nk.rotation.x = Math.PI; this.neck.add(nk);
     this.head = new THREE.Group(); this.head.position.set(...B.head.at); this.neck.add(this.head);
-    this.head.add(ellipsoid([0, 0.115, -0.005], [0.078, 0.108, 0.098], S));
-    this.head.add(ellipsoid([0, 0.05, 0.035], [0.058, 0.055, 0.07], S)); // jaw
-    this.head.add(ellipsoid([0, 0.1, 0.098], [0.011, 0.022, 0.016], S, [-15, 0, 0])); // nose
-    for (const s of [1, -1]) this.head.add(ellipsoid([0.078 * s, 0.1, -0.01], [0.012, 0.028, 0.018], S)); // ears
+    this.head.add(ellipsoid([0, 0.115, -0.005], [0.078, 0.108, 0.098], H));
+    this.head.add(ellipsoid([0, 0.05, 0.035], [0.058, 0.055, 0.07], H)); // jaw
+    this.head.add(ellipsoid([0, 0.1, 0.098], [0.011, 0.022, 0.016], H, [-15, 0, 0])); // nose
+    for (const s of [1, -1]) this.head.add(ellipsoid([0.078 * s, 0.1, -0.01], [0.012, 0.028, 0.018], H)); // ears
 
     // Limbs (posed in world space by IK)
     this.limbs = {};
     for (const [side, s] of [['L', 1], ['R', -1]]) {
       const ua = new THREE.Group(); ua.matrixAutoUpdate = false;
-      ua.add(taper(B.upperArm.length, ...B.upperArm.r, S), ellipsoid([0, 0, 0], [0.05, 0.05, 0.05], S));
+      const A = this.mats.plain;
+      ua.add(taper(B.upperArm.length, ...B.upperArm.r, A), ellipsoid([0, 0, 0], [0.05, 0.05, 0.05], A));
       this.muscles(ua, B.upperArm.muscles, s);
       const fa = new THREE.Group(); fa.matrixAutoUpdate = false;
-      fa.add(taper(B.forearm.length, ...B.forearm.r, S));
+      fa.add(taper(B.forearm.length, ...B.forearm.r, A));
       this.muscles(fa, B.forearm.muscles, s);
-      const fist = new THREE.Mesh(new RoundedBoxGeometry(0.075, 0.1, 0.085, 3, 0.03), S); fist.position.set(0, -B.forearm.grip + 0.005, 0.006); fa.add(fist);
+      const fist = new THREE.Mesh(new RoundedBoxGeometry(0.075, 0.1, 0.085, 3, 0.03), A); fist.position.set(0, -B.forearm.grip + 0.005, 0.006); fa.add(fist);
       const th = new THREE.Group(); th.matrixAutoUpdate = false;
       th.add(taper(B.thigh.length, ...B.thigh.r, S));
       this.muscles(th, B.thigh.muscles, s);
@@ -237,6 +279,30 @@ export class Figure {
     }
   }
 
+  // Mirror a world point or direction through the body's mid-plane (pelvis frame).
+  mirror(v, isDir) {
+    const M = this.pelvis.matrixWorld, inv = M.clone().invert();
+    if (isDir) { const r = new THREE.Matrix4().extractRotation(M); const l = v.clone().applyMatrix4(new THREE.Matrix4().extractRotation(inv)); l.x = -l.x; return l.applyMatrix4(r); }
+    const l = v.clone().applyMatrix4(inv); l.x = -l.x; return l.applyMatrix4(M);
+  }
+  // Targets: [x,y,z] world | {at: segment, p: [x,y,z]} | {hang: fraction} (straight down from the shoulder).
+  point(t, side, mirrored, from) {
+    if (Array.isArray(t)) { const v = V(t); return mirrored ? this.mirror(v) : v; }
+    if (t.at) { const p = V(t.p); if (mirrored) p.x = -p.x; return p.applyMatrix4(this.seg(t.at, side).matrixWorld); }
+    if (t.hang) return from.clone().add(new THREE.Vector3(0, -(BODY.upperArm.length + BODY.forearm.grip) * t.hang, 0));
+  }
+  dir(d, side, mirrored) {
+    if (Array.isArray(d)) { const v = V(d); return mirrored ? this.mirror(v, true) : v; }
+    const v = V(d.d); if (mirrored) v.x = -v.x;
+    return v.applyMatrix4(new THREE.Matrix4().extractRotation(this.seg(d.in, side).matrixWorld));
+  }
+  limbSpec(group, side) {
+    if (!group) return null;
+    if (group[side]) return { spec: group[side], mirrored: false };
+    if (group.both) return { spec: group.both, mirrored: side === 'R' };
+    return null;
+  }
+
   // pose: { position, rotation, spine, chest, neck, head, arms: {L:{target,pole}}, legs: {L:{target,pole,forward}} }
   pose(p) {
     this.pelvis.position.set(...(p.position || [0, 0, 0]));
@@ -248,21 +314,31 @@ export class Figure {
     const B = BODY;
     for (const side of ['L', 'R']) {
       const L = this.limbs[side], s = L.s;
-      const a = p.arms?.[side], l = p.legs?.[side];
+      const a = this.limbSpec(p.arms, side), l = this.limbSpec(p.legs, side);
       if (a) {
         const sh = V([B.chest.shoulder[0] * s, B.chest.shoulder[1], B.chest.shoulder[2]]).applyMatrix4(this.chest.matrixWorld);
-        solve(sh, V(a.target), B.upperArm.length, B.forearm.grip, V(a.pole), -1, L.ua, L.fa);
+        const T = this.point(a.spec.target, side, a.mirrored, sh);
+        solve(sh, T, B.upperArm.length, B.forearm.grip, this.dir(a.spec.pole, side, a.mirrored), -1, L.ua, L.fa);
       }
       if (l) {
         const hip = V([0.095 * s, 0, 0]).applyMatrix4(this.pelvis.matrixWorld);
-        const ankle = V(l.target);
-        solve(hip, ankle, B.thigh.length, B.shin.length, V(l.pole), 1, L.th, L.sh);
-        const f = V(l.forward || [0, 0, 1]); f.y = 0; f.normalize();
-        const y = new THREE.Vector3(0, 1, 0), x = new THREE.Vector3().crossVectors(y, f);
+        const ankle = this.point(l.spec.target, side, l.mirrored);
+        solve(hip, ankle, B.thigh.length, B.shin.length, this.dir(l.spec.pole, side, l.mirrored), 1, L.th, L.sh);
+        const f = this.dir(l.spec.forward || [0, 0, 1], side, l.mirrored).normalize();
+        const y = new THREE.Vector3(0, 1, 0).addScaledVector(f, -f.y).normalize(), x = new THREE.Vector3().crossVectors(y, f);
         L.ft.matrix.makeBasis(x, y, f).setPosition(ankle);
       }
     }
     this.root.updateMatrixWorld(true);
+    // Frames for the painted-on shorts
+    this.U.uPelvisInv.value.copy(this.pelvis.matrixWorld).invert();
+    this.U.uThighInvL.value.copy(this.limbs.L.th.matrixWorld).invert();
+    this.U.uThighInvR.value.copy(this.limbs.R.th.matrixWorld).invert();
+  }
+  // Fist centre and grip axis (world), for placing a bar or dumbbell.
+  hand(side) {
+    const fa = this.limbs[side].fa;
+    return { p: new THREE.Vector3(0, -BODY.forearm.grip, 0).applyMatrix4(fa.matrixWorld), axis: new THREE.Vector3().setFromMatrixColumn(fa.matrixWorld, 0).normalize() };
   }
 }
 
@@ -285,8 +361,8 @@ function solve(S, T, a, b, pole, frontSign, upper, lower) {
 }
 
 // ---- Equipment -------------------------------------------------------------
-export function bench({ position = [0, 0, 0], length = 1.2, width = 0.3, height = 0.45 }) {
-  const g = new THREE.Group(); g.position.set(...position);
+export function bench({ length = 1.2, width = 0.3, height = 0.45 }) {
+  const g = new THREE.Group();
   const pad = new THREE.Mesh(new RoundedBoxGeometry(length, 0.085, width, 4, 0.025), mat(COLORS.pad, { roughness: 0.85 }));
   pad.position.y = height - 0.0425; g.add(pad);
   const fm = mat(COLORS.frame, { roughness: 0.5 });
@@ -299,8 +375,8 @@ export function bench({ position = [0, 0, 0], length = 1.2, width = 0.3, height 
   return g;
 }
 
-export function barbell({ position = [0, 1, 0], plates = 1 }) {
-  const g = new THREE.Group(); g.position.set(...position);
+export function barbell({ plates = 1 }) {
+  const g = new THREE.Group();
   const metal = mat(COLORS.bar, { metalness: 0.7, roughness: 0.35 });
   const cyl = (r, len, m, z) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 40), m); c.rotation.x = Math.PI / 2; c.position.z = z; g.add(c); return c; };
   cyl(0.0145, 1.32, metal, 0);
@@ -313,6 +389,52 @@ export function barbell({ position = [0, 1, 0], plates = 1 }) {
       cyl(0.225, 0.045, pm, z);
       cyl(0.06, 0.05, mat(0x333336), z);        // hub
     }
+  }
+  return g;
+}
+
+export function dumbbell({ heads = 0.05 }) {
+  const g = new THREE.Group();
+  const metal = mat(COLORS.bar, { metalness: 0.7, roughness: 0.35 }), dark = mat(COLORS.plate, { roughness: 0.55 });
+  const cyl = (r, len, m, z, seg = 32) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, seg), m); c.rotation.x = Math.PI / 2; c.position.z = z; g.add(c); };
+  cyl(0.015, 0.17, metal, 0);
+  for (const s of [1, -1]) cyl(heads, 0.06, dark, s * 0.1, 6);
+  return g;
+}
+
+export function pullupBar({ height = 2.15, width = 1.3 }) {
+  const g = new THREE.Group(), metal = mat(COLORS.bar, { metalness: 0.7, roughness: 0.35 }), fm = mat(COLORS.frame, { roughness: 0.5 });
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, width + 0.1, 32), metal);
+  bar.rotation.z = Math.PI / 2; bar.position.y = height; g.add(bar);
+  for (const s of [1, -1]) {
+    const up = new THREE.Mesh(new RoundedBoxGeometry(0.06, height + 0.08, 0.06, 2, 0.01), fm); up.position.set(s * (width / 2 + 0.03), (height + 0.08) / 2, 0); g.add(up);
+    const ft = new THREE.Mesh(new RoundedBoxGeometry(0.07, 0.04, 0.8, 2, 0.01), fm); ft.position.set(s * (width / 2 + 0.03), 0.02, 0); g.add(ft);
+  }
+  return g;
+}
+
+export function mat_({ length = 1.8, width = 0.6 }) {
+  const g = new THREE.Group();
+  const m = new THREE.Mesh(new RoundedBoxGeometry(length, 0.015, width, 2, 0.006), mat(0x3a3c40, { roughness: 0.9 }));
+  m.position.y = 0.0075; g.add(m);
+  return g;
+}
+
+const EQUIPMENT = { bench, barbell, dumbbell, pullupBar, mat: mat_ };
+
+// Place equipment: at 'hands' (between the fists), 'handL' / 'handR', or at position/rotation.
+function placeEquipment(e, fig) {
+  const g = EQUIPMENT[e.type](e), Z = new THREE.Vector3(0, 0, 1);
+  if (e.at === 'hands') {
+    const L = fig.hand('L').p, R = fig.hand('R').p;
+    g.position.copy(L).add(R).multiplyScalar(0.5);
+    g.quaternion.setFromUnitVectors(Z, L.clone().sub(R).normalize());
+  } else if (e.at === 'handL' || e.at === 'handR') {
+    const h = fig.hand(e.at.slice(-1));
+    g.position.copy(h.p); g.quaternion.setFromUnitVectors(Z, h.axis);
+  } else {
+    if (e.position) g.position.set(...e.position);
+    if (e.rotation) g.rotation.set(...e.rotation.map(D));
   }
   return g;
 }
@@ -332,9 +454,7 @@ export function buildScene(spec, frame, style = 'clay') {
   const fig = new Figure(spec.muscles);
   fig.pose(frame.pose);
   scene.add(fig.root);
-  for (const e of [...(spec.equipment || []), ...(frame.equipment || [])]) {
-    scene.add({ bench, barbell }[e.type](e));
-  }
+  for (const e of [...(spec.equipment || []), ...(frame.equipment || [])]) scene.add(placeEquipment(e, fig));
   if (style !== 'clay') restyle(fig.root, style);
   scene.userData.figure = fig.root;
   scene.updateMatrixWorld(true);
@@ -389,8 +509,8 @@ function restyle(root, style) {
     : new THREE.MeshToonMaterial({ color: new THREE.Color(color).multiplyScalar(0.62), map, gradientMap: toonRamp() });
   root.traverse(o => {
     if (!o.isMesh) return;
-    const m = o.material, key = m.userData.muscle ? m.color.getHex() : 'white';
-    if (!cache.has(key)) cache.set(key, m.userData.muscle ? make(m.color, m.map) : make(0xffffff));
+    const m = o.material, U = m.userData.shortsU, key = m.userData.muscle ? m.color.getHex() : U ? 'white-shorts' : 'white';
+    if (!cache.has(key)) cache.set(key, m.userData.muscle ? make(m.color, m.map) : U ? withShorts(make(0xffffff), U) : make(0xffffff));
     o.material = cache.get(key);
   });
 }

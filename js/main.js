@@ -6,6 +6,7 @@ import { flushSaves } from './data/queue.js';
 import { currentView, refresh } from './router.js';
 import { tickTimers } from './ui/parts.js';
 import { toastError } from './ui/toast.js';
+import { fit } from './ui/grow.js';
 
 const app = document.getElementById('app');
 const RELOAD_AFTER_MS = 60_000;
@@ -31,7 +32,10 @@ app.addEventListener('click', ev => {
   const el = ev.target.closest('[data-act]');
   if (el && !el.disabled) run(currentView().actions?.[el.dataset.act], el, ev);
 });
-app.addEventListener('input', ev => run(currentView().input, ev.target, ev));
+app.addEventListener('input', ev => {
+  if (ev.target.matches('textarea.grow')) fit(ev.target);
+  run(currentView().input, ev.target, ev);
+});
 app.addEventListener('change', ev => run(currentView().change, ev.target, ev));
 app.addEventListener('submit', ev => {
   ev.preventDefault();

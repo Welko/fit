@@ -3,6 +3,7 @@
 // actions (keyed by data-act), input, change and submit.
 import { state, currentTraining } from './data/state.js';
 import { liveBar, tickTimers } from './ui/parts.js';
+import { fitAll } from './ui/grow.js';
 import * as login from './views/login.js';
 import * as home from './views/home.js';
 import * as history from './views/history.js';
@@ -36,6 +37,7 @@ export function refresh() {
   const showLiveBar = state.user && view !== training && currentTraining();
   app.innerHTML = view.render(param) + (showLiveBar ? liveBar() : '');
   view.mount?.(app, param);
+  fitAll(app);
   tickTimers();
 }
 

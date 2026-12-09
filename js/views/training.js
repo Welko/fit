@@ -33,7 +33,7 @@ function noteButton(item, k) {
 
 function noteInput(item, k) {
   if (item.note === null) return '';
-  return `<input class="note" data-k="${k}" data-field="note" value="${esc(item.note)}" placeholder="Short note" maxlength="500">`;
+  return `<textarea class="note grow" rows="1" data-k="${k}" data-field="note" placeholder="Short note" maxlength="500">${esc(item.note)}</textarea>`;
 }
 
 function setRow(training, item, k, i) {
@@ -148,7 +148,7 @@ export function render() {
         <label>Start<input type="time" data-field="start" value="${fmtTimeInput(training.start)}"></label>
         <label>End<input type="time" data-field="end" value="${end}"></label>
       </div>
-      <input class="note" data-field="trainingNote" value="${esc(training.note ?? '')}" placeholder="Training note" maxlength="1000">
+      <textarea class="note grow" rows="1" data-field="trainingNote" placeholder="Training note" maxlength="1000">${esc(training.note ?? '')}</textarea>
     </div>
     ${items.join('') || '<div class="card empty">Add your first exercise to get going.</div>'}
     ${upNext(training)}

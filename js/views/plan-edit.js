@@ -79,18 +79,7 @@ export function render(param) {
     ${d.id ? '<button class="btn wide danger" data-act="delete">Delete plan</button>' : ''}`;
 }
 
-/** Notes grow to fit their text. */
-function fit(el) {
-  el.style.height = 'auto';
-  el.style.height = `${el.scrollHeight + 2}px`;
-}
-
-export function mount(root) {
-  root.querySelectorAll('textarea.grow').forEach(fit);
-}
-
 export function input(el) {
-  if (el.matches('textarea.grow')) fit(el);
   const field = el.dataset.field;
   if (field === 'name') {
     draft.name = el.value;

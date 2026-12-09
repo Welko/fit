@@ -50,7 +50,7 @@ export function render(param) {
   for (let monday = startOfWeek(first); monthIndex(monday) <= monthIndex(first) && monday <= now; monday = addDays(monday, 7)) {
     const days = weekDays(monday).filter(day => day <= now);
     const trainings = days.map(day => state.trainings.filter(t => sameDay(t.start, day)).reverse());
-    weeks.unshift({ number: isoWeek(monday), days, trainings });
+    weeks.push({ number: isoWeek(monday), days, trainings }); // oldest week first, like the days
   }
   const max = Math.max(MIN_SCALE, ...weeks.flatMap(w => w.trainings.flat()).map(t => total(setsByCategory([t]))));
 

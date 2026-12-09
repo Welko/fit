@@ -1,0 +1,6 @@
+{
+  "name": "reps-figures",
+  "private": true,
+  "description": "Renders exercise illustrations (three.js) from JSON pose files.",
+  "devDependencies": { "three": "0.170.0" }
+}

@@ -1,0 +1,45 @@
+<!doctype html><meta charset="utf-8"><title>Exercise render</title>
+<style>body{margin:0;background:#fff}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { buildScene, samplePoints, fitCamera } from './figure.js';
+import { outlinePass } from './outline.js';
+const q = new URLSearchParams(location.search);
+const spec = await (await fetch(`poses/${q.get('pose') || 'bench-press'}.json`)).json();
+const W = +(q.get('w') || 800), H = +(q.get('h') || 720), dpr = +(q.get('dpr') || 1);
+const frames = q.get('frame') ? [spec.frames[+q.get('frame')]] : spec.frames;
+const merge = (a, b) => { const o = structuredClone(a); for (const k in b) o[k] = (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && o[k]) ? merge(o[k], b[k]) : b[k]; return o; };
+const out = document.createElement('canvas'); out.width = W * dpr * frames.length; out.height = H * dpr;
+out.style.width = W * frames.length + 'px'; document.body.appendChild(out);
+const ctx = out.getContext('2d');
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+r.setPixelRatio(dpr); r.setSize(W, H);
+
+const style = q.get('style') || 'line';
+const scenes = frames.map(f => buildScene(spec, { ...f, pose: merge(spec.base || {}, f.pose || {}) }, style));
+const c = spec.camera, cam = new THREE.PerspectiveCamera(c.fov, W / H, 0.5, 20);
+if (q.get('cam')) { const o = JSON.parse(q.get('cam')); cam.fov = o.fov || 20; cam.updateProjectionMatrix(); cam.position.set(...o.position); cam.lookAt(...o.target); }
+else fitCamera(cam, scenes.flatMap(s => samplePoints(s)), c);
+scenes.forEach((scene, i) => {
+  const comp = new EffectComposer(r);
+  comp.addPass(new RenderPass(scene, cam));
+  if (q.get('ao') !== '0') {
+    const ao = new GTAOPass(scene, cam, W * dpr, H * dpr);
+    ao.updateGtaoMaterial({ radius: 0.12, distanceExponent: 1, thickness: 1, scale: 1.6, samples: 16 });
+    ao.blendIntensity = 1;
+    comp.addPass(ao);
+  }
+  let ol;
+  if (style !== 'clay') { ol = outlinePass(r, scene, cam, W * dpr, H * dpr, +(q.get('lw') || 1.4) * dpr); comp.addPass(ol); }
+  comp.addPass(new OutputPass());
+  if (ol) ol.renderNormals();
+  comp.render();
+  ctx.drawImage(r.domElement, i * W * dpr, 0);
+});
+window.renderDone = true;
+</script>

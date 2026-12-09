@@ -1,0 +1,86 @@
+{
+ "name": "Biceps curl (dumbbell)",
+ "muscles": {
+  "primary": [
+   "biceps"
+  ],
+  "secondary": [
+   "brachialis",
+   "forearms"
+  ]
+ },
+ "camera": {
+  "position": [
+   -1.5,
+   1.6,
+   3.0
+  ],
+  "target": [
+   0,
+   1.1,
+   0
+  ],
+  "fov": 30
+ },
+ "equipment": [
+  {
+   "type": "dumbbell",
+   "at": "handL"
+  },
+  {
+   "type": "dumbbell",
+   "at": "handR"
+  }
+ ],
+ "frames": [
+  {
+   "label": "Middle",
+   "pose": {
+    "position": [
+     0,
+     0.93,
+     0
+    ],
+    "arms": {
+     "both": {
+      "target": {
+       "at": "chest",
+       "p": [
+        0.24,
+        -0.02,
+        0.29
+       ]
+      },
+      "pole": {
+       "in": "chest",
+       "d": [
+        0.2,
+        -1,
+        -0.5
+       ]
+      }
+     }
+    },
+    "legs": {
+     "both": {
+      "target": [
+       0.13,
+       0.085,
+       0.02
+      ],
+      "pole": [
+       0.2,
+       0,
+       1
+      ],
+      "forward": [
+       0.2,
+       0,
+       1
+      ]
+     }
+    }
+   }
+  }
+ ]
+}

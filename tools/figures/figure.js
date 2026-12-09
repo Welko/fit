@@ -84,7 +84,7 @@ const BODY = {
   },
 };
 
-const SPHERE = new THREE.SphereGeometry(1, 40, 28);
+const SPHERE = new THREE.SphereGeometry(1, 24, 16); // 720 triangles
 
 // ---- Torso: one smooth surface lofted through cross-sections ---------------
 // Rings in the pelvis frame at rest: [y, half width, front depth, back depth].
@@ -370,7 +370,7 @@ const HEAD_RINGS = [
   [0.229, 0.032, 0.016, -0.047, 0.9],
   [0.236, 0.010, -0.006, -0.022, 0.9],
 ];
-function headGeometry(R = HEAD_RINGS, N = 96, sub = 6) {
+function headGeometry(R = HEAD_RINGS, N = 72, sub = 4) {
   const rings = [];
   for (let i = 0; i < R.length - 1; i++) for (let k = 0; k < sub; k++) {
     const t = k / sub, p0 = R[Math.max(i - 1, 0)], p1 = R[i], p2 = R[i + 1], p3 = R[Math.min(i + 2, R.length - 1)];
@@ -418,12 +418,14 @@ function ellipsoid(c, r, m, rot) {
   if (rot) e.rotation.set(D(rot[0]), D(rot[1]), D(rot[2]));
   return e;
 }
-// Tapered limb along -Y from the origin, with rounded ends.
-function taper(len, r0, r1, m) {
+// Tapered limb along -Y from the origin, with rounded ends (left out where another part covers them).
+function taper(len, r0, r1, m, { top = true, bottom = true } = {}) {
   const g = new THREE.Group();
-  const cyl = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, len, 32, 1, true), m);
+  const cyl = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, len, 24, 1, true), m);
   cyl.position.y = -len / 2;
-  g.add(cyl, ellipsoid([0, 0, 0], [r0, r0, r0], m), ellipsoid([0, -len, 0], [r1, r1, r1], m));
+  g.add(cyl);
+  if (top) g.add(ellipsoid([0, 0, 0], [r0, r0, r0], m));
+  if (bottom) g.add(ellipsoid([0, -len, 0], [r1, r1, r1], m));
   return g;
 }
 
@@ -468,7 +470,7 @@ export class Figure {
     this.muscles(this.chest, B.chest.muscles, 1, true);
     this.neck = new THREE.Group(); this.neck.position.set(...B.neck.at); this.chest.add(this.neck);
     const H = this.mats.plain;
-    const nk = taper(0.1, 0.052, 0.056, H); nk.rotation.x = Math.PI; this.neck.add(nk);
+    const nk = taper(0.1, 0.052, 0.056, H, { top: false }); nk.rotation.x = Math.PI; this.neck.add(nk); // lower end inside the torso
     this.head = new THREE.Group(); this.head.position.set(...B.head.at); this.neck.add(this.head);
     this.head.add(new THREE.Mesh(headGeometry(), H));
     for (const s of [1, -1]) this.head.add(ellipsoid([0.072 * s, 0.11, -0.012], [0.012, 0.027, 0.018], H)); // ears
@@ -478,18 +480,18 @@ export class Figure {
     for (const [side, s] of [['L', 1], ['R', -1]]) {
       const ua = new THREE.Group(); ua.matrixAutoUpdate = false;
       const A = this.mats.plain;
-      ua.add(taper(B.upperArm.length, ...B.upperArm.r, A), ellipsoid([0, 0, 0], [0.05, 0.05, 0.05], A));
+      ua.add(taper(B.upperArm.length, ...B.upperArm.r, A, { top: false, bottom: false }), ellipsoid([0, 0, 0], [0.05, 0.05, 0.05], A)); // elbow: forearm's end
       this.muscles(ua, B.upperArm.muscles, s);
       const fa = new THREE.Group(); fa.matrixAutoUpdate = false;
-      fa.add(taper(B.forearm.length, ...B.forearm.r, A));
+      fa.add(taper(B.forearm.length, ...B.forearm.r, A, { bottom: false })); // wrist inside the fist
       this.muscles(fa, B.forearm.muscles, s);
       const fist = new THREE.Mesh(new RoundedBoxGeometry(0.075, 0.1, 0.085, 3, 0.03), A); fist.position.set(0, -B.forearm.grip + 0.005, 0.006); fa.add(fist);
       const th = new THREE.Group(); th.matrixAutoUpdate = false;
-      th.add(taper(B.thigh.length, ...B.thigh.r, this.mats.leg));
+      th.add(taper(B.thigh.length, ...B.thigh.r, this.mats.leg, { bottom: false })); // knee: shin's end
       this.muscles(th, B.thigh.muscles, s, false, true);
       const sh = new THREE.Group(); sh.matrixAutoUpdate = false;
       const P = this.mats.plain; // below the shorts
-      sh.add(taper(B.shin.length, ...B.shin.r, P));
+      sh.add(taper(B.shin.length, ...B.shin.r, P, { bottom: false })); // ankle inside the foot
       this.muscles(sh, B.shin.muscles, s, false, true);
       sh.add(ellipsoid([0, 0, 0.045], [0.032, 0.036, 0.02], P)); // knee cap
       const ft = new THREE.Group(); ft.matrixAutoUpdate = false;

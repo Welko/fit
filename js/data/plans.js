@@ -1,4 +1,5 @@
 import { db, must } from '../supabase.js';
+import { firstChars } from '../text.js';
 import { state, exerciseById } from './state.js';
 import { PLAN_COLUMNS, toPlan } from './rows.js';
 
@@ -69,7 +70,7 @@ export function planFromJson(json) {
   return {
     id: null,
     name: json.name.slice(0, 60),
-    abbr: String(json.abbr ?? '').slice(0, 2) || json.name.slice(0, 2).toUpperCase(),
+    abbr: firstChars(String(json.abbr ?? ''), 2) || firstChars(json.name, 2).toUpperCase(),
     color: /^#[0-9a-f]{6}$/i.test(json.color) ? json.color : '#686a6e',
     note: typeof json.note === 'string' ? json.note.slice(0, 1000) : null,
     items: json.items.map(i => ({

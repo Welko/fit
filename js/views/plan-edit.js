@@ -1,4 +1,5 @@
 import { esc } from '../dom.js';
+import { firstChars } from '../text.js';
 import { icon } from '../icons.js';
 import { initials, parseNumber } from '../format.js';
 import { state, exerciseById, planById } from '../data/state.js';
@@ -67,7 +68,7 @@ export function render(param) {
       <div class="pthumb">${planThumb(d, { large: true })}</div>
       <div>
         <label class="field">Name<input data-field="name" value="${esc(d.name)}" placeholder="e.g. Gym A" maxlength="60" autocomplete="off"></label>
-        <label class="field">Abbreviation<input class="abbr" data-field="abbr" value="${esc(d.abbr)}" maxlength="2" autocomplete="off"></label>
+        <label class="field">Abbreviation<input class="abbr" data-field="abbr" value="${esc(d.abbr)}" autocomplete="off" autocapitalize="characters"></label>
       </div>
     </div>
     <div class="field">Colour<div class="swatch-row">${swatches.join('')}</div></div>
@@ -89,7 +90,10 @@ export function input(el) {
       el.closest('#app').querySelector('.pthumb').innerHTML = planThumb(draft, { large: true });
     }
   } else if (field === 'abbr') {
-    draft.abbr = el.value.toUpperCase();
+    // Two characters; an emoji counts as one.
+    const abbr = firstChars(el.value, 2);
+    if (abbr !== el.value) el.value = abbr;
+    draft.abbr = abbr.toUpperCase();
     draft.abbrTyped = true;
     el.closest('#app').querySelector('.pthumb').innerHTML = planThumb(draft, { large: true });
   } else if (field === 'note') {

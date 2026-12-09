@@ -1,3 +1,5 @@
+import { graphemes } from './text.js';
+
 const pad = n => String(n).padStart(2, '0');
 
 export const fmtDay = ms => new Date(ms).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
@@ -27,7 +29,7 @@ export function fmtK(n) {
 }
 
 export function initials(name) {
-  return name.split(/[\s-]+/).map(word => word[0] ?? '').join('').slice(0, 2).toUpperCase();
+  return name.split(/[\s-]+/).map(word => graphemes(word)[0] ?? '').slice(0, 2).join('').toUpperCase();
 }
 
 /** Same day as `ms`, at the "HH:MM" time. */

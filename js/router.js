@@ -46,9 +46,19 @@ export function go(hash) {
   else location.hash = hash;
 }
 
-window.addEventListener('hashchange', () => {
+// Going back to the screen you came from (an exercise list after editing
+// one, History after a training, …) returns to where you had scrolled.
+const trail = []; // [{ hash, y }] of the screens that led here
+
+window.addEventListener('hashchange', ev => {
+  const from = new URL(ev.oldURL).hash;
+  const back = trail.at(-1)?.hash === location.hash ? trail.pop() : null;
+  if (!back) {
+    trail.push({ hash: from, y: window.scrollY });
+    if (trail.length > 20) trail.shift();
+  }
   const [view, param] = resolve();
   view.enter?.(param);
   refresh();
-  window.scrollTo(0, 0);
+  window.scrollTo(0, back ? back.y : 0);
 });

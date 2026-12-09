@@ -567,6 +567,19 @@ export class Figure {
         } else solve(sh, T, B.upperArm.length, B.forearm.grip, pole, -1, L.ua, L.fa);
         // Twist (deg): turns the forearm and fist about the forearm's axis (e.g. a neutral grip).
         if (a.spec.twist) L.fa.matrix.multiply(new THREE.Matrix4().makeRotationY(D(a.spec.twist * (a.mirrored ? -1 : 1))));
+        // palm: the direction the palm faces (world or {in, d}); turns the forearm about its axis to match.
+        // The fist's palm is the forearm frame's -Z; a held bar or dumbbell lies along its X.
+        if (a.spec.palm && !o) {
+          const m = L.fa.matrix, y = new THREE.Vector3().setFromMatrixColumn(m, 1).normalize();
+          const want = this.dir(a.spec.palm, side, a.mirrored).normalize().negate(); // desired +Z
+          want.addScaledVector(y, -want.dot(y));
+          if (want.lengthSq() > 1e-6) {
+            want.normalize();
+            const z = new THREE.Vector3().setFromMatrixColumn(m, 2).normalize();
+            const ang = Math.atan2(new THREE.Vector3().crossVectors(z, want).dot(y), z.dot(want));
+            m.multiply(new THREE.Matrix4().makeRotationY(ang));
+          }
+        }
       }
       if (l) {
         const hip = V([HIP * s, 0, 0]).applyMatrix4(this.pelvis.matrixWorld);

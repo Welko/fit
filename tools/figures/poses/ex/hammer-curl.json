@@ -13,7 +13,14 @@
  "pose": {
   "arms": {
    "both": {
-    "twist": 90
+    "palm": {
+     "in": "chest",
+     "d": [
+      -1,
+      0,
+      0
+     ]
+    }
    }
   }
  }

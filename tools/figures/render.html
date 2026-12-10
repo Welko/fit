@@ -18,7 +18,7 @@ async function load(name) {
   const { extends: parent, ...rest } = s;
   return merge(await load(parent), rest);
 }
-const spec = await load(q.get('pose') || 'bench-press');
+const spec = await load(q.get('pose') || 'ex/bench-press');
 if (!spec.frames) spec.frames = [{ pose: {} }];
 if (spec.pose) spec.base = merge(spec.base || {}, spec.pose);
 const W = +(q.get('w') || 800), H = +(q.get('h') || 720), dpr = +(q.get('dpr') || 1);

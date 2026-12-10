@@ -27,15 +27,21 @@ export function render() {
     </div>`;
 }
 
+// Illustrations redrawn after the first import: their earlier upload (before REDRAWN_AT) is replaced.
+const REDRAWN = new Set([10, 22, 39, 49, 52, 53, 54, 58, 59, 66, 67, 68, 73, 74, 75, 85, 87, 105, 109, 110]);
+const REDRAWN_AT = Date.UTC(2026, 11, 10, 12, 45);
+const uploadedAt = path => Number(path.split('/').pop().split('.')[0]);
+const needsIllustration = ex => !ex.imagePath || (REDRAWN.has(ex.id) && uploadedAt(ex.imagePath) < REDRAWN_AT);
+
 export const actions = {
   // One-time import of the drawn exercise illustrations (illustrations/<id>.jpg) for exercises
-  // that have no image yet. Remove once done.
+  // that have no image yet, or a redrawn one. Remove once done.
   async importIllustrations(el) {
     el.disabled = true;
     let done = 0;
     try {
-      for (const ex of state.exercises.filter(e => !e.imagePath)) {
-        const res = await fetch(`illustrations/${ex.id}.jpg`);
+      for (const ex of state.exercises.filter(needsIllustration)) {
+        const res = await fetch(`illustrations/${ex.id}.jpg`, { cache: 'no-cache' });
         if (!res.ok) continue;
         const path = await uploadImage(ex.id, await res.blob());
         const { error } = await db.from('exercises').update({ image_path: path }).eq('id', ex.id);

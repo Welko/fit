@@ -696,12 +696,16 @@ function link(e, fig) {
   const g = new THREE.Group(), sides = e.hand === 'both' ? ['L', 'R'] : [e.hand || 'L'];
   for (const side of sides) {
     const h = fig.hand(side), P = V(e.to); if (side === 'R' && e.hand === 'both') P.x = -P.x;
-    const ax = e.grip === 'v' ? new THREE.Vector3(0, 1, 0) : h.axis.clone();
-    if (e.grip !== 'none') g.add(tube(h.p.clone().addScaledVector(ax, 0.07).toArray(), h.p.clone().addScaledVector(ax, -0.07).toArray(), 0.016, 'grip'));
-    const end = h.p.clone().addScaledVector(ax, e.grip === 'v' ? 0.07 : (side === 'L' ? 0.07 : -0.07) * (e.outside ? 1 : 0));
+    // outside: the lever starts `out` (default 0.07) beyond the fist, so it clears the arm.
+    const outward = new THREE.Vector3().setFromMatrixColumn(fig.pelvis.matrixWorld, 0).multiplyScalar(side === 'L' ? 1 : -1);
+    const ax = e.grip === 'v' ? new THREE.Vector3(0, 1, 0) : h.axis.clone().multiplyScalar(Math.sign(h.axis.dot(outward)) || 1);
+    const out = e.grip === 'v' ? 0.07 : e.outside ? (e.out || 0.07) : 0;
+    if (e.grip !== 'none') g.add(tube(h.p.clone().addScaledVector(ax, Math.max(0.07, out)).toArray(), h.p.clone().addScaledVector(ax, -0.07).toArray(), 0.016, 'grip'));
+    const end = h.p.clone().addScaledVector(ax, out);
     g.add(tube(end.toArray(), P.toArray(), e.r || 0.022, 'frame'));
     g.add(disc(0.045, 0.05, P.toArray(), e.axis || [1, 0, 0], 'hub', 20));
   }
+  if (e.cross) g.add(tube(fig.hand('L').p.toArray(), fig.hand('R').p.toArray(), 0.016, 'grip')); // one bar between the hands
   return g;
 }
 

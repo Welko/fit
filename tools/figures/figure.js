@@ -552,6 +552,9 @@ export class Figure {
         const sh = V([B.chest.shoulder[0] * s, B.chest.shoulder[1], B.chest.shoulder[2]]).applyMatrix4(this.chest.matrixWorld);
         const T = this.point(a.spec.target, side, a.mirrored, sh), pole = this.dir(a.spec.pole, side, a.mirrored);
         const o = a.spec.open;
+        // elbow: where the elbow rests (world or {at, p}); the upper arm points at it, the forearm at the hand.
+        const E = a.spec.elbow && this.point(a.spec.elbow, side, a.mirrored);
+        const reach = (end, len) => E ? chain(sh, E, end, B.upperArm.length, len, pole, -1, L.ua, L.fa) : solve(sh, end, B.upperArm.length, len, pole, -1, L.ua, L.fa);
         L.fist.visible = !o; L.open.visible = !!o; L.palm = null;
         if (o) {
           // Open hand: the target is the middle of the palm on the surface; normal points out of the
@@ -559,12 +562,12 @@ export class Figure {
           const n = this.dir(o.normal || [0, 1, 0], side, a.mirrored).normalize();
           const f = this.dir(o.fingers || [0, 0, 1], side, a.mirrored); f.addScaledVector(n, -f.dot(n)).normalize();
           const wrist = T.clone().addScaledVector(n, 0.013).addScaledVector(f, -0.07);
-          solve(sh, wrist, B.upperArm.length, B.forearm.length, pole, -1, L.ua, L.fa);
+          reach(wrist, B.forearm.length);
           // Hang the hand on the wrist actually reached (the target may be out of reach).
           const reached = new THREE.Vector3(0, -B.forearm.length, 0).applyMatrix4(L.fa.matrix), c = reached.addScaledVector(f, 0.07);
           L.open.matrix.makeBasis(new THREE.Vector3().crossVectors(n, f), n, f).setPosition(c);
           L.palm = { p: c.clone().addScaledVector(n, -0.013), axis: new THREE.Vector3().crossVectors(n, f) };
-        } else solve(sh, T, B.upperArm.length, B.forearm.grip, pole, -1, L.ua, L.fa);
+        } else reach(T, B.forearm.grip);
         // Twist (deg): turns the forearm and fist about the forearm's axis (e.g. a neutral grip).
         if (a.spec.twist) L.fa.matrix.multiply(new THREE.Matrix4().makeRotationY(D(a.spec.twist * (a.mirrored ? -1 : 1))));
         // palm: the direction the palm faces (world or {in, d}); turns the forearm about its axis to match.
@@ -587,7 +590,9 @@ export class Figure {
         solve(hip, target, B.thigh.length, B.shin.length, this.dir(l.spec.pole, side, l.mirrored), 1, L.th, L.sh);
         const ankle = new THREE.Vector3(0, -B.shin.length, 0).applyMatrix4(L.sh.matrix); // reached, not the target
         const f = this.dir(l.spec.forward || [0, 0, 1], side, l.mirrored).normalize();
-        const y = new THREE.Vector3(0, 1, 0).addScaledVector(f, -f.y).normalize(), x = new THREE.Vector3().crossVectors(y, f);
+        // sole: the direction the sole faces (default down), e.g. up for a foot resting on its top.
+        const up = l.spec.sole ? this.dir(l.spec.sole, side, l.mirrored).normalize().negate() : new THREE.Vector3(0, 1, 0);
+        const y = up.addScaledVector(f, -up.dot(f)).normalize(), x = new THREE.Vector3().crossVectors(y, f);
         L.ft.matrix.makeBasis(x, y, f).setPosition(ankle);
       } else L.th.matrix.copy(this.pelvis.matrix).multiply(new THREE.Matrix4().makeTranslation(HIP * s, 0, 0));
     }
@@ -604,6 +609,17 @@ export class Figure {
     const fa = this.limbs[side].fa;
     return { p: new THREE.Vector3(0, -BODY.forearm.grip, 0).applyMatrix4(fa.matrixWorld), axis: new THREE.Vector3().setFromMatrixColumn(fa.matrixWorld, 0).normalize() };
   }
+}
+
+// Two bones through a given elbow (or knee) direction: the upper bone points at E, the lower at T.
+function chain(S, E, T, a, b, pole, frontSign, upper, lower) {
+  const E2 = S.clone().add(E.clone().sub(S).setLength(a)), T2 = E2.clone().add(T.clone().sub(E2).setLength(b));
+  const frame = (from, to, obj) => {
+    const y = from.clone().sub(to).normalize();
+    const z = pole.clone().addScaledVector(y, -pole.dot(y)).normalize().multiplyScalar(frontSign);
+    obj.matrix.makeBasis(new THREE.Vector3().crossVectors(y, z), y, z).setPosition(from);
+  };
+  frame(S, E2, upper); frame(E2, T2, lower);
 }
 
 // Two-bone IK. frontSign: -1 = the limb's front faces away from the pole (arms), +1 = towards (legs).
@@ -631,6 +647,7 @@ function placeEquipment(e, fig) {
   if (e.type === 'cable') return cable(e, fig);
   if (e.type === 'jumpRope') return jumpRope(fig);
   if (e.type === 'link') return link(e, fig);
+  if (e.type === 'roller') return roller(e, fig);
   const g = EQUIPMENT[e.type](e), Z = new THREE.Vector3(0, 0, 1);
   if (e.at === 'hands') {
     const L = fig.hand('L').p, R = fig.hand('R').p;
@@ -688,6 +705,20 @@ function link(e, fig) {
   return g;
 }
 
+// Roller pad across the shins (leg curl / extension): p is a point in the shin's frame
+// (Z = front of the shin), mirrored for the right leg; a lever arm runs from the pad to `to`.
+function roller(e, fig) {
+  const g = new THREE.Group(), sides = e.sides || ['L', 'R'];
+  const pts = sides.map(sd => { const p = V(e.p); if (sd === 'R') p.x = -p.x; return p.applyMatrix4(fig.seg('shin', sd).matrixWorld); });
+  let a = pts[0], b = pts[1] || pts[0];
+  const across = new THREE.Vector3().setFromMatrixColumn(fig.seg('shin', sides[0]).matrixWorld, 0).normalize();
+  if (sides.length === 1) { a = a.clone().addScaledVector(across, -0.03); b = b.clone().addScaledVector(across, 0.03); }
+  const d = b.clone().sub(a).normalize(), A = a.clone().addScaledVector(d, -0.09), Bp = b.clone().addScaledVector(d, 0.09);
+  g.add(tube(A.toArray(), Bp.toArray(), 0.042, 'pad', 20));
+  if (e.to) { const end = d.dot(across) * (sides[0] === 'L' ? 1 : -1) > 0 ? Bp : A; g.add(tube(end.toArray(), e.to, 0.022, 'frame')); g.add(disc(0.045, 0.05, e.to, [1, 0, 0], 'hub', 20)); }
+  return g;
+}
+
 // Jump rope from hand to hand, passing under the feet.
 function jumpRope(fig) {
   const g = new THREE.Group(), L = fig.hand('L').p, R = fig.hand('R').p;
@@ -709,7 +740,7 @@ export function buildScene(spec, frame, style = 'clay') {
   scene.add(key);
   const fill = new THREE.DirectionalLight(0xffffff, 1.0); fill.position.set(2.5, 2.5, -2.5); scene.add(fill);
 
-  const fig = new Figure(spec.muscles);
+  const fig = new Figure(spec.muscles); window.lastFigure = fig;
   fig.pose(frame.pose);
   scene.add(fig.root);
   for (const e of [...(spec.equipment || []), ...(frame.equipment || [])]) scene.add(placeEquipment(e, fig));

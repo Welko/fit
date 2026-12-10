@@ -31,8 +31,8 @@
     "target": {
      "at": "chest",
      "p": [
-      0.24,
-      0.82,
+      0.27,
+      0.8,
       0.05
      ]
     },
@@ -57,12 +57,8 @@
  },
  "equipment": [
   {
-   "type": "dumbbell",
-   "at": "handL"
-  },
-  {
-   "type": "dumbbell",
-   "at": "handR"
+   "type": "barbell",
+   "at": "hands"
   }
  ]
 }

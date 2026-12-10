@@ -641,7 +641,8 @@ function solve(S, T, a, b, pole, frontSign, upper, lower) {
 }
 
 // ---- Equipment (builders in equipment.js) -----------------------------------
-// Place equipment: at 'hands' (between the fists), 'handL' / 'handR', or at position/rotation.
+// Place equipment: at 'hands' (between the fists), 'handL' / 'handR', or at position/rotation
+// (in a body segment's frame with on: 'chest', etc., so it moves with the body).
 // 'cable' and 'jumpRope' are drawn between fixed points and the hands.
 function placeEquipment(e, fig) {
   if (e.type === 'cable') return cable(e, fig);
@@ -660,6 +661,7 @@ function placeEquipment(e, fig) {
     if (e.position) g.position.set(...e.position);
     if (e.rotation) g.rotation.set(...e.rotation.map(D));
   }
+  if (e.on) { g.updateMatrix(); g.matrix.premultiply(fig.seg(e.on, e.side || 'L').matrixWorld); g.matrix.decompose(g.position, g.quaternion, g.scale); } // coordinates in a body segment's frame
   return g;
 }
 

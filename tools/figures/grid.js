@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
 const capture = require('./capture');
 const fs = require('fs'), path = require('path'), os = require('os'), { execFileSync } = require('child_process');
 const [out = 'grid.png', ...args] = process.argv.slice(2);
-const list = args.length ? args : fs.readdirSync(path.join(__dirname, 'poses')).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)).sort();
+const list = args.length ? args : fs.readdirSync(path.join(__dirname, 'poses/ex')).filter(f => f.endsWith('.json')).filter(f => !f.startsWith('_')).map(f => 'ex/' + f.slice(0, -5)).sort();
 const SS = +(process.env.SS || 1); // supersampling: render SS× larger, scale down
 const extra0 = process.env.EXTRA || '&w=560&h=560&style=shade&dpr=1.5', dpr = +((extra0.match(/&dpr=([\d.]+)/) || [])[1] || 1);
 const extra = extra0.replace(/&dpr=[\d.]+/, '') + `&dpr=${dpr * SS}`;

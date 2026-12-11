@@ -4,7 +4,7 @@ export const state = emptyState();
 function emptyState() {
   return {
     user: null,
-    profile: { isEditor: false, colourBlind: false },
+    profile: { isEditor: false },
     categories: [],
     exercises: [],
     favourites: new Set(),
@@ -22,5 +22,3 @@ export const trainingById = id => state.trainings.find(t => t.id === id);
 export const planById = id => state.plans.find(p => p.id === id);
 export const currentTraining = () => state.trainings.find(t => t.end === null);
 export const visibleExercises = () => state.exercises.filter(e => !e.archived);
-
-export const categoryColor = category => (state.profile.colourBlind ? category.colorCb : category.color);

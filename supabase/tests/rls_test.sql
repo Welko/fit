@@ -62,8 +62,6 @@ select pg_temp.as_user('bbbbbbbb-0000-0000-0000-00000000000b');
 select pg_temp.eq('select count(*) from public.profiles', 1);          -- only own profile
 select pg_temp.eq('select count(*) from public.categories', 6);
 select pg_temp.eq('select public.is_editor()::int', 0);
-update public.profiles set colour_blind = true;
-select pg_temp.eq('select count(*) from public.profiles where colour_blind', 1);
 select pg_temp.fails('update public.profiles set is_editor = true');
 select pg_temp.fails($q$update public.categories set color = '#000000'$q$);
 select pg_temp.fails('delete from public.categories');

@@ -16,7 +16,6 @@ export const toCategory = row => ({
   id: row.id,
   name: row.name,
   color: row.color,
-  colorCb: row.color_cb,
 });
 
 export const toExercise = row => ({

@@ -40,7 +40,6 @@ Live site: https://welko.github.io/fit/
 
 - `profiles.is_editor`: can add/edit exercises and upload exercise images. Set only by
   the admin: `update public.profiles set is_editor = true where id = (select id from auth.users where email = '...');`
-- `profiles.colour_blind`: the user's own setting.
 - Exercises are archived or deleted only by the admin, in the dashboard. Trainings
   can be archived by their owner; only the admin deletes them.
 
@@ -56,6 +55,7 @@ psql -d reps_test -v ON_ERROR_STOP=1 -f supabase/tests/local_stub.sql \
   -f supabase/migrations/0003_training_note.sql \
   -f supabase/migrations/0004_set_continues.sql -f supabase/migrations/0005_plans.sql -f supabase/migrations/0006_plan_abbr_emoji.sql \
   -f supabase/migrations/0007_exercise_times.sql -f supabase/migrations/0008_weekly_goals.sql \
+  -f supabase/migrations/0009_one_colour_scheme.sql \
   -f supabase/tests/rls_test.sql
 ```
 

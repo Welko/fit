@@ -5,8 +5,8 @@ import { signImages } from './images.js';
 
 export async function loadAll() {
   const results = await Promise.all([
-    db.from('profiles').select('is_editor, colour_blind').eq('id', state.user.id).single(),
-    db.from('categories').select('id, name, color, color_cb').order('sort'),
+    db.from('profiles').select('is_editor').eq('id', state.user.id).single(),
+    db.from('categories').select('id, name, color').order('sort'),
     db.from('exercises').select(EXERCISE_COLUMNS).order('name'),
     db.from('favourites').select('exercise_id'),
     db.from('trainings').select(TRAINING_COLUMNS).eq('archived', false).order('started_at', { ascending: false }),
@@ -15,7 +15,7 @@ export async function loadAll() {
   ]);
   const [profile, categories, exercises, favourites, trainings, plans, goals] = results.map(must);
 
-  state.profile = { isEditor: profile.is_editor, colourBlind: profile.colour_blind };
+  state.profile = { isEditor: profile.is_editor };
   state.categories = categories.map(toCategory);
   state.exercises = exercises.map(toExercise);
   state.favourites = new Set(favourites.map(f => f.exercise_id));

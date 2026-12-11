@@ -2,11 +2,11 @@
 import { esc } from '../dom.js';
 import { icon } from '../icons.js';
 import { fmtDuration, initials } from '../format.js';
-import { state, categoryById, categoryColor, currentTraining } from '../data/state.js';
+import { state, categoryById, currentTraining } from '../data/state.js';
 import { imageUrl } from '../data/images.js';
 
 /** CSS declaration for a category's colour. */
-export const colorVar = categoryId => `--c:${categoryColor(categoryById(categoryId))}`;
+export const colorVar = categoryId => `--c:${categoryById(categoryId).color}`;
 export const dot = categoryId => `<i class="dot" style="${colorVar(categoryId)}"></i>`;
 
 /** Page title. Sub-pages pass `backHref`: they get a back arrow, and the bar stays on screen. */

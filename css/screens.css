@@ -36,7 +36,14 @@
 .mhead { display: flex; align-items: center; justify-content: space-between; margin: -4px 0 4px; }
 .mhead h2 { margin: 0; font: 600 26px var(--cond); }
 .wkg { margin-top: 20px; }
-.wkt { margin: 0 0 6px; font: 600 20px/1.2 var(--cond); }
+.wkt { display: flex; align-items: center; gap: 12px; margin: 0 0 6px; }
+.wkt h2 { margin: 0; font: 600 20px/1.2 var(--cond); }
+/* Weekly goals: a ring per category fills up with the week's sets; a met goal is a solid dot. */
+.goals { display: flex; flex: 1; justify-content: flex-end; gap: 6px; }
+.goal { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 30px; color: var(--mute); font-size: 10px; font-variant-numeric: tabular-nums; line-height: 1; }
+.goal .ring { width: 22px; height: 22px; border-radius: 50%; background: conic-gradient(var(--c) calc(var(--p) * 1%), color-mix(in oklab, var(--c) 22%, transparent) 0); -webkit-mask: radial-gradient(circle, transparent 6px, #000 6.5px); mask: radial-gradient(circle, transparent 6px, #000 6.5px); }
+.goal.met { color: var(--ink); font-weight: 600; }
+.goal.met .ring { background: var(--c); -webkit-mask: none; mask: none; }
 .wkbody { margin-left: 5px; padding-left: 12px; border-left: 2px solid var(--line); }
 .hday { display: flex; align-items: center; gap: 12px; width: 100%; height: 40px; }
 a.hday { padding-right: 8px; border-radius: 10px; }
@@ -167,3 +174,10 @@ textarea { width: 100%; padding: 10px 12px; border: 1px solid transparent; borde
 .opt .meta { flex: 1; }
 textarea.grow { overflow: hidden; resize: none; line-height: 1.4; }
 textarea.note { display: block; width: 100%; margin-top: 10px; padding: 8px 10px; font-size: 15px; }
+
+/* Settings: weekly goals */
+.goalset { margin-top: 12px; }
+.goalrow { display: flex; align-items: center; gap: 10px; min-height: 48px; border-top: 1px solid var(--line); }
+.goalset .small + .goalrow { margin-top: 8px; }
+.goalrow > span:not(.u) { flex: 1; }
+.goalrow input { width: 64px; padding: 6px 10px; font: 600 20px var(--cond); text-align: right; }

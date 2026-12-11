@@ -18,6 +18,7 @@
   width: 44px;
   height: 44px;
   overflow: hidden;
+  border: 2.5px solid var(--c); /* the category colour, wherever an exercise shows */
   border-radius: 10px;
   background: linear-gradient(150deg, color-mix(in oklab, var(--c) 80%, #fff), var(--c));
   color: #fff;
@@ -34,7 +35,7 @@
 .grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .favbox .grid4 { margin-top: 10px; }
 .pick > :first-child { display: flex; flex-direction: column; gap: 4px; width: 100%; font-size: 12px; line-height: 1.2; text-align: center; }
-.pick .th { width: 100%; height: auto; aspect-ratio: 1; border-radius: 14px; font-size: 24px; box-shadow: inset 0 -5px 0 var(--c); }
+.pick .th { width: 100%; height: auto; aspect-ratio: 1; border-radius: 14px; font-size: 24px; }
 .pick.on .th { outline: 3px solid var(--ink); outline-offset: 2px; }
 
 /* Bar shown on other screens while a training runs */
@@ -94,9 +95,7 @@
 .switch[aria-checked=true] .k { background: var(--ink); }
 .switch[aria-checked=true] .k::after { transform: translateX(20px); }
 .pick { position: relative; }
-.tstar { position: absolute; top: 2px; right: 2px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--card); color: var(--mute); box-shadow: 0 1px 3px rgb(0 0 0 / .15); }
-.tstar.on { color: var(--ink); }
-.tstar.on svg { fill: currentColor; }
+.pick.fav .th::after { content: '★'; position: absolute; right: 4px; bottom: 4px; width: 18px; height: 18px; border-radius: 50%; background: var(--card); color: var(--ink); font: 11px/18px system-ui, sans-serif; text-align: center; box-shadow: 0 1px 2px rgb(0 0 0 / .25); }
 
 /* Full-screen image viewer */
 .th[data-full] { cursor: zoom-in; }

@@ -7,19 +7,16 @@ import { openSheet } from './dialog.js';
 /**
  * Favourites first, then all exercises by category.
  * Tiles are links when `href` is given, buttons with data-pick when `pick`
- * is set, otherwise plain. `stars` adds a favourite toggle to each tile.
+ * is set, otherwise plain. Favourites carry a small star.
  */
-export function exerciseGrid({ href = null, selected = null, pick = false, stars = false } = {}) {
+export function exerciseGrid({ href = null, selected = null, pick = false } = {}) {
   const tile = exercise => {
     const inner = `${thumb(exercise)}<span>${esc(exercise.name)}</span>`;
     const target = href ? `<a href="${href(exercise)}">${inner}</a>`
       : pick ? `<button data-pick="${exercise.id}">${inner}</button>`
       : `<div>${inner}</div>`;
-    const fav = state.favourites.has(exercise.id);
-    const star = stars
-      ? `<button class="tstar${fav ? ' on' : ''}" data-act="favourite" data-id="${exercise.id}" aria-pressed="${fav}" aria-label="Favourite ${esc(exercise.name)}">${icon('star', 18)}</button>`
-      : '';
-    return `<div class="pick${exercise.id === selected ? ' on' : ''}">${target}${star}</div>`;
+    const fav = state.favourites.has(exercise.id) ? ' fav' : '';
+    return `<div class="pick${exercise.id === selected ? ' on' : ''}${fav}">${target}</div>`;
   };
   const grid = list => `<div class="grid4">${list.map(tile).join('')}</div>`;
 

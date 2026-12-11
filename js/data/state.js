@@ -9,6 +9,7 @@ function emptyState() {
     exercises: [],
     favourites: new Set(),
     plans: [], // own plans, by name
+    goals: {}, // weekly goal in sets, by category id
     trainings: [], // not archived, newest first
   };
 }

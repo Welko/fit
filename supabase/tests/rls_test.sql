@@ -188,6 +188,29 @@ select pg_temp.as_admin();
 select pg_temp.eq('select count(*) from public.plan_items', 0);       -- items cascade
 select pg_temp.eq('select count(*) from public.trainings where plan_id is not null', 1);  -- only A's
 
+-- Weekly goals (0008): private per user.
+select pg_temp.as_user('bbbbbbbb-0000-0000-0000-00000000000b');
+insert into public.weekly_goals (category_id, sets) select id, 12 from public.categories where name = 'Chest';
+insert into public.weekly_goals (category_id, sets) select id, 8 from public.categories where name = 'Back'
+  on conflict (user_id, category_id) do update set sets = excluded.sets;             -- upsert, as the app does
+insert into public.weekly_goals (category_id, sets) select id, 10 from public.categories where name = 'Back'
+  on conflict (user_id, category_id) do update set sets = excluded.sets;
+select pg_temp.eq($q$select sets from public.weekly_goals g join public.categories c on c.id = g.category_id
+  where c.name = 'Back'$q$, 10);
+select pg_temp.fails($q$insert into public.weekly_goals (category_id, sets)
+  select id, 0 from public.categories where name = 'Legs'$q$);                        -- at least 1 set
+select pg_temp.fails($q$insert into public.weekly_goals (user_id, category_id, sets)
+  select 'aaaaaaaa-0000-0000-0000-00000000000a', id, 5 from public.categories where name = 'Legs'$q$);
+select pg_temp.as_admin();
+
+select pg_temp.as_user('aaaaaaaa-0000-0000-0000-00000000000a');
+select pg_temp.eq('select count(*) from public.weekly_goals', 0);     -- cannot see B's
+update public.weekly_goals set sets = 99;
+delete from public.weekly_goals;
+select pg_temp.as_admin();
+select pg_temp.eq($q$select count(*) from public.weekly_goals
+  where user_id = 'bbbbbbbb-0000-0000-0000-00000000000b' and sets <> 99$q$, 2);
+
 rollback;
 -- Only reached if nothing above failed.
 select 'ALL RLS TESTS PASSED' as result;

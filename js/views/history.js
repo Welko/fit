@@ -17,6 +17,18 @@ function boxes(counts, max) {
   return `<span class="track"><span class="boxes" style="width:${(total(counts) / max) * 100}%">${items.join('')}</span></span>`;
 }
 
+/** One ring per category with a goal: sets done this week out of the goal. */
+function goalRings(trainings) {
+  const done = setsByCategory(trainings);
+  const rings = state.categories.filter(c => state.goals[c.id]).map(c => {
+    const goal = state.goals[c.id];
+    const n = done[c.id] ?? 0;
+    return `<span class="goal${n >= goal ? ' met' : ''}" style="${colorVar(c.id)};--p:${Math.min(100, (100 * n) / goal)}" title="${esc(c.name)} ${n} of ${goal} sets">
+      <i class="ring"></i><span>${n}/${goal}</span></span>`;
+  });
+  return rings.length ? `<span class="goals">${rings.join('')}</span>` : '';
+}
+
 function dayRows(day, trainings, max) {
   const today = sameDay(day, Date.now()) ? ' today' : '';
   const letter = weekdayLetter(day);
@@ -55,7 +67,7 @@ export function render(param) {
   const max = Math.max(MIN_SCALE, ...weeks.flatMap(w => w.trainings.flat()).map(t => total(setsByCategory([t]))));
 
   const sections = weeks.map(week => `<section class="wkg">
-      <h2 class="wkt">Week ${week.number}</h2>
+      <div class="wkt"><h2>Week ${week.number}</h2>${goalRings(week.trainings.flat())}</div>
       <div class="wkbody">${week.days.map((day, i) => dayRows(day, week.trainings[i], max)).join('')}</div>
     </section>`);
   const title = first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });

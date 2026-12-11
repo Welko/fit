@@ -33,7 +33,8 @@ export function navBar(hash, homeHref) {
 
 /** Photo, or initials on the category colour. `src` overrides the stored photo. */
 export function thumb(exercise, { large = false, src = imageUrl(exercise.imagePath) } = {}) {
-  const content = src ? `<img src="${esc(src)}" alt="">` : esc(initials(exercise.name || '?'));
+  // Lazy: only images on screen are fetched; sw.js keeps each one on the phone after the first download.
+  const content = src ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async" crossorigin="anonymous">` : esc(initials(exercise.name || '?'));
   const full = src ? ` data-full="${esc(src)}" data-name="${esc(exercise.name)}"` : '';
   return `<div class="th${large ? ' lg' : ''}" style="${colorVar(exercise.categoryId)}"${full}>${content}</div>`;
 }

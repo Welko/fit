@@ -8,7 +8,7 @@ import { categoryChip, planThumb, thumb, topBar } from '../ui/parts.js';
 import { pickExercise } from '../ui/exercise-grid.js';
 import { confirmDialog } from '../ui/dialog.js';
 import { toast } from '../ui/toast.js';
-import { go, refresh } from '../router.js';
+import { backTo, go, refresh } from '../router.js';
 
 const GREY = '#686a6e';
 let draft = null; // unsaved edits of the plan on screen

@@ -4,7 +4,7 @@ import { weeklySeries } from '../stats.js';
 import { colorVar, topBar } from '../ui/parts.js';
 import { exerciseGrid } from '../ui/exercise-grid.js';
 import { drawLineChart } from '../ui/line-chart.js';
-import { refresh } from '../router.js';
+import { backTo, refresh } from '../router.js';
 
 let range = 'year'; // 'year' (52 weeks) or 'max'
 let metric = 'max'; // 'max' or 'volume'

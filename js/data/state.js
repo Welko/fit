@@ -18,7 +18,9 @@ export const resetState = () => Object.assign(state, emptyState());
 
 export const categoryById = id => state.categories.find(c => c.id === id);
 export const exerciseById = id => state.exercises.find(e => e.id === id);
-export const trainingById = id => state.trainings.find(t => t.id === id);
+/** The key in URLs: the server id, or the phone's id while the server has not stored it yet. */
+export const keyOf = training => training.id ?? training.clientId;
+export const trainingByKey = key => state.trainings.find(t => String(t.id) === key || t.clientId === key);
 export const planById = id => state.plans.find(p => p.id === id);
 export const currentTraining = () => state.trainings.find(t => t.end === null);
 export const visibleExercises = () => state.exercises.filter(e => !e.archived);

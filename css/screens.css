@@ -170,3 +170,9 @@ textarea.note { display: block; width: 100%; margin-top: 10px; padding: 8px 10px
 .tab.go .pulse { width: 14px; height: 14px; }
 .tab.go.running > span:last-child { color: var(--live); font-variant-numeric: tabular-nums; }
 .top .ic + .ic { margin-left: -4px; }
+
+/* Sync state of a training (sync.js updates it in place) */
+.sync { display: inline-flex; align-items: center; gap: 5px; color: var(--mute); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.sync::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--line); }
+.sync.ok::before { background: #2a9d4b; }
+.sync.wait::before { background: #e0a100; }

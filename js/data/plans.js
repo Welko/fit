@@ -2,7 +2,6 @@ import { db, must } from '../supabase.js';
 import { firstChars } from '../text.js';
 import { state, exerciseById } from './state.js';
 import { PLAN_COLUMNS, toPlan } from './rows.js';
-import { whenStored } from './trainings.js';
 
 const byName = (a, b) => a.name.localeCompare(b.name);
 
@@ -35,12 +34,6 @@ export async function deletePlan(plan) {
   must(await db.from('plans').delete().eq('id', plan.id));
   state.plans = state.plans.filter(p => p !== plan);
   for (const training of state.trainings) if (training.planId === plan.id) training.planId = null;
-}
-
-export async function setTrainingPlan(training, planId) {
-  await whenStored(training);
-  must(await db.from('trainings').update({ plan_id: planId }).eq('id', training.id));
-  training.planId = planId;
 }
 
 // Export / import. Exercises are referred to by name, so a file stays readable.

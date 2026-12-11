@@ -2,8 +2,10 @@ import { db, must } from '../supabase.js';
 import { state } from './state.js';
 import { EXERCISE_COLUMNS, PLAN_COLUMNS, TRAINING_COLUMNS, toCategory, toExercise, toPlan, toTraining } from './rows.js';
 import { signImages } from './images.js';
+import { allTrainings, deleteTraining, getCache, putCache, putTraining } from './local.js';
+import { adopt } from './sync.js';
 
-export async function loadAll() {
+async function fetchAll() {
   const results = await Promise.all([
     db.from('profiles').select('is_editor').eq('id', state.user.id).single(),
     db.from('categories').select('id, name, color').order('sort'),
@@ -13,7 +15,27 @@ export async function loadAll() {
     db.from('plans').select(PLAN_COLUMNS).order('name'),
     db.from('weekly_goals').select('category_id, sets'),
   ]);
-  const [profile, categories, exercises, favourites, trainings, plans, goals] = results.map(must);
+  return results.map(must);
+}
+
+/**
+ * Loads everything from the server, or, without a connection, from the copy
+ * kept on the phone. Trainings saved on the phone but not yet on the server
+ * replace the server's (older) version.
+ */
+export async function loadAll() {
+  let rows;
+  let offline = false;
+  try {
+    rows = await fetchAll();
+    putCache('load', { userId: state.user.id, rows }).catch(console.warn);
+  } catch (error) {
+    const cached = await getCache('load').catch(() => null);
+    if (cached?.userId !== state.user.id) throw error;
+    rows = cached.rows;
+    offline = true;
+  }
+  const [profile, categories, exercises, favourites, trainings, plans, goals] = rows;
 
   state.profile = { isEditor: profile.is_editor };
   state.categories = categories.map(toCategory);
@@ -22,7 +44,33 @@ export async function loadAll() {
   state.trainings = trainings.map(toTraining);
   state.plans = plans.map(toPlan);
   state.goals = Object.fromEntries(goals.map(g => [g.category_id, g.sets]));
+  await mergeLocal(offline);
 
   // Without signed URLs the thumbnails show initials, so don't fail the load.
   await signImages(state.exercises.map(e => e.imagePath)).catch(console.warn);
+}
+
+async function mergeLocal(offline) {
+  const records = await allTrainings().catch(error => {
+    console.error(error);
+    return [];
+  });
+  for (const { userId, training, version, synced } of records) {
+    if (userId !== state.user.id) continue;
+    const i = state.trainings.findIndex(t => t.clientId === training.clientId);
+    const dirty = version > synced;
+    if (dirty || offline || i < 0) {
+      // The phone's copy is newer (or the server's is out of reach).
+      if (i >= 0) state.trainings.splice(i, 1);
+      if (!training.archived && (dirty || offline)) state.trainings.push(training);
+      if (dirty) adopt(training, version, synced);
+      else if (!offline) deleteTraining(training.clientId).catch(console.warn);
+    } else if (state.trainings[i].end !== null) {
+      deleteTraining(training.clientId).catch(console.warn); // finished and on the server
+    } else {
+      // Still running: keep the phone's copy up to date with the server's.
+      putTraining({ userId: state.user.id, training: structuredClone(state.trainings[i]), version: 0, synced: 0 }).catch(console.warn);
+    }
+  }
+  state.trainings.sort((a, b) => b.start - a.start);
 }

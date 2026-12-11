@@ -2,7 +2,7 @@ import { esc } from '../dom.js';
 import { icon } from '../icons.js';
 import { fmtDay } from '../format.js';
 import { addDays, isoWeek, monthKey, monthStart, sameDay, startOfWeek, weekDays, weekdayLetter } from '../dates.js';
-import { state } from '../data/state.js';
+import { keyOf, state } from '../data/state.js';
 import { setsByCategory, total } from '../stats.js';
 import { colorVar, legend, topBar } from '../ui/parts.js';
 import { go } from '../router.js';
@@ -37,7 +37,7 @@ function dayRows(day, trainings, max) {
   const mark = today ? ' data-today' : '';
   if (!trainings.length) return `<div class="hday"${mark}><span class="hl${today}">${letter}</span><span class="hd">${date}</span></div>`;
 
-  return trainings.map((training, i) => `<a class="hday"${i ? '' : mark} href="#/trainings/${training.id}" aria-label="${fmtDay(training.start)}">
+  return trainings.map((training, i) => `<a class="hday"${i ? '' : mark} href="#/trainings/${keyOf(training)}" aria-label="${fmtDay(training.start)}">
       <span class="hl${today}">${i ? '' : letter}</span><span class="hd">${i ? '' : date}</span>
       ${boxes(setsByCategory([training]), max)}
       ${training.end === null ? '<span class="pulse"></span>' : ''}

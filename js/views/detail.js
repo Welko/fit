@@ -2,7 +2,7 @@ import { esc } from '../dom.js';
 import { icon } from '../icons.js';
 import { fmtDay, fmtTime } from '../format.js';
 import { monthKey } from '../dates.js';
-import { state, currentTraining, exerciseById, planById, trainingById } from '../data/state.js';
+import { state, currentTraining, exerciseById, keyOf, planById, trainingByKey } from '../data/state.js';
 import { archiveTraining, loggedSets, resumeTraining, setNumbers } from '../data/trainings.js';
 import { setsByCategory } from '../stats.js';
 import { categoryChip, countChips, thumb, topBar } from '../ui/parts.js';
@@ -39,17 +39,17 @@ function actionsRow(training) {
   const isLatest = state.trainings[0] === training;
   const canResume = isLatest && training.end !== null;
   const blocked = canResume && currentTraining();
-  const edit = training.end === null ? '#/training' : `#/training/${training.id}`;
+  const edit = training.end === null ? '#/training' : `#/training/${keyOf(training)}`;
   return `<div class="detail-actions">
-    ${canResume ? `<button class="btn ink" data-act="resume" data-id="${training.id}" ${blocked ? 'disabled' : ''}>Resume</button>` : ''}
+    ${canResume ? `<button class="btn ink" data-act="resume" data-id="${keyOf(training)}" ${blocked ? 'disabled' : ''}>Resume</button>` : ''}
     <a class="btn" href="${edit}">Edit</a>
-    <button class="btn" data-act="archive" data-id="${training.id}">Archive</button>
+    <button class="btn" data-act="archive" data-id="${keyOf(training)}">Archive</button>
     ${blocked ? '<span class="small mute">Finish the current training to resume this one</span>' : ''}
   </div>`;
 }
 
 export function render(param) {
-  const training = trainingById(Number(param));
+  const training = trainingByKey(param);
   if (!training) return `${topBar('Training', backTo('#/'))}<p class="mute">This training is not available.</p>`;
 
   const minutes = training.end && Math.round((training.end - training.start) / 6e4);
@@ -68,7 +68,7 @@ export function render(param) {
 
 export const actions = {
   async resume(el) {
-    await resumeTraining(trainingById(Number(el.dataset.id)));
+    resumeTraining(trainingByKey(el.dataset.id));
     go('#/training');
   },
   async archive(el) {
@@ -78,7 +78,7 @@ export const actions = {
       ok: 'Archive',
     });
     if (!ok) return;
-    await archiveTraining(trainingById(Number(el.dataset.id)));
+    archiveTraining(trainingByKey(el.dataset.id));
     go('#/history');
   },
 };

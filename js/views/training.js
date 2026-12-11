@@ -1,11 +1,12 @@
 import { $, esc } from '../dom.js';
 import { icon } from '../icons.js';
 import { fmtDay, fmtTime, fmtTimeInput, parseNumber, withTime } from '../format.js';
-import { state, currentTraining, exerciseById, planById, trainingById } from '../data/state.js';
-import { fmtTarget, remainingItems, setTrainingPlan } from '../data/plans.js';
+import { state, currentTraining, exerciseById, keyOf, planById, trainingByKey } from '../data/state.js';
+import { fmtTarget, remainingItems } from '../data/plans.js';
+import { syncLabel } from '../data/sync.js';
 import {
   addExercise, addSet, archiveTraining, dropEmptyExercises, loggedSets, endBreaks, finishTraining, isRunningBreak, isRunningExercise, setNumbers,
-  removeItem, removeSet, saveEnd, saveItem, saveSet, saveStart, saveTrainingNote, startBreak,
+  removeItem, removeSet, saveEnd, saveItem, saveSet, saveStart, saveTrainingNote, setTrainingPlan, startBreak,
 } from '../data/trainings.js';
 import { previousSets } from '../stats.js';
 import { categoryChip, planThumb, thumb, timer, topBar } from '../ui/parts.js';
@@ -20,9 +21,9 @@ import { backTo, go, refresh } from '../router.js';
 // #/training is the training in progress; #/training/<id> edits a finished one.
 
 let plannedEnd = null; // { trainingId, ms }: end time typed in before finishing
-let shownId = null; // id from the URL, or null for the training in progress
+let shownId = null; // key from the URL, or null for the training in progress
 
-const shown = () => (shownId === null ? currentTraining() : trainingById(shownId));
+const shown = () => (shownId === null ? currentTraining() : trainingByKey(shownId));
 const itemOf = el => shown()?.items[Number(el.dataset.k)];
 
 /** The plan's target for an exercise, if the training follows a plan that has it. */
@@ -145,8 +146,19 @@ function breakCard(item, k) {
   </div>`;
 }
 
+const endButton = logged => (logged
+  ? '<button class="btn ink" data-act="finish">Finish</button>'
+  : '<button class="btn ink" data-act="discard">Discard</button>');
+
+/** Finish/Discard follows the sets typed in, without re-rendering (the keyboard stays open). */
+function updateEndButton(training) {
+  const button = document.querySelector('.dock [data-act="finish"], .dock [data-act="discard"]');
+  const logged = training.items.some(item => item.kind === 'exercise' && loggedSets(item).length);
+  if (button && (button.dataset.act === 'finish') !== logged) button.outerHTML = endButton(logged);
+}
+
 export function render(param) {
-  shownId = param ? Number(param) : null;
+  shownId = param || null;
   const training = shown();
   if (!training) {
     return param ? `${topBar('Training', backTo('#/'))}<p class="mute">This training is not available.</p>`
@@ -155,21 +167,23 @@ export function render(param) {
 
   const items = training.items.map((item, k) => (item.kind === 'break' ? breakCard(item, k) : exerciseCard(training, item, k)));
   const live = training.end === null;
-  const end = !live ? fmtTimeInput(training.end) : plannedEnd?.trainingId === training.id ? fmtTimeInput(plannedEnd.ms) : '';
+  const end = !live ? fmtTimeInput(training.end) : plannedEnd?.trainingId === training.clientId ? fmtTimeInput(plannedEnd.ms) : '';
   const breakRunning = training.items.some(isRunningBreak);
   const logged = training.items.some(item => item.kind === 'exercise' && loggedSets(item).length);
   const dock = live
     ? `<div class="dock">
       <button class="btn" data-act="addExercise">${icon('plus', 24)} Exercise</button>
       <button class="btn" data-act="takeBreak" ${breakRunning ? 'disabled' : ''}>${icon('pause', 18)} Break</button>
-      ${logged ? '<button class="btn ink" data-act="finish">Finish</button>' : '<button class="btn ink" data-act="discard">Discard</button>'}
+      ${endButton(logged)}
     </div>`
     : `<div class="dock two">
       <button class="btn" data-act="addExercise">${icon('plus', 24)} Exercise</button>
       <button class="btn ink" data-act="done">Done</button>
     </div>`;
 
-  return `${live ? topBar('Training') : topBar(`Edit · ${fmtDay(training.start)}`, backTo(`#/trainings/${training.id}`))}
+  const { text, cls } = syncLabel(training);
+  const sync = `<span class="sync ${cls}" data-sync="${training.clientId}">${text}</span>`;
+  return `${live ? topBar('Training', null, sync) : topBar(`Edit · ${fmtDay(training.start)}`, backTo(`#/trainings/${keyOf(training)}`), sync)}
     <div class="clock">
       ${live ? `<span class="num">${timer(training.start)}</span>` : ''}
       <div class="times">
@@ -216,6 +230,7 @@ function editSet(item, el) {
   } else {
     saveSet(item, set);
   }
+  updateEndButton(shown());
 }
 
 export function input(el) {
@@ -257,10 +272,12 @@ export function change(el) {
     training.end = end;
     saveEnd(training);
   } else if (field === 'end') {
-    plannedEnd = el.value ? { trainingId: training.id, ms: withTime(training.start, el.value) } : null;
+    plannedEnd = el.value ? { trainingId: training.clientId, ms: withTime(training.start, el.value) } : null;
   } else if (field === 'exStart' || field === 'exEnd') {
     const item = itemOf(el);
     if (item?.kind !== 'exercise') return; // a stray event from a row that was just re-rendered
+    const current = field === 'exStart' ? item.start : item.end;
+    if ((current === null ? '' : fmtTimeInput(current)) === el.value) return; // same minute: keep the seconds
     const ms = el.value ? withTime(training.start, el.value) : null;
     const start = field === 'exStart' ? ms : item.start;
     const end = field === 'exEnd' ? ms : item.end;
@@ -299,7 +316,7 @@ export const actions = {
   async addExercise() {
     const exerciseId = await pickExercise();
     if (exerciseId === null) return;
-    await addExercise(shown(), exerciseId);
+    addExercise(shown(), exerciseId);
     refresh();
     scrollToBottom();
   },
@@ -307,16 +324,16 @@ export const actions = {
     const training = shown();
     const planId = await pickPlan(training);
     if (planId === undefined || planId === training.planId) return;
-    await setTrainingPlan(training, planId);
+    setTrainingPlan(training, planId);
     refresh();
   },
   async planAdd(el) {
-    await addExercise(shown(), Number(el.dataset.id));
+    addExercise(shown(), Number(el.dataset.id));
     refresh();
     scrollToLastExercise();
   },
   async takeBreak() {
-    await startBreak(shown());
+    startBreak(shown());
     refresh();
     scrollToBottom();
   },
@@ -350,28 +367,28 @@ export const actions = {
   },
   async done() {
     const training = shown();
-    await dropEmptyExercises(training);
-    go(`#/trainings/${training.id}`);
+    dropEmptyExercises(training);
+    go(`#/trainings/${keyOf(training)}`);
   },
   /** A training without any logged set is hidden instead of finished. */
   async discard() {
     const ok = await confirmDialog({ title: 'Discard this training?', text: 'Nothing was logged, so it will not be kept.', ok: 'Discard' });
     if (!ok) return;
-    await archiveTraining(shown());
+    archiveTraining(shown());
     plannedEnd = null;
     go('#/');
   },
   async finish() {
     const training = shown();
-    const end = plannedEnd?.trainingId === training.id ? plannedEnd.ms : Date.now();
+    const end = plannedEnd?.trainingId === training.clientId ? plannedEnd.ms : Date.now();
     const ok = await confirmDialog({
       title: 'Finish training?',
       text: `The end time is set to ${fmtTime(end)}. You can resume it from History.`,
       ok: 'Finish',
     });
     if (!ok) return;
-    await finishTraining(training, end);
+    finishTraining(training, end);
     plannedEnd = null;
-    go(`#/trainings/${training.id}`);
+    go(`#/trainings/${keyOf(training)}`);
   },
 };

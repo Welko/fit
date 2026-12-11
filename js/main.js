@@ -6,6 +6,7 @@ import { flushSaves } from './data/queue.js';
 import { currentView, go, refresh } from './router.js';
 import { currentTraining } from './data/state.js';
 import { startTraining } from './data/trainings.js';
+import { syncAll } from './data/sync.js';
 import { tickTimers } from './ui/parts.js';
 import { toastError } from './ui/toast.js';
 import { fit } from './ui/grow.js';
@@ -52,12 +53,7 @@ app.addEventListener('submit', ev => {
 
 /** The Start tab starts a training right away. */
 function startAndOpen() {
-  if (!currentTraining()) {
-    startTraining().stored.then(refresh, error => {
-      toastError(error);
-      go('#/');
-    });
-  }
+  if (!currentTraining()) startTraining();
   go('#/training');
 }
 
@@ -93,11 +89,16 @@ document.addEventListener('visibilitychange', async () => {
   if (document.hidden) {
     hiddenAt = Date.now();
     flushSaves();
+    syncAll();
     return;
   }
+  syncAll();
   if (!state.user || Date.now() - hiddenAt < RELOAD_AFTER_MS) return;
   await flushSaves();
   loadAll().then(refresh, console.warn);
 });
 
 setInterval(tickTimers, 1000);
+
+// Lets the app open without a connection (see sw.js).
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(console.warn);

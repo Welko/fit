@@ -4,6 +4,7 @@ import { parseNumber } from '../format.js';
 import { state } from '../data/state.js';
 import { setGoal } from '../data/goals.js';
 import { flushSaves } from '../data/queue.js';
+import { putCache } from '../data/local.js';
 import { backTo } from '../router.js';
 import { dot, topBar } from '../ui/parts.js';
 
@@ -32,6 +33,7 @@ export const actions = {
   async logOut() {
     await flushSaves();
     // Only this device; main.js shows the login screen.
+    await putCache('load', null).catch(console.warn); // unsent trainings stay until they reach the server
     await db.auth.signOut({ scope: 'local' });
   },
 };

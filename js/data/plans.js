@@ -2,6 +2,7 @@ import { db, must } from '../supabase.js';
 import { firstChars } from '../text.js';
 import { state, exerciseById } from './state.js';
 import { PLAN_COLUMNS, toPlan } from './rows.js';
+import { whenStored } from './trainings.js';
 
 const byName = (a, b) => a.name.localeCompare(b.name);
 
@@ -37,6 +38,7 @@ export async function deletePlan(plan) {
 }
 
 export async function setTrainingPlan(training, planId) {
+  await whenStored(training);
   must(await db.from('trainings').update({ plan_id: planId }).eq('id', training.id));
   training.planId = planId;
 }

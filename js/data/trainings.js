@@ -19,15 +19,32 @@ export function setNumbers(sets) {
 
 // Trainings
 
-/** Starts a training, or picks up the one already running on another device. */
-export async function startTraining() {
-  const insert = await db.from('trainings').insert({ started_at: toIso(Date.now()) }).select(TRAINING_COLUMNS).single();
-  const row = insert.error?.code === UNIQUE_VIOLATION
-    ? must(await db.from('trainings').select(TRAINING_COLUMNS).is('ended_at', null).single())
-    : must(insert);
-  const training = toTraining(row);
-  state.trainings = [training, ...state.trainings.filter(t => t.id !== training.id)];
-  return training;
+// A new training shows at once; it gets its id when the database has stored it.
+// Everything that writes to it first waits for that (see whenStored).
+const storing = new WeakMap(); // training → promise of its insert
+
+/** Resolves once the training has an id in the database. */
+export const whenStored = training => storing.get(training) ?? Promise.resolve();
+
+/**
+ * Starts a training right away (returned synchronously) and stores it in the
+ * background. If one is already running on another device, that one replaces it.
+ */
+export function startTraining() {
+  const training = { id: null, start: Date.now(), end: null, note: null, planId: null, items: [] };
+  state.trainings = [training, ...state.trainings];
+  const stored = (async () => {
+    const insert = await db.from('trainings').insert({ started_at: toIso(training.start) }).select(TRAINING_COLUMNS).single();
+    const row = insert.error?.code === UNIQUE_VIOLATION
+      ? must(await db.from('trainings').select(TRAINING_COLUMNS).is('ended_at', null).single())
+      : must(insert);
+    const saved = toTraining(row);
+    Object.assign(training, saved, { items: [...saved.items, ...training.items] });
+    state.trainings = [training, ...state.trainings.filter(t => t !== training && t.id !== training.id)];
+  })();
+  storing.set(training, stored);
+  stored.catch(() => { state.trainings = state.trainings.filter(t => t !== training); });
+  return { training, stored };
 }
 
 // The note gets its own save queue so it never replaces a pending start-time save.
@@ -40,12 +57,14 @@ const noteKey = training => {
 export function saveTrainingNote(training) {
   const note = training.note?.trim() || null;
   saveLater(noteKey(training), async () => {
+    await whenStored(training);
     must(await db.from('trainings').update({ note }).eq('id', training.id));
   });
 }
 
 export function saveStart(training) {
   saveLater(training, async () => {
+    await whenStored(training);
     must(await db.from('trainings').update({ started_at: toIso(training.start) }).eq('id', training.id));
   });
 }
@@ -64,6 +83,7 @@ export async function finishTraining(training, end) {
   const ended = Math.max(end, training.start);
   endBreaks(training);
   endExercises(training, ended);
+  await whenStored(training);
   await dropEmptyExercises(training);
   must(await db.from('trainings').update({ ended_at: toIso(ended) }).eq('id', training.id));
   training.end = ended;
@@ -83,6 +103,7 @@ export async function resumeTraining(training) {
 
 /** Hides the training. Only the admin can delete it. */
 export async function archiveTraining(training) {
+  await whenStored(training);
   await flushSaves();
   const ended = training.end ?? Date.now();
   must(await db.from('trainings').update({ archived: true, ended_at: toIso(ended) }).eq('id', training.id));
@@ -92,6 +113,7 @@ export async function archiveTraining(training) {
 // Items: exercises and breaks
 
 async function insertItem(training, fields) {
+  await whenStored(training);
   const row = { training_id: training.id, position: nextPosition(training.items), ...fields };
   const item = toItem(must(await db.from('training_items').insert(row).select(ITEM_COLUMNS).single()));
   training.items.push(item);

@@ -51,8 +51,13 @@ app.addEventListener('submit', ev => {
 });
 
 /** The Start tab starts a training right away. */
-async function startAndOpen() {
-  if (!currentTraining()) await startTraining();
+function startAndOpen() {
+  if (!currentTraining()) {
+    startTraining().stored.then(refresh, error => {
+      toastError(error);
+      go('#/');
+    });
+  }
   go('#/training');
 }
 

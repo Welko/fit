@@ -24,7 +24,7 @@ function goalRings(trainings) {
     const goal = state.goals[c.id];
     const n = done[c.id] ?? 0;
     return `<span class="goal${n >= goal ? ' met' : ''}" style="${colorVar(c.id)};--p:${Math.min(100, (100 * n) / goal)}" title="${esc(c.name)} ${n} of ${goal} sets">
-      <i class="ring"></i><span>${n}/${goal}</span></span>`;
+      <span>${n}</span><span>${goal}</span></span>`;
   });
   return rings.length ? `<span class="goals">${rings.join('')}</span>` : '';
 }

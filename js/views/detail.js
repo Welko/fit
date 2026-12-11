@@ -7,7 +7,7 @@ import { archiveTraining, loggedSets, resumeTraining, setNumbers } from '../data
 import { setsByCategory } from '../stats.js';
 import { categoryChip, countChips, thumb, topBar } from '../ui/parts.js';
 import { confirmDialog } from '../ui/dialog.js';
-import { go } from '../router.js';
+import { backTo, go } from '../router.js';
 
 const quote = note => (note ? `<div class="small mute quote">“${esc(note)}”</div>` : '');
 
@@ -50,13 +50,13 @@ function actionsRow(training) {
 
 export function render(param) {
   const training = trainingById(Number(param));
-  if (!training) return `${topBar('Training', '#/history')}<p class="mute">This training is not available.</p>`;
+  if (!training) return `${topBar('Training', backTo('#/'))}<p class="mute">This training is not available.</p>`;
 
   const minutes = training.end && Math.round((training.end - training.start) / 6e4);
   const times = training.end ? `${fmtTime(training.start)} – ${fmtTime(training.end)} · ${minutes} min` : `${fmtTime(training.start)} – in progress`;
   const body = training.items.map(item => (item.kind === 'break' ? breakLine(item) : exerciseBlock(item)));
 
-  return `${topBar(fmtDay(training.start), `#/history/${monthKey(new Date(training.start))}`)}
+  return `${topBar(fmtDay(training.start), backTo(`#/history/${monthKey(new Date(training.start))}`))}
     <div class="dhead">
       <div class="mute small">${times}${planById(training.planId) ? ` · ${esc(planById(training.planId).name)}` : ''}</div>
       ${countChips(setsByCategory([training]))}

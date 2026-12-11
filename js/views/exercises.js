@@ -8,5 +8,5 @@ export function render() {
   const editor = state.profile.isEditor;
   const newButton = editor ? `<a class="btn ink" href="#/exercises/new">${icon('plus', 18)} New</a>` : '';
   const grid = exerciseGrid({ href: e => `#/exercises/${e.id}` });
-  return topBar(editor ? 'Edit exercises' : 'Browse exercises', '#/', newButton) + grid;
+  return topBar('Exercises', null, newButton) + grid;
 }

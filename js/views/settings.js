@@ -5,13 +5,13 @@ import { state } from '../data/state.js';
 import { setColourBlind } from '../data/profile.js';
 import { setGoal } from '../data/goals.js';
 import { flushSaves } from '../data/queue.js';
-import { refresh } from '../router.js';
+import { backTo, refresh } from '../router.js';
 import { colorVar, dot, topBar } from '../ui/parts.js';
 
 export function render() {
   const on = state.profile.colourBlind;
   const swatches = state.categories.map(c => `<i style="${colorVar(c.id)}"></i>`).join('');
-  return `${topBar('Settings')}
+  return `${topBar('Settings', backTo('#/'))}
     <button class="switch" role="switch" aria-checked="${on}" data-act="colourBlind">
       <span class="text">
         <span class="name">Colour-blind mode</span><br>

@@ -12,7 +12,7 @@ let resizeObserver = null;
 
 export function render(param) {
   const exercise = exerciseById(Number(param));
-  const head = topBar('Progress', '#/history');
+  const head = topBar('Progress', backTo('#/'));
   const picker = exerciseGrid({ href: e => `#/progress/${e.id}`, selected: exercise?.id });
   if (!exercise) return `${head}<div class="card empty">Pick an exercise to see its weekly progress.</div>${picker}`;
 

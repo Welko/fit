@@ -3,7 +3,9 @@ import { esc } from './dom.js';
 import { state, resetState } from './data/state.js';
 import { loadAll } from './data/load.js';
 import { flushSaves } from './data/queue.js';
-import { currentView, refresh } from './router.js';
+import { currentView, go, refresh } from './router.js';
+import { currentTraining } from './data/state.js';
+import { startTraining } from './data/trainings.js';
 import { tickTimers } from './ui/parts.js';
 import { toastError } from './ui/toast.js';
 import { fit } from './ui/grow.js';
@@ -30,6 +32,11 @@ function run(handler, el, ev) {
 }
 
 app.addEventListener('click', ev => {
+  const start = ev.target.closest('[data-start]');
+  if (start) {
+    ev.preventDefault();
+    return run(startAndOpen, start);
+  }
   const el = ev.target.closest('[data-act]');
   if (el && !el.disabled) run(currentView().actions?.[el.dataset.act], el, ev);
 });
@@ -42,6 +49,12 @@ app.addEventListener('submit', ev => {
   ev.preventDefault();
   run(currentView().submit, ev.target, ev);
 });
+
+/** The Start tab starts a training right away. */
+async function startAndOpen() {
+  if (!currentTraining()) await startTraining();
+  go('#/training');
+}
 
 async function load() {
   app.innerHTML = '<p class="loading">Loading…</p>';

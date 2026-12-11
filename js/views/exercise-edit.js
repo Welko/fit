@@ -5,7 +5,7 @@ import { saveExercise, setFavourite } from '../data/exercises.js';
 import { toThumbnail } from '../data/images.js';
 import { colorVar, thumb, topBar } from '../ui/parts.js';
 import { toast } from '../ui/toast.js';
-import { go, refresh } from '../router.js';
+import { backTo, go, refresh } from '../router.js';
 
 // Read-only for non-editors, except the favourite star.
 let draft = null; // unsaved edits of the exercise on screen
@@ -34,7 +34,7 @@ export function enter() {
 
 export function render(param) {
   const d = draftFor(param);
-  if (!d.found) return `${topBar('Exercise', '#/exercises')}<p class="mute">Exercise not found.</p>`;
+  if (!d.found) return `${topBar('Exercise', backTo('#/exercises'))}<p class="mute">Exercise not found.</p>`;
 
   const editable = state.profile.isEditor;
   const disabled = editable ? '' : 'disabled';
@@ -49,7 +49,7 @@ export function render(param) {
     </button>`);
   const measure = (value, text) => `<button data-act="measure" data-value="${value}" class="${d.measure === value ? 'on' : ''}" ${disabled}>${text}</button>`;
 
-  return `${topBar(title, '#/exercises', star)}
+  return `${topBar(title, backTo('#/exercises'), star)}
     <label class="imgbox">${photo}${photoPicker}</label>
     ${editable ? '<p class="hint img-hint">Photos are cropped square and saved as a 256 px JPEG</p>' : ''}
     <label class="field">Name

@@ -4,7 +4,7 @@ import { fmtDay, fmtTime, fmtTimeInput, parseNumber, withTime } from '../format.
 import { state, currentTraining, exerciseById, planById, trainingById } from '../data/state.js';
 import { fmtTarget, remainingItems, setTrainingPlan } from '../data/plans.js';
 import {
-  addExercise, addSet, dropEmptyExercises, endBreaks, finishTraining, isRunningBreak, isRunningExercise, setNumbers,
+  addExercise, addSet, archiveTraining, dropEmptyExercises, loggedSets, endBreaks, finishTraining, isRunningBreak, isRunningExercise, setNumbers,
   removeItem, removeSet, saveEnd, saveItem, saveSet, saveStart, saveTrainingNote, startBreak,
 } from '../data/trainings.js';
 import { previousSets } from '../stats.js';
@@ -12,7 +12,7 @@ import { categoryChip, planThumb, thumb, timer, topBar } from '../ui/parts.js';
 import { confirmDialog, openSheet } from '../ui/dialog.js';
 import { pickExercise } from '../ui/exercise-grid.js';
 import { toast } from '../ui/toast.js';
-import { go, refresh } from '../router.js';
+import { backTo, go, refresh } from '../router.js';
 
 // Every exercise shows its sets plus one empty row. Typing into the empty
 // row turns it into a set and adds a new empty row below. Tapping a set's
@@ -148,24 +148,28 @@ function breakCard(item, k) {
 export function render(param) {
   shownId = param ? Number(param) : null;
   const training = shown();
-  if (!training) return `${topBar('Training')}<p class="mute">${param ? 'This training is not available.' : 'No training in progress.'}</p>`;
+  if (!training) {
+    return param ? `${topBar('Training', backTo('#/'))}<p class="mute">This training is not available.</p>`
+      : `${topBar('Training')}<p class="mute">No training in progress.</p><button class="btn ink" data-start>${icon('play', 18)} Start training</button>`;
+  }
 
   const items = training.items.map((item, k) => (item.kind === 'break' ? breakCard(item, k) : exerciseCard(training, item, k)));
   const live = training.end === null;
   const end = !live ? fmtTimeInput(training.end) : plannedEnd?.trainingId === training.id ? fmtTimeInput(plannedEnd.ms) : '';
   const breakRunning = training.items.some(isRunningBreak);
+  const logged = training.items.some(item => item.kind === 'exercise' && loggedSets(item).length);
   const dock = live
     ? `<div class="dock">
       <button class="btn" data-act="addExercise">${icon('plus', 24)} Exercise</button>
       <button class="btn" data-act="takeBreak" ${breakRunning ? 'disabled' : ''}>${icon('pause', 18)} Break</button>
-      <button class="btn ink" data-act="finish">Finish</button>
+      ${logged ? '<button class="btn ink" data-act="finish">Finish</button>' : '<button class="btn ink" data-act="discard">Discard</button>'}
     </div>`
     : `<div class="dock two">
       <button class="btn" data-act="addExercise">${icon('plus', 24)} Exercise</button>
       <button class="btn ink" data-act="done">Done</button>
     </div>`;
 
-  return `${live ? topBar('Training') : topBar(`Edit · ${fmtDay(training.start)}`, `#/trainings/${training.id}`)}
+  return `${live ? topBar('Training') : topBar(`Edit · ${fmtDay(training.start)}`, backTo(`#/trainings/${training.id}`))}
     <div class="clock">
       ${live ? `<span class="num">${timer(training.start)}</span>` : ''}
       <div class="times">
@@ -348,6 +352,14 @@ export const actions = {
     const training = shown();
     await dropEmptyExercises(training);
     go(`#/trainings/${training.id}`);
+  },
+  /** A training without any logged set is hidden instead of finished. */
+  async discard() {
+    const ok = await confirmDialog({ title: 'Discard this training?', text: 'Nothing was logged, so it will not be kept.', ok: 'Discard' });
+    if (!ok) return;
+    await archiveTraining(shown());
+    plannedEnd = null;
+    go('#/');
   },
   async finish() {
     const training = shown();

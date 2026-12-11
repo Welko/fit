@@ -2,9 +2,10 @@ import { esc } from '../dom.js';
 import { icon } from '../icons.js';
 import { fmtDay } from '../format.js';
 import { addDays, isoWeek, monthKey, monthStart, sameDay, startOfWeek, weekDays, weekdayLetter } from '../dates.js';
-import { state, currentTraining } from '../data/state.js';
+import { state } from '../data/state.js';
 import { setsByCategory, total } from '../stats.js';
 import { colorVar, legend, topBar } from '../ui/parts.js';
+import { go } from '../router.js';
 
 // One page per month. A week spanning two months shows in full under both.
 const MIN_SCALE = 20;
@@ -33,9 +34,10 @@ function dayRows(day, trainings, max) {
   const today = sameDay(day, Date.now()) ? ' today' : '';
   const letter = weekdayLetter(day);
   const date = day.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-  if (!trainings.length) return `<div class="hday"><span class="hl${today}">${letter}</span><span class="hd">${date}</span></div>`;
+  const mark = today ? ' data-today' : '';
+  if (!trainings.length) return `<div class="hday"${mark}><span class="hl${today}">${letter}</span><span class="hd">${date}</span></div>`;
 
-  return trainings.map((training, i) => `<a class="hday" href="#/trainings/${training.id}" aria-label="${fmtDay(training.start)}">
+  return trainings.map((training, i) => `<a class="hday"${i ? '' : mark} href="#/trainings/${training.id}" aria-label="${fmtDay(training.start)}">
       <span class="hl${today}">${i ? '' : letter}</span><span class="hd">${i ? '' : date}</span>
       ${boxes(setsByCategory([training]), max)}
       ${training.end === null ? '<span class="pulse"></span>' : ''}
@@ -49,7 +51,9 @@ function monthLink(key, iconName, label) {
 }
 
 export function render(param) {
-  const head = topBar('History', '#/', `<a class="btn" href="#/progress">${icon('line', 20)} Progress</a>`);
+  const head = topBar('Home', null, `<button class="btn" data-act="today">Today</button>
+    <a class="ic" href="#/progress" aria-label="Progress">${icon('line')}</a>
+    <a class="ic" href="#/settings" aria-label="Settings">${icon('gear')}</a>`);
   const months = [...new Set(state.trainings.map(t => monthKey(new Date(t.start))))]; // newest first
   if (!months.length) return `${head}<p class="mute">No trainings yet.</p>`;
 
@@ -71,7 +75,6 @@ export function render(param) {
       <div class="wkbody">${week.days.map((day, i) => dayRows(day, week.trainings[i], max)).join('')}</div>
     </section>`);
   const title = first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
-  const up = currentTraining() ? ' up' : '';
 
   return `${head}
     <div class="mhead">
@@ -80,6 +83,16 @@ export function render(param) {
       ${monthLink(months[index - 1], 'chev', 'Later month')}
     </div>
     ${sections.join('')}
-    ${legend(`lfix${up}`)}
-    <div class="lfix-space${up}"></div>`;
+    ${legend('lfix')}
+    <div class="lfix-space"></div>`;
 }
+
+export const actions = {
+  /** Shows the current month and scrolls to today. */
+  today() {
+    const key = monthKey(new Date());
+    const months = new Set(state.trainings.map(t => monthKey(new Date(t.start))));
+    go(months.has(key) ? `#/history/${key}` : '#/');
+    setTimeout(() => document.querySelector('[data-today]')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60);
+  },
+};

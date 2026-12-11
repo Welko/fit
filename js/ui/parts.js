@@ -1,7 +1,7 @@
 // Small HTML snippets used on several screens.
 import { esc } from '../dom.js';
 import { icon } from '../icons.js';
-import { fmtDuration, fmtTime, initials, plural } from '../format.js';
+import { fmtDuration, initials } from '../format.js';
 import { state, categoryById, categoryColor, currentTraining } from '../data/state.js';
 import { imageUrl } from '../data/images.js';
 
@@ -9,11 +9,26 @@ import { imageUrl } from '../data/images.js';
 export const colorVar = categoryId => `--c:${categoryColor(categoryById(categoryId))}`;
 export const dot = categoryId => `<i class="dot" style="${colorVar(categoryId)}"></i>`;
 
-export function topBar(title, backHref = '#/', extra = '') {
-  return `<div class="top">
-    <a class="ic" href="${backHref}" aria-label="Back">${icon('back')}</a>
-    <h1>${title}</h1>${extra}
-  </div>`;
+/** Page title. Sub-pages pass `backHref`: they get a back arrow, and the bar stays on screen. */
+export function topBar(title, backHref = null, extra = '') {
+  const back = backHref ? `<a class="ic" href="${backHref}" aria-label="Back">${icon('back')}</a>` : '';
+  return `<div class="top${backHref ? ' sub' : ''}">${back}<h1>${title}</h1>${extra}</div>`;
+}
+
+/** Bottom navigation. The last tab starts a training, or shows the one running. */
+export function navBar(hash, homeHref) {
+  const training = currentTraining();
+  const on = test => (test ? ' on' : '');
+  const tab = (href, name, label, active) => `<a class="tab${on(active)}" href="${href}">${icon(name, 24)}<span>${label}</span></a>`;
+  const go = training
+    ? `<a class="tab go running${on(hash === '#/training')}" href="#/training" aria-label="Training in progress"><span class="gob"><span class="pulse"></span></span>${timer(training.start)}</a>`
+    : '<a class="tab go" href="#/training" data-start aria-label="Start training"><span class="gob">' + icon('play', 26) + '</span><span>Start</span></a>';
+  return `<nav class="nav">
+    ${tab(homeHref, 'home', 'Home', !/^#\/(exercises|plans|training$)/.test(hash))}
+    ${tab('#/exercises', 'dumbbell', 'Exercises', hash.startsWith('#/exercises'))}
+    ${tab('#/plans', 'list', 'Plans', hash.startsWith('#/plans'))}
+    ${go}
+  </nav>`;
 }
 
 /** Photo, or initials on the category colour. `src` overrides the stored photo. */
@@ -47,16 +62,6 @@ export function tickTimers() {
   }
 }
 
-export function liveBar() {
-  const training = currentTraining();
-  const exercises = training.items.filter(item => item.kind === 'exercise').length;
-  return `<a class="live" href="#/training">
-    <span class="pulse"></span>
-    <span><strong>Training in progress</strong><br>
-      <span class="sub">${plural(exercises, 'exercise')} · started ${fmtTime(training.start)}</span></span>
-    <b>${timer(training.start)}</b>
-  </a>`;
-}
 
 /** A plan's abbreviation on its colour. */
 export function planThumb(plan, { large = false } = {}) {

@@ -58,12 +58,12 @@ function itemRow(item, k, count) {
 
 export function render(param) {
   const d = draftFor(param);
-  if (!d.found) return `${topBar('Plan', '#/plans')}<p class="mute">Plan not found.</p>`;
+  if (!d.found) return `${topBar('Plan', backTo('#/plans'))}<p class="mute">Plan not found.</p>`;
   const colors = [...new Set([...state.categories.map(c => c.color), GREY])];
   const swatches = colors.map(c => `<button class="swatch${c === d.color ? ' on' : ''}" style="--c:${c}" data-act="color" data-color="${c}" aria-label="Colour ${c}"></button>`);
   const exportButton = d.id ? `<button class="ic" data-act="export" aria-label="Export">${icon('share')}</button>` : '';
 
-  return `${topBar(d.id ? 'Edit plan' : 'New plan', '#/plans', exportButton)}
+  return `${topBar(d.id ? 'Edit plan' : 'New plan', backTo('#/plans'), exportButton)}
     <div class="phead">
       <div class="pthumb">${planThumb(d, { large: true })}</div>
       <div>

@@ -2,10 +2,9 @@
 // Each view module exports render(param) and optionally enter, mount,
 // actions (keyed by data-act), input, change and submit.
 import { state, currentTraining } from './data/state.js';
-import { liveBar, tickTimers } from './ui/parts.js';
+import { navBar, tickTimers } from './ui/parts.js';
 import { fitAll } from './ui/grow.js';
 import * as login from './views/login.js';
-import * as home from './views/home.js';
 import * as history from './views/history.js';
 import * as detail from './views/detail.js';
 import * as progress from './views/progress.js';
@@ -16,9 +15,10 @@ import * as plans from './views/plans.js';
 import * as planEdit from './views/plan-edit.js';
 import * as settings from './views/settings.js';
 
-const ROUTES = { '': home, history, trainings: detail, progress, exercises, training, settings, plans };
+const ROUTES = { '': history, history, trainings: detail, progress, exercises, training, settings, plans };
 const app = document.getElementById('app');
 let current = login;
+let homeHash = '#/'; // the Home tab returns to the month last shown
 
 export const currentView = () => current;
 
@@ -34,8 +34,8 @@ function resolve() {
 export function refresh() {
   const [view, param] = resolve();
   current = view;
-  const showLiveBar = state.user && view !== training && currentTraining();
-  app.innerHTML = view.render(param) + (showLiveBar ? liveBar() : '');
+  if (view === history) homeHash = location.hash || '#/';
+  app.innerHTML = view.render(param) + (state.user ? navBar(location.hash, homeHash) : '');
   view.mount?.(app, param);
   fitAll(app);
   tickTimers();
@@ -49,6 +49,9 @@ export function go(hash) {
 // Going back to the screen you came from (an exercise list after editing
 // one, History after a training, …) returns to where you had scrolled.
 const trail = []; // [{ hash, y }] of the screens that led here
+
+/** Where a sub-page's back arrow goes: the screen it was opened from, else `fallback`. */
+export const backTo = fallback => trail.at(-1)?.hash || fallback;
 
 // The app restores scroll positions itself. WebKit (iPhone) can otherwise move
 // the page again after the hashchange, so the position is set once more after layout.

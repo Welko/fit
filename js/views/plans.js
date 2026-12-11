@@ -14,7 +14,7 @@ export function render() {
       <span class="meta"><span class="name">${esc(plan.name)}</span><br><span class="mute small">${plural(plan.items.length, 'exercise')}</span></span>
       ${icon('chev')}
     </a>`);
-  return `${topBar('Training plans', '#/', `<a class="btn ink" href="#/plans/new">${icon('plus', 18)} New</a>`)}
+  return `${topBar('Training plans', null, `<a class="btn ink" href="#/plans/new">${icon('plus', 18)} New</a>`)}
     <div class="plist">${rows.join('') || '<div class="card empty">No plans yet. Make one, or import a plan file.</div>'}</div>
     <label class="btn wide import">Import plan file<input type="file" accept=".json,application/json" data-field="import" hidden></label>
     <p class="hint">Pick a plan on the training screen to see what's up next.</p>`;

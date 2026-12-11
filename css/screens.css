@@ -36,10 +36,11 @@
 .mhead { display: flex; align-items: center; justify-content: space-between; margin: -4px 0 4px; }
 .mhead h2 { margin: 0; font: 600 26px var(--cond); }
 .wkg { margin-top: 20px; }
-.wkt { display: flex; align-items: center; gap: 12px; margin: 0 0 6px; }
+.wkt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 6px; }
 .wkt h2 { margin: 0; font: 600 20px/1.2 var(--cond); }
 /* Weekly goals: a ring per category fills up with the week's sets; a met goal is a solid dot. */
-.goals { display: flex; flex: 1; justify-content: flex-end; gap: 6px; }
+/* Next to the week title, or on their own row when they don't fit beside it. */
+.goals { display: flex; flex: 1 0 auto; justify-content: flex-end; gap: 4px; }
 .goal { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 30px; color: var(--mute); font-size: 10px; font-variant-numeric: tabular-nums; line-height: 1; }
 .goal .ring { width: 22px; height: 22px; border-radius: 50%; background: conic-gradient(var(--c) calc(var(--p) * 1%), color-mix(in oklab, var(--c) 22%, transparent) 0); -webkit-mask: radial-gradient(circle, transparent 6px, #000 6.5px); mask: radial-gradient(circle, transparent 6px, #000 6.5px); }
 .goal.met { color: var(--ink); font-weight: 600; }

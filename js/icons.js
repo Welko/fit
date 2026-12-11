@@ -15,6 +15,7 @@ const PATHS = {
   check: '<path d="M5 12l5 5 9-10"/>',
   home: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',
   dumbbell: '<path d="M3 10v4M6.5 7v10M17.5 7v10M21 10v4M6.5 12h11"/>',
+  today: '<path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"/><circle cx="12" cy="15" r="1.6" fill="currentColor"/>',
   play: '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>',
   share: '<path d="M12 15V3M7 8l5-5 5 5M5 13v7h14v-7"/>',
 };

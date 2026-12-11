@@ -55,7 +55,7 @@ psql -d reps_test -v ON_ERROR_STOP=1 -f supabase/tests/local_stub.sql \
   -f supabase/migrations/0003_training_note.sql \
   -f supabase/migrations/0004_set_continues.sql -f supabase/migrations/0005_plans.sql -f supabase/migrations/0006_plan_abbr_emoji.sql \
   -f supabase/migrations/0007_exercise_times.sql -f supabase/migrations/0008_weekly_goals.sql \
-  -f supabase/migrations/0009_one_colour_scheme.sql \
+  -f supabase/migrations/0009_one_colour_scheme.sql -f supabase/migrations/0010_offline_trainings.sql \
   -f supabase/tests/rls_test.sql
 ```
 

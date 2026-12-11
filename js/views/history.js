@@ -51,7 +51,7 @@ function monthLink(key, iconName, label) {
 }
 
 export function render(param) {
-  const head = topBar('Home', null, `<button class="btn" data-act="today">Today</button>
+  const head = topBar('Home', null, `<button class="ic" data-act="today" aria-label="Today">${icon('today')}</button>
     <a class="ic" href="#/progress" aria-label="Progress">${icon('line')}</a>
     <a class="ic" href="#/settings" aria-label="Settings">${icon('gear')}</a>`);
   const months = [...new Set(state.trainings.map(t => monthKey(new Date(t.start))))]; // newest first

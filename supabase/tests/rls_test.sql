@@ -209,6 +209,34 @@ select pg_temp.as_admin();
 select pg_temp.eq($q$select count(*) from public.weekly_goals
   where user_id = 'bbbbbbbb-0000-0000-0000-00000000000b' and sets <> 99$q$, 2);
 
+-- Offline trainings (0010): save_training() stores a whole training, idempotently, only as its owner.
+select pg_temp.as_user('bbbbbbbb-0000-0000-0000-00000000000b');
+update public.trainings set archived = false, ended_at = null;       -- make room: B's earlier training stays
+update public.trainings set ended_at = now();
+select set_config('rls_test.doc', json_build_object(
+  'client_id', '11111111-2222-3333-4444-555555555555', 'started_at', now() - interval '1 hour', 'note', 'offline',
+  'plan_id', 999999,
+  'items', json_build_array(
+    json_build_object('kind', 'exercise', 'exercise_id', (select id from public.exercises where name = 'RLS test push-ups'),
+      'started_at', now() - interval '50 minutes', 'ended_at', now() - interval '40 minutes',
+      'sets', json_build_array(json_build_object('value', 10, 'weight_kg', 20), json_build_object('value', 5, 'continues', true))),
+    json_build_object('kind', 'break', 'break_seconds', 60)))::text, true);
+select public.save_training(current_setting('rls_test.doc')::jsonb);
+select public.save_training(current_setting('rls_test.doc')::jsonb);   -- again: replaces, no duplicates
+select pg_temp.eq($q$select count(*) from public.trainings where client_id = '11111111-2222-3333-4444-555555555555'$q$, 1);
+select pg_temp.eq($q$select count(*) from public.trainings where client_id = '11111111-2222-3333-4444-555555555555' and plan_id is null$q$, 1);
+select pg_temp.eq($q$select count(*) from public.training_items i join public.trainings t on t.id = i.training_id
+  where t.client_id = '11111111-2222-3333-4444-555555555555'$q$, 2);
+select pg_temp.eq($q$select count(*) from public.sets s join public.training_items i on i.id = s.item_id
+  join public.trainings t on t.id = i.training_id where t.client_id = '11111111-2222-3333-4444-555555555555'$q$, 2);
+select pg_temp.as_admin();
+
+select pg_temp.as_user('aaaaaaaa-0000-0000-0000-00000000000a');
+select pg_temp.fails($q$select public.save_training(current_setting('rls_test.doc')::jsonb)$q$);   -- B's training: A cannot overwrite it
+select pg_temp.as_admin();
+select pg_temp.eq($q$select count(*) from public.trainings where client_id = '11111111-2222-3333-4444-555555555555'
+  and user_id = 'bbbbbbbb-0000-0000-0000-00000000000b' and note = 'offline'$q$, 1);
+
 rollback;
 -- Only reached if nothing above failed.
 select 'ALL RLS TESTS PASSED' as result;

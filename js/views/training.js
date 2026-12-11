@@ -1,11 +1,11 @@
 import { $, esc } from '../dom.js';
 import { icon } from '../icons.js';
-import { fmtTime, fmtTimeInput, parseNumber, withTime } from '../format.js';
-import { state, currentTraining, exerciseById, planById } from '../data/state.js';
+import { fmtDay, fmtTime, fmtTimeInput, parseNumber, withTime } from '../format.js';
+import { state, currentTraining, exerciseById, planById, trainingById } from '../data/state.js';
 import { fmtTarget, remainingItems, setTrainingPlan } from '../data/plans.js';
 import {
-  addExercise, addSet, endBreaks, finishTraining, isRunningBreak, setNumbers,
-  removeItem, removeSet, saveItem, saveSet, saveStart, saveTrainingNote, startBreak,
+  addExercise, addSet, dropEmptyExercises, endBreaks, finishTraining, isRunningBreak, isRunningExercise, setNumbers,
+  removeItem, removeSet, saveEnd, saveItem, saveSet, saveStart, saveTrainingNote, startBreak,
 } from '../data/trainings.js';
 import { previousSets } from '../stats.js';
 import { categoryChip, planThumb, thumb, timer, topBar } from '../ui/parts.js';
@@ -17,10 +17,13 @@ import { go, refresh } from '../router.js';
 // Every exercise shows its sets plus one empty row. Typing into the empty
 // row turns it into a set and adds a new empty row below. Tapping a set's
 // number (not the first) marks it as continuing the set before: it loses its number.
+// #/training is the training in progress; #/training/<id> edits a finished one.
 
 let plannedEnd = null; // { trainingId, ms }: end time typed in before finishing
+let shownId = null; // id from the URL, or null for the training in progress
 
-const itemOf = el => currentTraining()?.items[Number(el.dataset.k)];
+const shown = () => (shownId === null ? currentTraining() : trainingById(shownId));
+const itemOf = el => shown()?.items[Number(el.dataset.k)];
 
 /** The plan's target for an exercise, if the training follows a plan that has it. */
 const targetFor = (training, exerciseId) => planById(training.planId)?.items.find(i => i.exerciseId === exerciseId) ?? null;
@@ -39,7 +42,7 @@ function noteInput(item, k) {
 function setRow(training, item, k, i) {
   const exercise = exerciseById(item.exerciseId);
   const unit = exercise.measure === 'time' ? 's' : 'reps';
-  const hints = previousSets(exercise.id, training.id);
+  const hints = previousSets(exercise.id, training);
   const last = hints[i] ?? hints.at(-1);
   // The plan's reps range and weight win over last time's numbers.
   const target = targetFor(training, exercise.id);
@@ -59,6 +62,14 @@ function setRow(training, item, k, i) {
   </div>`;
 }
 
+/** Start and end time of an exercise, with its length (or a timer while it runs). */
+function timesRow(training, item, k) {
+  const input = (field, ms, label) => `<input type="time" data-k="${k}" data-field="${field}" value="${ms === null ? '' : fmtTimeInput(ms)}" aria-label="${label}">`;
+  const length = isRunningExercise(item) && training.end === null ? timer(item.start)
+    : item.start !== null && item.end !== null ? `${Math.round((item.end - item.start) / 6e4)} min` : '';
+  return `<div class="extimes">${input('exStart', item.start, 'Exercise start')}<span>–</span>${input('exEnd', item.end, 'Exercise end')}<span class="len">${length}</span></div>`;
+}
+
 function exerciseCard(training, item, k) {
   const exercise = exerciseById(item.exerciseId);
   const rows = Array.from({ length: item.sets.length + 1 }, (_, i) => setRow(training, item, k, i));
@@ -71,6 +82,7 @@ function exerciseCard(training, item, k) {
       <div class="meta"><div class="name">${esc(exercise.name)}</div>${categoryChip(exercise.categoryId)}</div>
       ${noteButton(item, k)}${removeButton}
     </div>
+    ${timesRow(training, item, k)}
     ${planLine(training, item)}
     ${noteInput(item, k)}
     <div class="sets">${rows.join('')}</div>
@@ -133,17 +145,29 @@ function breakCard(item, k) {
   </div>`;
 }
 
-export function render() {
-  const training = currentTraining();
-  if (!training) return `${topBar('Training')}<p class="mute">No training in progress.</p>`;
+export function render(param) {
+  shownId = param ? Number(param) : null;
+  const training = shown();
+  if (!training) return `${topBar('Training')}<p class="mute">${param ? 'This training is not available.' : 'No training in progress.'}</p>`;
 
   const items = training.items.map((item, k) => (item.kind === 'break' ? breakCard(item, k) : exerciseCard(training, item, k)));
-  const end = plannedEnd?.trainingId === training.id ? fmtTimeInput(plannedEnd.ms) : '';
+  const live = training.end === null;
+  const end = !live ? fmtTimeInput(training.end) : plannedEnd?.trainingId === training.id ? fmtTimeInput(plannedEnd.ms) : '';
   const breakRunning = training.items.some(isRunningBreak);
+  const dock = live
+    ? `<div class="dock">
+      <button class="btn" data-act="addExercise">${icon('plus', 24)} Exercise</button>
+      <button class="btn" data-act="takeBreak" ${breakRunning ? 'disabled' : ''}>${icon('pause', 18)} Break</button>
+      <button class="btn ink" data-act="finish">Finish</button>
+    </div>`
+    : `<div class="dock two">
+      <button class="btn" data-act="addExercise">${icon('plus', 24)} Exercise</button>
+      <button class="btn ink" data-act="done">Done</button>
+    </div>`;
 
-  return `${topBar('Training')}
+  return `${live ? topBar('Training') : topBar(`Edit · ${fmtDay(training.start)}`, `#/trainings/${training.id}`)}
     <div class="clock">
-      <span class="num">${timer(training.start)}</span>
+      ${live ? `<span class="num">${timer(training.start)}</span>` : ''}
       <div class="times">
         <label>Start<input type="time" data-field="start" value="${fmtTimeInput(training.start)}"></label>
         <label>End<input type="time" data-field="end" value="${end}"></label>
@@ -152,17 +176,13 @@ export function render() {
     </div>
     ${items.join('') || '<div class="card empty">Add your first exercise to get going.</div>'}
     ${upNext(training)}
-    <div class="dock">
-      <button class="btn" data-act="addExercise">${icon('plus', 24)} Exercise</button>
-      <button class="btn" data-act="takeBreak" ${breakRunning ? 'disabled' : ''}>${icon('pause', 18)} Break</button>
-      <button class="btn ink" data-act="finish">Finish</button>
-    </div>`;
+    ${dock}`;
 }
 
 /** The number cell of row i, taken from a freshly rendered row. */
 function numberOnly(item, k, i) {
   const tmp = document.createElement('div');
-  tmp.innerHTML = setRow(currentTraining(), item, k, i);
+  tmp.innerHTML = setRow(shown(), item, k, i);
   return tmp.querySelector('.i').outerHTML;
 }
 
@@ -176,7 +196,7 @@ function editSet(item, el) {
     if (!el.value.trim()) return;
     set = addSet(item);
     row.querySelector('.i').outerHTML = numberOnly(item, el.dataset.k, i);
-    row.insertAdjacentHTML('afterend', setRow(currentTraining(), item, el.dataset.k, i + 1));
+    row.insertAdjacentHTML('afterend', setRow(shown(), item, el.dataset.k, i + 1));
     el.closest('.ex').querySelector('[data-act="remove"]')?.remove();
   }
 
@@ -196,7 +216,7 @@ function editSet(item, el) {
 
 export function input(el) {
   if (el.dataset.field === 'trainingNote') {
-    const training = currentTraining();
+    const training = shown();
     training.note = el.value;
     saveTrainingNote(training);
     return;
@@ -216,17 +236,43 @@ export function input(el) {
 }
 
 export function change(el) {
-  const training = currentTraining();
+  const training = shown();
   const field = el.dataset.field;
 
   if (field === 'start' && el.value) {
     const start = withTime(training.start, el.value);
     if (start > Date.now()) return toast('The start time cannot be in the future.');
+    if (training.end !== null && start > training.end) return toast('The start cannot be after the end.');
     training.start = start;
     saveStart(training);
     refresh();
+  } else if (field === 'end' && training.end !== null) {
+    if (!el.value) return refresh(); // a finished training keeps an end time
+    const end = withTime(training.start, el.value);
+    if (end < training.start) return toast('The end cannot be before the start.');
+    training.end = end;
+    saveEnd(training);
   } else if (field === 'end') {
     plannedEnd = el.value ? { trainingId: training.id, ms: withTime(training.start, el.value) } : null;
+  } else if (field === 'exStart' || field === 'exEnd') {
+    const item = itemOf(el);
+    if (item?.kind !== 'exercise') return; // a stray event from a row that was just re-rendered
+    const ms = el.value ? withTime(training.start, el.value) : null;
+    const start = field === 'exStart' ? ms : item.start;
+    const end = field === 'exEnd' ? ms : item.end;
+    if (start !== null && end !== null && end < start) {
+      toast('The end cannot be before the start.');
+    } else {
+      Object.assign(item, { start, end });
+      saveItem(item);
+    }
+    refresh();
+  } else if (field === 'minutes' && !(parseNumber(el.value) > 0)) {
+    // A break set to 0 minutes (or left empty) is removed.
+    const item = itemOf(el);
+    if (item?.kind !== 'break') return; // a stray event from a row that was just re-rendered
+    removeItem(training, item);
+    refresh();
   } else if (field === 'note' && !el.value.trim()) {
     const item = itemOf(el);
     item.note = null;
@@ -249,29 +295,29 @@ export const actions = {
   async addExercise() {
     const exerciseId = await pickExercise();
     if (exerciseId === null) return;
-    await addExercise(currentTraining(), exerciseId);
+    await addExercise(shown(), exerciseId);
     refresh();
     scrollToBottom();
   },
   async plan() {
-    const training = currentTraining();
+    const training = shown();
     const planId = await pickPlan(training);
     if (planId === undefined || planId === training.planId) return;
     await setTrainingPlan(training, planId);
     refresh();
   },
   async planAdd(el) {
-    await addExercise(currentTraining(), Number(el.dataset.id));
+    await addExercise(shown(), Number(el.dataset.id));
     refresh();
     scrollToLastExercise();
   },
   async takeBreak() {
-    await startBreak(currentTraining());
+    await startBreak(shown());
     refresh();
     scrollToBottom();
   },
   endBreak() {
-    endBreaks(currentTraining());
+    endBreaks(shown());
     refresh();
   },
   note(el) {
@@ -295,11 +341,16 @@ export const actions = {
     refresh();
   },
   remove(el) {
-    removeItem(currentTraining(), itemOf(el));
+    removeItem(shown(), itemOf(el));
     refresh();
   },
+  async done() {
+    const training = shown();
+    await dropEmptyExercises(training);
+    go(`#/trainings/${training.id}`);
+  },
   async finish() {
-    const training = currentTraining();
+    const training = shown();
     const end = plannedEnd?.trainingId === training.id ? plannedEnd.ms : Date.now();
     const ok = await confirmDialog({
       title: 'Finish training?',

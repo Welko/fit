@@ -20,9 +20,9 @@ export function setsByCategory(trainings) {
   return counts;
 }
 
-/** Sets of this exercise in the latest other training, shown as hints. */
-export function previousSets(exerciseId, trainingId) {
-  const previous = state.trainings.find(t => t.id !== trainingId && exerciseItems(t, exerciseId).length);
+/** Sets of this exercise in the latest training before this one, shown as hints. */
+export function previousSets(exerciseId, training) {
+  const previous = state.trainings.find(t => t.start < training.start && exerciseItems(t, exerciseId).length);
   return previous ? exerciseItems(previous, exerciseId).flatMap(loggedSets) : [];
 }
 

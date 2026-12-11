@@ -26,8 +26,10 @@ function exerciseBlock(item) {
       <b>${set.value}</b><span class="mute">${unit}</span>
       <b>${set.weight ?? ''}</b><span class="mute">${set.weight === null ? '' : 'kg'}</span>
     </div>`);
+  const times = item.start === null ? ''
+    : `<span class="small mute">${fmtTime(item.start)}${item.end === null ? '' : ` – ${fmtTime(item.end)} · ${Math.round((item.end - item.start) / 6e4)} min`}</span>`;
   return `<div class="detail-ex">
-    <div class="head">${thumb(exercise)}<div><div class="name">${esc(exercise.name)}</div>${categoryChip(exercise.categoryId)}</div></div>
+    <div class="head">${thumb(exercise)}<div class="meta"><div class="name">${esc(exercise.name)}</div>${categoryChip(exercise.categoryId)}</div>${times}</div>
     <div class="sl">${sets.join('')}</div>
     ${quote(item.note)}
   </div>`;
@@ -37,8 +39,10 @@ function actionsRow(training) {
   const isLatest = state.trainings[0] === training;
   const canResume = isLatest && training.end !== null;
   const blocked = canResume && currentTraining();
+  const edit = training.end === null ? '#/training' : `#/training/${training.id}`;
   return `<div class="detail-actions">
     ${canResume ? `<button class="btn ink" data-act="resume" data-id="${training.id}" ${blocked ? 'disabled' : ''}>Resume</button>` : ''}
+    <a class="btn" href="${edit}">Edit</a>
     <button class="btn" data-act="archive" data-id="${training.id}">Archive</button>
     ${blocked ? '<span class="small mute">Finish the current training to resume this one</span>' : ''}
   </div>`;

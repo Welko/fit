@@ -50,6 +50,17 @@ export function go(hash) {
 // one, History after a training, …) returns to where you had scrolled.
 const trail = []; // [{ hash, y }] of the screens that led here
 
+// The app restores scroll positions itself. WebKit (iPhone) can otherwise move
+// the page again after the hashchange, so the position is set once more after layout.
+window.history.scrollRestoration = 'manual';
+function scrollToY(y) {
+  window.scrollTo(0, y);
+  if (!y) return;
+  const again = () => { if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y); };
+  requestAnimationFrame(again);
+  setTimeout(again, 120);
+}
+
 window.addEventListener('hashchange', ev => {
   const from = new URL(ev.oldURL).hash;
   const back = trail.at(-1)?.hash === location.hash ? trail.pop() : null;
@@ -60,5 +71,5 @@ window.addEventListener('hashchange', ev => {
   const [view, param] = resolve();
   view.enter?.(param);
   refresh();
-  window.scrollTo(0, back ? back.y : 0);
+  scrollToY(back ? back.y : 0);
 });

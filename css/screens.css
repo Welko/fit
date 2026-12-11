@@ -60,6 +60,8 @@ a.hday:hover { background: var(--field); }
 .detail-ex { padding: 12px 0; border-top: 1px solid var(--line); }
 .dhead + .detail-ex { border-top: 0; }
 .detail-ex .head { display: flex; align-items: center; gap: 12px; }
+.detail-ex .head .meta { flex: 1; }
+.detail-ex .head > .small { align-self: flex-start; margin-top: 2px; white-space: nowrap; }
 .detail-ex.brk-line { display: flex; align-items: center; gap: 6px; }
 .detail-ex .sl { display: grid; grid-template-columns: 24px 40px 40px 48px auto; row-gap: 2px; align-items: baseline; margin: 8px 0 0 56px; }
 .detail-ex .sl div { display: contents; }
@@ -96,6 +98,10 @@ a.hday:hover { background: var(--field); }
 .ex-h { display: flex; align-items: center; gap: 12px; }
 .ex-h .meta { flex: 1; }
 .note { margin-top: 10px; padding: 8px 10px; font-size: 15px; }
+.extimes { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: var(--mute); font-size: 14px; }
+.extimes input { width: 78px; min-height: 34px; padding: 4px 8px; font-size: 15px; text-align: center; -webkit-appearance: none; appearance: none; }
+.extimes input::-webkit-calendar-picker-indicator { display: none; }
+.extimes .len { margin-left: 4px; font-variant-numeric: tabular-nums; }
 .sets { display: flex; flex-direction: column; gap: 6px; margin: 10px 0 4px; }
 .set { display: grid; grid-template-columns: 26px minmax(0, 1fr) 34px minmax(0, 1fr) 22px; align-items: center; gap: 6px; }
 .set .i { color: var(--mute); font-size: 20px; text-align: center; }
@@ -106,6 +112,7 @@ a.hday:hover { background: var(--field); }
 .brk .num { font-size: 28px; }
 .brmin { width: 72px; padding: 6px 10px; font: 600 22px var(--cond); text-align: right; }
 .dock { position: fixed; bottom: 0; left: 50%; z-index: 4; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; width: 100%; max-width: 480px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--bg) 30%); transform: translateX(-50%); }
+.dock.two { grid-template-columns: 2fr 1fr; }
 .dock .btn { min-height: 52px; border: 1px solid var(--line); background: var(--card); }
 .dock .btn.ink { border-color: var(--ink); background: var(--ink); }
 

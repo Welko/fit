@@ -7,6 +7,8 @@ const UNIQUE_VIOLATION = '23505';
 
 const nextPosition = list => Math.max(0, ...list.map(x => x.position)) + 1;
 export const isRunningBreak = item => item.kind === 'break' && item.breakStartedAt !== null;
+/** An exercise that has started and has no end time yet. */
+export const isRunningExercise = item => item.kind === 'exercise' && item.start !== null && item.end === null;
 export const loggedSets = item => item.sets.filter(set => set.value !== null);
 
 /** Set numbers for a list of sets; null for a set that continues the one before. */
@@ -48,19 +50,30 @@ export function saveStart(training) {
   });
 }
 
-/** Ends running breaks, drops exercises without sets and stores the end time. */
-export async function finishTraining(training, end) {
-  endBreaks(training);
+/** Saves pending changes and deletes exercises without sets. */
+export async function dropEmptyExercises(training) {
   await flushSaves();
-
   for (const item of training.items) item.sets = item.sets.filter(set => set.id !== null);
   const empty = training.items.filter(item => item.kind === 'exercise' && !item.sets.length);
   if (empty.length) must(await db.from('training_items').delete().in('id', empty.map(item => item.id)));
   training.items = training.items.filter(item => !empty.includes(item));
+}
 
+/** Ends running breaks and exercises, drops exercises without sets and stores the end time. */
+export async function finishTraining(training, end) {
   const ended = Math.max(end, training.start);
+  endBreaks(training);
+  endExercises(training, ended);
+  await dropEmptyExercises(training);
   must(await db.from('trainings').update({ ended_at: toIso(ended) }).eq('id', training.id));
   training.end = ended;
+}
+
+/** The end time of a finished training, edited later. */
+export function saveEnd(training) {
+  saveLater(training, async () => {
+    must(await db.from('trainings').update({ ended_at: toIso(training.end) }).eq('id', training.id));
+  });
 }
 
 export async function resumeTraining(training) {
@@ -85,13 +98,31 @@ async function insertItem(training, fields) {
   return item;
 }
 
+/**
+ * In a training in progress, a new exercise starts now and ends the one
+ * before (unless that one already has an end time). Exercises added to a
+ * finished training get no times.
+ */
 export function addExercise(training, exerciseId) {
   endBreaks(training);
-  return insertItem(training, { kind: 'exercise', exercise_id: exerciseId });
+  if (training.end !== null) return insertItem(training, { kind: 'exercise', exercise_id: exerciseId });
+  const now = Date.now();
+  endExercises(training, now);
+  return insertItem(training, { kind: 'exercise', exercise_id: exerciseId, started_at: toIso(now) });
 }
 
+/** A break also ends the running exercise. */
 export function startBreak(training) {
-  return insertItem(training, { kind: 'break', break_started_at: toIso(Date.now()) });
+  const now = Date.now();
+  endExercises(training, now);
+  return insertItem(training, { kind: 'break', break_started_at: toIso(now) });
+}
+
+function endExercises(training, ms) {
+  for (const item of training.items.filter(isRunningExercise)) {
+    item.end = Math.max(ms, item.start);
+    saveItem(item, 0);
+  }
 }
 
 export function endBreaks(training) {
@@ -102,12 +133,15 @@ export function endBreaks(training) {
   }
 }
 
-/** Saves the note and, for breaks, the duration. */
+/** Saves the note, and the times of an exercise or the duration of a break. */
 export function saveItem(item, delay) {
   const fields = { note: item.note?.trim() || null };
   if (item.kind === 'break') {
     fields.break_seconds = item.breakSeconds;
     fields.break_started_at = toIso(item.breakStartedAt);
+  } else {
+    fields.started_at = toIso(item.start);
+    fields.ended_at = toIso(item.end);
   }
   saveLater(item, async () => {
     must(await db.from('training_items').update(fields).eq('id', item.id));

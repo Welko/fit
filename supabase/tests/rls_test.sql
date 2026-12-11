@@ -5,7 +5,7 @@
 --    users, tests everything as them, and ROLLS BACK at the end, so nothing is
 --    left behind. The last result row should say "ALL RLS TESTS PASSED".
 --    Any failure stops the script with an error saying what went wrong.
---  * Locally: psql -v ON_ERROR_STOP=1 -f local_stub.sql -f ../migrations/0001_init.sql -f ../migrations/0002_break_started_at.sql -f rls_test.sql
+--  * Locally: psql -v ON_ERROR_STOP=1 -f local_stub.sql -f ../migrations/0001_init.sql -f ../migrations/0002_break_started_at.sql … -f rls_test.sql
 --
 -- A = editor, B = normal user.
 
@@ -114,6 +114,12 @@ update public.training_items set break_seconds = 60, break_started_at = null whe
 select pg_temp.fails($q$insert into public.training_items (training_id, position, kind, exercise_id, break_started_at)
   select t.id, 4, 'exercise', e.id, now() from public.trainings t, public.exercises e
   where e.name = 'RLS test push-ups'$q$);                              -- exercise with a break time
+update public.training_items set started_at = now(), ended_at = now() + interval '5 minutes'
+  where kind = 'exercise';                                             -- exercise times
+select pg_temp.fails($q$update public.training_items set ended_at = started_at - interval '1 minute'
+  where kind = 'exercise'$q$);                                         -- end before start
+select pg_temp.fails($q$update public.training_items set started_at = now()
+  where kind = 'break'$q$);                                            -- breaks have no exercise times
 insert into public.sets (item_id, position, value, weight_kg)
   select id, 1, 12, 20.5 from public.training_items where kind = 'exercise';
 insert into public.favourites (exercise_id) select id from public.exercises where name = 'RLS test plank';

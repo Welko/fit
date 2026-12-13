@@ -1,10 +1,38 @@
+import { openSheet } from './dialog.js';
+
+const shareNow = async data => {
+  try {
+    await navigator.share(data);
+  } catch (error) {
+    if (error.name !== 'AbortError') throw error;
+  }
+};
+
+/**
+ * iOS opens the share sheet only right after a tap. When a file took a while to
+ * make, the tap has expired: show a button so the next tap shares it.
+ */
+function shareAfterTap(file) {
+  return new Promise((resolve, reject) => {
+    openSheet(file.name, '<button class="btn ink wide" data-share>Share</button>', {
+      onClick(ev, close) {
+        if (!ev.target.closest('[data-share]')) return;
+        shareNow({ files: [file] }).then(resolve, reject);
+        close('shared');
+      },
+      onClose: value => { if (value === null) resolve(); },
+    });
+  });
+}
+
 /** The phone's share sheet (send, or save to Files); a download elsewhere. */
 export async function shareFile(file) {
   if (navigator.canShare?.({ files: [file] })) {
     try {
-      await navigator.share({ files: [file] });
+      await shareNow({ files: [file] });
     } catch (error) {
-      if (error.name !== 'AbortError') throw error;
+      if (error.name !== 'NotAllowedError') throw error;
+      await shareAfterTap(file);
     }
     return;
   }

@@ -100,5 +100,23 @@ document.addEventListener('visibilitychange', async () => {
 
 setInterval(tickTimers, 1000);
 
-// Lets the app open without a connection (see sw.js).
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(console.warn);
+// Lets the app open without a connection (see sw.js). A home-screen app has no
+// reload button, so it looks for a new version whenever it comes to the front
+// and reloads itself once one is installed (unless you are typing).
+if ('serviceWorker' in navigator) {
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(registration => {
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) registration.update().catch(() => {});
+    });
+  }, console.warn);
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) return; // first install: this page is already current
+    const reload = async () => {
+      await flushSaves();
+      location.reload();
+    };
+    if (!document.activeElement?.matches('input, textarea')) reload();
+    else document.activeElement.addEventListener('blur', reload, { once: true });
+  });
+}

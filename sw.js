@@ -20,7 +20,10 @@ self.addEventListener('fetch', event => {
 
 async function networkFirst(req) {
   const cache = await caches.open(CACHE);
-  const fromNetwork = fetch(req).then(res => {
+  // no-cache: ask the server whether the file changed (cheap when it did not), instead of
+  // trusting the browser's copy, which GitHub Pages lets it keep for 10 minutes.
+  const fresh = req.mode === 'navigate' ? fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }) : fetch(req, { cache: 'no-cache' });
+  const fromNetwork = fresh.then(res => {
     if (res.ok) cache.put(req, res.clone());
     return res;
   });

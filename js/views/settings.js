@@ -17,6 +17,7 @@ export function render() {
         <input inputmode="numeric" data-goal="${c.id}" value="${state.goals[c.id] ?? ''}" placeholder="–" aria-label="${esc(c.name)} sets per week">
         <span class="u">sets</span></label>`).join('')}
     </section>
+    <button class="btn wide reload" data-act="reload">Reload app</button>
     <div class="card account">
       <span class="who"><span class="small mute">Logged in as</span><br>${esc(state.user.email)}</span>
       <button class="btn" data-act="logOut">Log out</button>
@@ -30,6 +31,13 @@ export function input(el) {
 }
 
 export const actions = {
+  /** Loads the newest version of the app (a home-screen app has no reload button). */
+  async reload() {
+    await flushSaves();
+    const registration = await navigator.serviceWorker?.getRegistration();
+    await registration?.update().catch(() => {});
+    location.reload();
+  },
   async logOut() {
     await flushSaves();
     // Only this device; main.js shows the login screen.

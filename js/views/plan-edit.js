@@ -6,7 +6,8 @@ import { state, exerciseById, planById } from '../data/state.js';
 import { deletePlan, planToJson, savePlan } from '../data/plans.js';
 import { categoryChip, planThumb, thumb, topBar } from '../ui/parts.js';
 import { pickExercise } from '../ui/exercise-grid.js';
-import { confirmDialog } from '../ui/dialog.js';
+import { confirmDialog, openSheet } from '../ui/dialog.js';
+import { planImage } from '../ui/plan-image.js';
 import { toast } from '../ui/toast.js';
 import { backTo, go, refresh } from '../router.js';
 
@@ -61,7 +62,7 @@ export function render(param) {
   if (!d.found) return `${topBar('Plan', backTo('#/plans'))}<p class="mute">Plan not found.</p>`;
   const colors = [...new Set([...state.categories.map(c => c.color), GREY])];
   const swatches = colors.map(c => `<button class="swatch${c === d.color ? ' on' : ''}" style="--c:${c}" data-act="color" data-color="${c}" aria-label="Colour ${c}"></button>`);
-  const exportButton = d.id ? `<button class="ic" data-act="export" aria-label="Export">${icon('share')}</button>` : '';
+  const exportButton = d.id ? `<button class="ic" data-act="export" aria-label="Share">${icon('share')}</button>` : '';
 
   return `${topBar(d.id ? 'Edit plan' : 'New plan', backTo('#/plans'), exportButton)}
     <div class="phead">
@@ -104,6 +105,38 @@ export function input(el) {
     const n = parseNumber(el.value);
     draft.items[Number(el.dataset.k)][field] = n === null ? null : field === 'weight' ? n : Math.round(n);
   }
+}
+
+/** Resolves with 'image', 'file' or null. */
+function pickShare() {
+  const option = (value, name, sub) => `<button class="opt" data-how="${value}"><span class="meta"><span class="name">${name}</span><br><span class="mute small">${sub}</span></span></button>`;
+  return new Promise(resolve => {
+    openSheet('Share plan', option('image', 'Image', 'A picture of the plan, for chats or Photos')
+      + option('file', 'File', 'For importing into Reps'), {
+      onClick(ev, close) {
+        const button = ev.target.closest('[data-how]');
+        if (button) close(button.dataset.how);
+      },
+      onClose: resolve,
+    });
+  });
+}
+
+/** The phone's share sheet (send, or save to Photos / Files); a download elsewhere. */
+async function shareFile(file) {
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file] });
+    } catch (error) {
+      if (error.name !== 'AbortError') throw error;
+    }
+    return;
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file);
+  a.download = file.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 }
 
 export const actions = {
@@ -152,21 +185,12 @@ export const actions = {
   },
   async export() {
     const plan = planById(draft.id);
-    const name = `${plan.name.replace(/[^\w -]+/g, '').trim() || 'plan'}.json`;
-    const file = new File([JSON.stringify(planToJson(plan), null, 2)], name, { type: 'application/json' });
-    // On a phone the share sheet can save to Files or send the plan on.
-    if (navigator.canShare?.({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file] });
-      } catch (error) {
-        if (error.name !== 'AbortError') throw error;
-      }
-      return;
-    }
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(file);
-    a.download = name;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+    const how = await pickShare();
+    if (!how) return;
+    const base = plan.name.replace(/[^\w -]+/g, '').trim() || 'plan';
+    const file = how === 'image'
+      ? new File([await planImage(plan)], `${base}.png`, { type: 'image/png' })
+      : new File([JSON.stringify(planToJson(plan), null, 2)], `${base}.json`, { type: 'application/json' });
+    await shareFile(file);
   },
 };

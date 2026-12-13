@@ -19,6 +19,7 @@ export async function savePlan({ id, name, abbr, color, note, items }) {
     position: i + 1,
     exercise_id: item.exerciseId,
     sets: item.sets,
+    sets_max: item.setsMax != null && item.setsMax !== item.sets ? item.setsMax : null,
     value_min: item.min,
     value_max: item.max,
     weight_kg: item.weight,
@@ -48,7 +49,7 @@ export function planToJson(plan) {
     note: plan.note,
     items: plan.items.map(item => ({
       exercise: exerciseById(item.exerciseId).name,
-      sets: item.sets, min: item.min, max: item.max, weight_kg: item.weight, note: item.note,
+      sets: item.sets, sets_max: item.setsMax ?? null, min: item.min, max: item.max, weight_kg: item.weight, note: item.note,
     })),
   };
 }
@@ -72,6 +73,7 @@ export function planFromJson(json) {
     items: json.items.map(i => ({
       exerciseId: byLowerName.get(String(i.exercise).toLowerCase()).id,
       sets: intOrNull(i.sets),
+      setsMax: intOrNull(i.sets_max),
       min: intOrNull(i.min),
       max: intOrNull(i.max),
       weight: typeof i.weight_kg === 'number' && i.weight_kg >= 0 ? i.weight_kg : null,
@@ -80,7 +82,10 @@ export function planFromJson(json) {
   };
 }
 
-/** "4 × 6–8 · 20 kg", "3 sets", "30s–45s", "1m 30s". Empty when there is no target. */
+/** "3–4", "3" or "": a range of two numbers that may be missing. */
+export const fmtRange = (a, b) => (a !== null && b !== null && a !== b ? `${a}–${b}` : String(a ?? b ?? ''));
+
+/** "4 × 6–8 · 20 kg", "3–4 sets", "30s–45s", "1m 30s". Empty when there is no target. */
 export function fmtTarget(item) {
   const time = exerciseById(item.exerciseId)?.measure === 'time';
   const show = n => (time ? fmtSeconds(n) : n);
@@ -88,8 +93,9 @@ export function fmtTarget(item) {
     : item.min ?? item.max ?? '';
   const one = typeof value === 'number' ? show(value) : value;
   const parts = [];
-  if (item.sets && one !== '') parts.push(`${item.sets} × ${one}`);
-  else if (item.sets) parts.push(`${item.sets} sets`);
+  const sets = fmtRange(item.sets, item.setsMax ?? null);
+  if (sets && one !== '') parts.push(`${sets} × ${one}`);
+  else if (sets) parts.push(`${sets} sets`);
   else if (one !== '') parts.push(time ? one : `${one} reps`);
   if (item.weight !== null) parts.push(`${item.weight} kg`);
   return parts.join(' · ');

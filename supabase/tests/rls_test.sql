@@ -161,6 +161,8 @@ insert into public.plan_items (plan_id, position, exercise_id, sets, value_min, 
 select pg_temp.fails($q$insert into public.plan_items (plan_id, position, exercise_id, value_min, value_max)
   select current_setting('rls_test.b_plan')::bigint, 2, id, 12, 8 from public.exercises where name = 'RLS test plank'$q$);
 select pg_temp.fails($q$insert into public.plans (name, abbr) values ('RLS test long', repeat('A', 17))$q$);
+update public.plan_items set sets = 3, sets_max = 4;                       -- a range of sets (0011)
+select pg_temp.fails('update public.plan_items set sets = 4, sets_max = 3');
 select pg_temp.fails($q$insert into public.plans (name, abbr, user_id)
   values ('RLS test spoof', 'RS', 'aaaaaaaa-0000-0000-0000-00000000000a')$q$);
 update public.trainings set plan_id = current_setting('rls_test.b_plan')::bigint;

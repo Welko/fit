@@ -49,7 +49,8 @@ function itemRow(item, k, count) {
     </div>
     <div class="tgt">
       ${numberField(k, 'sets', 'Sets', item.sets)}
-      ${numberField(k, 'min', `${unit} from`, item.min)}
+      ${numberField(k, 'setsMax', 'to', item.setsMax)}
+      ${numberField(k, 'min', unit, item.min)}
       ${numberField(k, 'max', 'to', item.max)}
       ${numberField(k, 'weight', 'kg', item.weight)}
     </div>
@@ -101,7 +102,7 @@ export function input(el) {
     draft.note = el.value;
   } else if (field === 'itemNote') {
     draft.items[Number(el.dataset.k)].note = el.value;
-  } else if (['sets', 'min', 'max', 'weight'].includes(field)) {
+  } else if (['sets', 'setsMax', 'min', 'max', 'weight'].includes(field)) {
     const n = parseNumber(el.value);
     draft.items[Number(el.dataset.k)][field] = n === null ? null : field === 'weight' ? n : Math.round(n);
   }
@@ -147,7 +148,7 @@ export const actions = {
   async addItem() {
     const exerciseId = await pickExercise();
     if (exerciseId === null) return;
-    draft.items.push({ exerciseId, sets: null, min: null, max: null, weight: null, note: null });
+    draft.items.push({ exerciseId, sets: null, setsMax: null, min: null, max: null, weight: null, note: null });
     refresh();
     window.scrollTo(0, document.body.scrollHeight);
   },
@@ -167,6 +168,8 @@ export const actions = {
     if (!draft.abbr.trim()) return toast('Give the plan an icon text.');
     const bad = draft.items.find(i => i.min !== null && i.max !== null && i.max < i.min);
     if (bad) return toast(`${exerciseById(bad.exerciseId).name}: “to” is smaller than “from”.`);
+    const badSets = draft.items.find(i => i.sets !== null && i.setsMax != null && i.setsMax < i.sets);
+    if (badSets) return toast(`${exerciseById(badSets.exerciseId).name}: sets “to” is smaller than sets.`);
     await savePlan({ ...draft, name, abbr: draft.abbr.trim() });
     draft = null;
     go('#/plans');

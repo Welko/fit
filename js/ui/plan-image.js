@@ -1,6 +1,6 @@
 // A training plan drawn as a PNG, for sharing in chats. Always light, 1080 px wide.
 import { categoryById, exerciseById } from '../data/state.js';
-import { fmtTarget } from '../data/plans.js';
+import { fmtRange, fmtTarget } from '../data/plans.js';
 import { imageUrl } from '../data/images.js';
 import { initials } from '../format.js';
 
@@ -73,7 +73,9 @@ export async function planImage(plan) {
   ctx.fillStyle = C.ink;
   ctx.font = `700 38px ${COND}`;
   ctx.fillText(plan.name, PAD + 80, y + 34, W - PAD * 2 - 80);
-  const sets = plan.items.reduce((sum, i) => sum + (i.sets ?? 0), 0);
+  const setsMin = plan.items.reduce((sum, i) => sum + (i.sets ?? 0), 0);
+  const setsMax = plan.items.reduce((sum, i) => sum + (i.setsMax ?? i.sets ?? 0), 0);
+  const sets = setsMin ? fmtRange(setsMin, setsMax) : '';
   ctx.fillStyle = C.mute;
   ctx.font = `400 15px ${BODY}`;
   ctx.fillText([`${items.length} exercise${items.length === 1 ? '' : 's'}`, sets ? `${sets} sets` : ''].filter(Boolean).join(' · '), PAD + 80, y + 58);

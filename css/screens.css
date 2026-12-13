@@ -129,7 +129,7 @@ a.hday:hover { background: var(--field); }
 textarea { width: 100%; padding: 10px 12px; border: 1px solid transparent; border-radius: 10px; background: var(--field); color: var(--ink); font: inherit; resize: vertical; }
 .pitem { margin-bottom: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); }
 .pitem .ic { width: 36px; height: 36px; }
-.tgt { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+.tgt { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
 .tgt label { display: flex; flex-direction: column; gap: 2px; color: var(--mute); font-size: 12px; font-weight: 600; }
 .tgt input { padding: 6px 8px; font: 600 20px var(--cond); text-align: right; }
 .save { margin-top: 18px; }

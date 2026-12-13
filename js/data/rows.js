@@ -4,7 +4,7 @@ export const EXERCISE_COLUMNS = 'id, name, category_id, measure, image_path, arc
 export const ITEM_COLUMNS = 'id, position, kind, exercise_id, break_seconds, break_started_at, started_at, ended_at, note';
 export const SET_COLUMNS = 'id, position, value, weight_kg, continues';
 export const TRAINING_COLUMNS = `id, client_id, started_at, ended_at, note, plan_id, training_items(${ITEM_COLUMNS}, sets(${SET_COLUMNS}))`;
-export const PLAN_ITEM_COLUMNS = 'id, position, exercise_id, sets, value_min, value_max, weight_kg, note';
+export const PLAN_ITEM_COLUMNS = 'id, position, exercise_id, sets, sets_max, value_min, value_max, weight_kg, note';
 export const PLAN_COLUMNS = `id, name, abbr, color, note, plan_items(${PLAN_ITEM_COLUMNS})`;
 
 export const toMs = timestamp => (timestamp ? Date.parse(timestamp) : null);
@@ -64,6 +64,7 @@ const numberOrNull = value => (value === null ? null : Number(value));
 export const toPlanItem = row => ({
   exerciseId: row.exercise_id,
   sets: row.sets,
+  setsMax: row.sets_max,
   min: row.value_min,
   max: row.value_max,
   weight: numberOrNull(row.weight_kg),

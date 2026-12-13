@@ -108,6 +108,8 @@
 {"id": 55, "name": "Triceps pushdown (bar)", "pose": "ex/pushdown-bar"},
 {"id": 56, "name": "Triceps pushdown (rope)", "pose": "ex/pushdown-rope"},
 {"id": 113, "name": "Row (chest supported, machine)", "pose": "ex/row-chest-supported"},
+{"id": 116, "name": "Row (high, machine)", "pose": "ex/row-high-machine"},
+{"id": 117, "name": "Row (bend forward)", "pose": "ex/row-bend-forward"},
 {"id": 114, "name": "Preacher curl (machine, one arm)", "pose": "ex/preacher-curl-machine-one-arm"},
 {"id": 115, "name": "Crunch (cable)", "pose": "ex/crunch-cable"}
 ]

@@ -1,0 +1,14 @@
+{
+ "extends": "ex/row-cable",
+ "name": "Row (bend forward)",
+ "pose": {
+  "rotation": [35, 0, 0],
+  "neck": [-15, 0, 0],
+  "arms": {
+   "both": {
+    "target": [0.1, 0.55, 0.86],
+    "pole": { "in": "chest", "d": [0.3, -0.3, -1] }
+   }
+  }
+ }
+}

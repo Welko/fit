@@ -18,6 +18,7 @@ import * as settings from './views/settings.js';
 const ROUTES = { '': history, history, trainings: detail, progress, exercises, training, settings, plans };
 const app = document.getElementById('app');
 let current = login;
+login.onRefresh(() => refresh());
 let homeHash = '#/'; // the Home tab returns to the month last shown
 
 export const currentView = () => current;

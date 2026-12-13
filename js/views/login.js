@@ -1,12 +1,17 @@
 import { db } from '../supabase.js';
 import { $, esc } from '../dom.js';
-import { refresh } from '../router.js';
 
 // Log in with a 6-digit email code. Magic links would open in the browser,
 // which on iPhone does not share storage with the home-screen app.
 let step = 'email';
 let email = '';
 let message = { text: '', error: false };
+let refresh = () => {};
+
+/** Called to draw the screen again (the router in the app; the consent page in oauth.html). */
+export function onRefresh(fn) {
+  refresh = fn;
+}
 
 function show(text, error = false) {
   message = { text, error };
@@ -27,10 +32,10 @@ const codeForm = () => `<form data-step="code">
   <button class="link" type="button" data-act="back">Use a different email</button>
 </form>`;
 
-export function render() {
+export function render(param, tagline = 'Your training log.') {
   return `<div class="login">
     <h1>Reps</h1>
-    <p class="mute">Your training log.</p>
+    <p class="mute">${esc(tagline)}</p>
     ${step === 'email' ? emailForm() : codeForm()}
     <p class="message${message.error ? ' error' : ''}" role="status">${esc(message.text)}</p>
   </div>`;

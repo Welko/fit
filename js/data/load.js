@@ -15,6 +15,8 @@ async function fetchAll() {
     db.from('trainings').select(TRAINING_COLUMNS).eq('archived', false).order('started_at', { ascending: false }),
     db.from('plans').select(PLAN_COLUMNS).order('name'),
     db.from('weekly_goals').select('category_id, sets'),
+    // the exercises this user added (who added one is private to them)
+    db.rpc('my_exercise_ids').then(result => (result.error ? { data: [] } : result)),
   ]);
   return results.map(must);
 }
@@ -42,11 +44,12 @@ export async function loadAll() {
     rows = cached.rows;
     offline = true;
   }
-  const [profile, categories, exercises, favourites, trainings, plans, goals] = rows;
+  const [profile, categories, exercises, favourites, trainings, plans, goals, mine = []] = rows;
+  const mineIds = new Set(mine);
 
   state.profile = { isEditor: profile.is_editor };
   state.categories = categories.map(toCategory);
-  state.exercises = exercises.map(toExercise);
+  state.exercises = exercises.map(row => ({ ...toExercise(row), mine: mineIds.has(row.id) }));
   state.favourites = new Set(favourites.map(f => f.exercise_id));
   const keep = new Map(before.filter(t => busyBefore.has(t) || busy(t) || sentSince(t, mark)).map(t => [t.clientId, t]));
   state.trainings = [

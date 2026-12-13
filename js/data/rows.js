@@ -1,6 +1,6 @@
 // Conversion between database rows and the objects the app works with.
 
-export const EXERCISE_COLUMNS = 'id, name, category_id, measure, image_path, archived, created_by';
+export const EXERCISE_COLUMNS = 'id, name, category_id, measure, image_path, archived';
 export const ITEM_COLUMNS = 'id, position, kind, exercise_id, break_seconds, break_started_at, started_at, ended_at, note';
 export const SET_COLUMNS = 'id, position, value, weight_kg, continues, is_break';
 export const TRAINING_COLUMNS = `id, client_id, started_at, ended_at, note, plan_id, training_items(${ITEM_COLUMNS}, sets(${SET_COLUMNS}))`;
@@ -25,7 +25,6 @@ export const toExercise = row => ({
   measure: row.measure,
   imagePath: row.image_path,
   archived: row.archived,
-  createdBy: row.created_by,
 });
 
 export const toSet = row => ({

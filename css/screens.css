@@ -202,3 +202,15 @@ textarea.note { display: block; width: 100%; margin-top: 10px; padding: 8px 10px
 .pshare-head h1 { margin: 0; font: 700 30px/1.05 var(--cond); }
 .shot .pnote { margin: 0 0 10px; white-space: pre-line; }
 .ptarget { margin-top: 2px; font: 600 17px var(--cond); }
+
+/* Consent page for AI apps (oauth.html) */
+.consent { padding-top: 8vh; }
+.consent .card { margin-top: 20px; }
+.consent .ask { margin: 0 0 12px; font-size: 18px; }
+.consent ul { margin: 4px 0 12px; padding-left: 20px; }
+.consent li { margin: 4px 0; }
+.consent .card p:last-child { margin-bottom: 0; }
+.consent .choice { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+.consent .message { margin-top: 16px; }
+.apps { margin-top: 12px; }
+.approw { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }

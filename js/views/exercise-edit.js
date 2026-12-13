@@ -21,7 +21,7 @@ function draftFor(param) {
     categoryId: exercise?.categoryId ?? state.categories[0].id,
     measure: exercise?.measure ?? 'reps',
     imagePath: exercise?.imagePath ?? null,
-    createdBy: exercise?.createdBy ?? null,
+    mine: exercise?.mine ?? false,
     photo: null, // new JPEG blob, uploaded on save
     photoUrl: null,
     favourite: exercise ? state.favourites.has(exercise.id) : false,

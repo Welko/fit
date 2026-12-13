@@ -20,6 +20,8 @@ Live site: https://welko.github.io/fit/
 | `manifest.webmanifest`, `icons/` | Add-to-home-screen support |
 | `supabase/migrations/` | Database schema, RLS, storage bucket, seed data |
 | `supabase/tests/rls_test.sql` | RLS tests (runs in the SQL editor, rolls back) |
+| `supabase/functions/mcp/` | MCP server (Edge Function) for AI apps |
+| `oauth.html`, `js/oauth.js` | Consent page where a user connects an AI app |
 | `.github/workflows/pages.yml` | Deploys the site on push to `main` |
 | `.github/workflows/keepalive.yml` | Daily ping so the free project is not paused |
 
@@ -57,11 +59,33 @@ psql -d reps_test -v ON_ERROR_STOP=1 -f supabase/tests/local_stub.sql \
   -f supabase/migrations/0007_exercise_times.sql -f supabase/migrations/0008_weekly_goals.sql \
   -f supabase/migrations/0009_one_colour_scheme.sql -f supabase/migrations/0010_offline_trainings.sql \
   -f supabase/migrations/0011_plan_sets_range.sql -f supabase/migrations/0012_set_rest.sql -f supabase/migrations/0013_anyone_adds_exercises.sql -f supabase/migrations/0014_break_rows.sql -f supabase/migrations/0015_drop_rest_seconds.sql \
+  -f supabase/migrations/0016_private_creator.sql \
   -f supabase/tests/rls_test.sql
 ```
 
 `rls_test.sql` can also be pasted into the Supabase SQL editor: it uses fake users
 inside a transaction that is rolled back, and ends with `ALL RLS TESTS PASSED`.
+
+## AI apps (MCP)
+
+`supabase/functions/mcp` is a remote MCP server, so a user can tell an AI app
+(e.g. Claude) to read and log their training. Tools: `list_exercises`,
+`get_trainings`, `weekly_progress`, `list_plans`, `log_training`, `add_exercise`,
+`create_plan`. It uses the user's own token and the publishable key, so RLS
+applies exactly as in the app.
+
+Login is Supabase Auth's OAuth 2.1 server (beta). Setup, once:
+
+- Dashboard → Authentication → OAuth Server: enable it, Authorization Path
+  `/oauth.html`, allow dynamic client registration.
+- Authentication → URL Configuration: Site URL `https://welko.github.io/fit`
+  (the consent page is Site URL + path).
+- Deploy the function with JWT verification **off** (it checks tokens itself and
+  answers 401 with the metadata URL): `supabase functions deploy mcp --no-verify-jwt`.
+
+Connect: in Claude, Settings → Connectors → Add custom connector, URL
+`https://tpwvkixdxrsszkrtdnrw.supabase.co/functions/v1/mcp`. Log in on the consent
+page and Allow. Settings in the app lists connected apps, with Disconnect.
 
 ## Keep-alive
 

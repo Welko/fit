@@ -54,6 +54,7 @@ set local role anon;
 select pg_temp.fails('select * from public.categories');
 select pg_temp.fails('select * from public.exercises');
 select pg_temp.fails('select * from public.trainings');
+select pg_temp.fails('select public.my_exercise_ids()');
 select pg_temp.eq('select count(*) from (select public.ping()) x', 1);
 select pg_temp.as_admin();
 
@@ -61,7 +62,8 @@ select pg_temp.as_admin();
 select pg_temp.as_user('bbbbbbbb-0000-0000-0000-00000000000b');
 select pg_temp.eq('select count(*) from public.profiles', 1);          -- only own profile
 select pg_temp.eq('select count(*) from public.categories', 6);
-select pg_temp.eq('select public.is_editor()::int', 0);
+select pg_temp.eq('select private.is_editor()::int', 0);
+select pg_temp.fails('select public.is_editor()');                     -- helpers are not in the API (0016)
 select pg_temp.fails('update public.profiles set is_editor = true');
 select pg_temp.fails($q$update public.categories set color = '#000000'$q$);
 select pg_temp.fails('delete from public.categories');
@@ -71,12 +73,12 @@ select pg_temp.as_admin();
 
 -- A (editor)
 select pg_temp.as_user('aaaaaaaa-0000-0000-0000-00000000000a');
-select pg_temp.eq('select public.is_editor()::int', 1);
+select pg_temp.eq('select private.is_editor()::int', 1);
 insert into public.exercises (name, category_id, measure)
   select 'RLS test push-up', min(id), 'reps' from public.categories union all
   select 'RLS test plank',   min(id), 'time' from public.categories;
 select pg_temp.eq($q$select count(*) from public.exercises
-  where name like 'RLS test %' and created_by = 'aaaaaaaa-0000-0000-0000-00000000000a'$q$, 2);
+  where name like 'RLS test %' and id in (select public.my_exercise_ids())$q$, 2);
 select pg_temp.fails($q$insert into public.exercises (name, category_id, created_by)
   select 'RLS test spoof', min(id), 'bbbbbbbb-0000-0000-0000-00000000000b' from public.categories$q$);
 select pg_temp.fails($q$insert into public.exercises (name, category_id, measure)
@@ -92,6 +94,10 @@ select pg_temp.as_admin();
 -- B: trainings, items, sets, favourites
 select pg_temp.as_user('bbbbbbbb-0000-0000-0000-00000000000b');
 select pg_temp.eq($q$select count(*) from public.exercises where name like 'RLS test %'$q$, 2);
+select pg_temp.fails('select created_by from public.exercises');      -- who added an exercise is private (0016)
+select pg_temp.fails('select * from public.exercises');
+select pg_temp.fails($q$select count(*) from public.exercises where created_by = 'aaaaaaaa-0000-0000-0000-00000000000a'$q$);
+select pg_temp.eq($q$select count(*) from public.exercises where id in (select public.my_exercise_ids())$q$, 0);
 update public.exercises set name = 'RLS test hacked';                  -- RLS: silently 0 rows
 select pg_temp.eq($q$select count(*) from public.exercises where name = 'RLS test hacked'$q$, 0);
 select pg_temp.eq($q$select count(*) from storage.objects where name = 'rls-test-a.jpg'$q$, 1);
@@ -256,7 +262,7 @@ select pg_temp.eq($q$select count(*) from public.trainings where client_id = '11
 -- Anyone adds exercises (0013): not existing ones; the creator may edit theirs and add its photo.
 select pg_temp.as_user('bbbbbbbb-0000-0000-0000-00000000000b');
 insert into public.exercises (name, category_id) select 'RLS test own', min(id) from public.categories;
-select pg_temp.eq($q$select count(*) from public.exercises where name = 'RLS test own' and created_by = 'bbbbbbbb-0000-0000-0000-00000000000b'$q$, 1);
+select pg_temp.eq($q$select count(*) from public.exercises where name = 'RLS test own' and id in (select public.my_exercise_ids())$q$, 1);
 select pg_temp.fails($q$insert into public.exercises (name, category_id) select ' rls TEST push-UPS ', min(id) from public.categories$q$);  -- exists
 update public.exercises set name = 'RLS test own renamed' where name = 'RLS test own';
 select pg_temp.eq($q$select count(*) from public.exercises where name = 'RLS test own renamed'$q$, 1);

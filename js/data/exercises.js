@@ -16,8 +16,8 @@ export async function saveExercise({ id, name, categoryId, measure, photo }) {
     row = must(await db.from('exercises').update({ image_path: imagePath }).eq('id', row.id).select(EXERCISE_COLUMNS).single());
   }
 
-  const exercise = toExercise(row);
-  const existing = exerciseById(exercise.id);
+  const existing = exerciseById(row.id);
+  const exercise = { ...toExercise(row), mine: existing ? existing.mine : true };
   if (existing) Object.assign(existing, exercise);
   else state.exercises.push(exercise);
   return exercise;

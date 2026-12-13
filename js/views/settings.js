@@ -5,8 +5,35 @@ import { state } from '../data/state.js';
 import { setGoal } from '../data/goals.js';
 import { flushSaves } from '../data/queue.js';
 import { putCache } from '../data/local.js';
-import { backTo } from '../router.js';
+import { backTo, refresh } from '../router.js';
 import { dot, topBar } from '../ui/parts.js';
+
+// AI apps connected through the MCP server (OAuth). Empty while the OAuth server is off.
+let grants = [];
+let asked = false;
+
+export function enter() {
+  asked = false;
+}
+
+/** Asks for the connected apps once per visit (also when the app opens on this screen). */
+export function mount() {
+  if (asked) return;
+  asked = true;
+  db.auth.oauth.listGrants().then(({ data, error }) => {
+    grants = error ? [] : data ?? [];
+    if (grants.length) refresh();
+  }, console.warn);
+}
+
+const connectedApps = () => (grants.length
+  ? `<section class="card apps">
+      <div class="name">Connected apps</div>
+      <div class="small mute">AI apps that can read and log your trainings.</div>
+      ${grants.map(g => `<div class="approw"><span>${esc(g.client?.name || 'App')}</span>
+        <button class="btn" data-act="disconnect" data-client="${esc(g.client?.id)}">Disconnect</button></div>`).join('')}
+    </section>`
+  : '');
 
 export function render() {
   return `${topBar('Settings', backTo('#/'))}
@@ -17,6 +44,7 @@ export function render() {
         <input inputmode="numeric" data-goal="${c.id}" value="${state.goals[c.id] ?? ''}" placeholder="–" aria-label="${esc(c.name)} sets per week">
         <span class="u">sets</span></label>`).join('')}
     </section>
+    ${connectedApps()}
     <button class="btn wide reload" data-act="reload">Reload app</button>
     <div class="card account">
       <span class="who"><span class="small mute">Logged in as</span><br>${esc(state.user.email)}</span>
@@ -37,6 +65,12 @@ export const actions = {
     const registration = await navigator.serviceWorker?.getRegistration();
     await registration?.update().catch(() => {});
     location.reload();
+  },
+  async disconnect(el) {
+    const { error } = await db.auth.oauth.revokeGrant({ clientId: el.dataset.client });
+    if (error) throw error;
+    grants = grants.filter(g => g.client?.id !== el.dataset.client);
+    refresh();
   },
   async logOut() {
     await flushSaves();

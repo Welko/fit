@@ -7,7 +7,8 @@ import { deletePlan, planToJson, savePlan } from '../data/plans.js';
 import { categoryChip, planThumb, thumb, topBar } from '../ui/parts.js';
 import { pickExercise } from '../ui/exercise-grid.js';
 import { confirmDialog, openSheet } from '../ui/dialog.js';
-import { planImage } from '../ui/plan-image.js';
+import { planSheet } from '../ui/plan-sheet.js';
+import { viewImage } from '../ui/view-image.js';
 import { toast } from '../ui/toast.js';
 import { shareFile } from '../ui/share.js';
 import { backTo, go, refresh } from '../router.js';
@@ -176,7 +177,7 @@ export const actions = {
     if (!how) return;
     const base = plan.name.replace(/[^\w -]+/g, '').trim() || 'plan';
     const file = how === 'image'
-      ? new File([await planImage(plan)], `${base}.png`, { type: 'image/png' })
+      ? new File([await viewImage(planSheet(plan))], `${base}.png`, { type: 'image/png' })
       : new File([JSON.stringify(planToJson(plan), null, 2)], `${base}.json`, { type: 'application/json' });
     await shareFile(file);
   },

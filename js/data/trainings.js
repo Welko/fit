@@ -5,7 +5,9 @@ import { state } from './state.js';
 import { changed, newId } from './sync.js';
 
 const nextPosition = list => Math.max(0, ...list.map(x => x.position)) + 1;
-export const isRunningBreak = item => item.kind === 'break' && item.breakStartedAt !== null;
+// A break keeps its start time when it ends, so it can be resumed: running
+// breaks have no length yet. (Older breaks have only a length.)
+export const isRunningBreak = item => item.kind === 'break' && item.breakSeconds === null;
 /** An exercise that has started and has no end time yet. */
 export const isRunningExercise = item => item.kind === 'exercise' && item.start !== null && item.end === null;
 export const loggedSets = item => item.sets.filter(set => set.value !== null);
@@ -107,9 +109,40 @@ export function endBreaks(training) {
   const running = training.items.filter(isRunningBreak);
   for (const item of running) {
     item.breakSeconds = Math.round((Date.now() - item.breakStartedAt) / 1000);
-    item.breakStartedAt = null;
   }
   if (running.length) changed(training);
+}
+
+/** The ended break at the end of the training, which can be resumed. */
+export function lastEndedBreak(training) {
+  const last = training.items.at(-1);
+  return last?.kind === 'break' && !isRunningBreak(last) ? last : null;
+}
+
+/** Runs the last break again from its start, as if it had never ended. */
+export function resumeBreak(training) {
+  const item = lastEndedBreak(training);
+  if (!item) return;
+  item.breakStartedAt ??= Date.now() - item.breakSeconds * 1000;
+  item.breakSeconds = null;
+  changed(training);
+}
+
+/**
+ * A new set typed into the exercise just before the training's last break
+ * takes that break as its rest: the break moves in between the sets.
+ * Returns true if it did.
+ */
+export function takeBreakAsRest(training, item, set) {
+  const k = training.items.indexOf(item);
+  const brk = training.items[k + 1];
+  if (brk?.kind !== 'break' || k + 2 !== training.items.length || brk.note || !loggedSets(item).some(s => s !== set)) return false;
+  set.fromBreak = brk; // put back if this new set is emptied again
+  set.rest = isRunningBreak(brk) ? Math.round((Date.now() - brk.breakStartedAt) / 1000) : brk.breakSeconds;
+  training.items.splice(k + 1, 1);
+  if (training.end === null) item.end = null; // the exercise goes on
+  changed(training);
+  return true;
 }
 
 /** Saves an item's note, times or break length. */
@@ -126,7 +159,7 @@ export function removeItem(training, item) {
 // Sets. Rows without reps or seconds are not sent to the server.
 
 export function addSet(item) {
-  const set = { id: null, position: nextPosition(item.sets), value: null, weight: null, continues: false };
+  const set = { id: null, position: nextPosition(item.sets), value: null, weight: null, continues: false, rest: null };
   item.sets.push(set);
   return set;
 }
@@ -136,7 +169,15 @@ export function saveSet(item) {
   if (training) changed(training);
 }
 
+/** Returns true if the set had just taken a break, which is put back at the end of the training. */
 export function removeSet(item, set) {
   item.sets = item.sets.filter(s => s !== set);
+  const training = trainingOf(item);
+  const restore = Boolean(set.fromBreak && training?.items.at(-1) === item);
+  if (restore) {
+    training.items.push(set.fromBreak);
+    if (training.end === null) item.end = set.fromBreak.breakStartedAt ?? item.end;
+  }
   saveSet(item);
+  return restore;
 }

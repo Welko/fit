@@ -5,7 +5,7 @@ const PATHS = {
   chev: '<path d="M9 5l7 7-7 7"/>',
   line: '<path d="M4 19h16M5 15l4-5 4 3 6-7"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
-  note: '<path d="M5 4h10l4 4v12H5zM9 12h6M9 16h4"/>',
+  note: '<path d="M5 5h14v15H5z"/><path d="M8 3v4M12 3v4M16 3v4M8 11h8M8 15h5"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
   pause: '<path d="M9 5v14M15 5v14"/>',
   up: '<path d="M12 19V5M5 12l7-7 7 7"/>',

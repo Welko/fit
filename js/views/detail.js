@@ -1,6 +1,6 @@
 import { esc } from '../dom.js';
 import { icon } from '../icons.js';
-import { fmtDay, fmtTime, fmtValue } from '../format.js';
+import { fmtDay, fmtSeconds, fmtTime, fmtValue } from '../format.js';
 import { monthKey } from '../dates.js';
 import { state, currentTraining, exerciseById, keyOf, planById, trainingByKey } from '../data/state.js';
 import { archiveTraining, loggedSets, resumeTraining, setNumbers } from '../data/trainings.js';
@@ -12,7 +12,7 @@ import { backTo, go } from '../router.js';
 const quote = note => (note ? `<div class="small mute quote">“${esc(note)}”</div>` : '');
 
 function breakLine(item) {
-  const length = item.breakStartedAt ? 'running' : `${Math.round(item.breakSeconds / 60)} min`;
+  const length = item.breakSeconds === null ? 'running' : `${Math.round(item.breakSeconds / 60)} min`;
   return `<div class="detail-ex brk-line mute small">${icon('pause', 14)} Break · ${length}${item.note ? ` · “${esc(item.note)}”` : ''}</div>`;
 }
 
@@ -21,7 +21,8 @@ function exerciseBlock(item) {
   const unit = exercise.measure === 'time' ? '' : 'reps'; // times read "1m30s" on their own
   const logged = loggedSets(item);
   const numbers = setNumbers(logged);
-  const sets = logged.map((set, i) => `<div>
+  const rest = set => (set.rest == null ? '' : `<div class="rest-l"><span>${icon('pause', 12)}</span><span>${fmtSeconds(set.rest)} rest</span></div>`);
+  const sets = logged.map((set, i) => `${rest(set)}<div>
       <span class="mute">${numbers[i] ?? ''}</span>
       <b>${fmtValue(set.value, exercise.measure)}</b><span class="mute">${unit}</span>
       <b>${set.weight ?? ''}</b><span class="mute">${set.weight === null ? '' : 'kg'}</span>

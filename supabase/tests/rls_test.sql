@@ -221,8 +221,8 @@ select set_config('rls_test.doc', json_build_object(
   'items', json_build_array(
     json_build_object('kind', 'exercise', 'exercise_id', (select id from public.exercises where name = 'RLS test push-ups'),
       'started_at', now() - interval '50 minutes', 'ended_at', now() - interval '40 minutes',
-      'sets', json_build_array(json_build_object('value', 10, 'weight_kg', 20), json_build_object('value', 5, 'continues', true))),
-    json_build_object('kind', 'break', 'break_seconds', 60)))::text, true);
+      'sets', json_build_array(json_build_object('value', 10, 'weight_kg', 20), json_build_object('value', 5, 'continues', true, 'rest_seconds', 90))),
+    json_build_object('kind', 'break', 'break_seconds', 60, 'break_started_at', now() - interval '39 minutes')))::text, true);
 select public.save_training(current_setting('rls_test.doc')::jsonb);
 select public.save_training(current_setting('rls_test.doc')::jsonb);   -- again: replaces, no duplicates
 select pg_temp.eq($q$select count(*) from public.trainings where client_id = '11111111-2222-3333-4444-555555555555'$q$, 1);
@@ -231,6 +231,11 @@ select pg_temp.eq($q$select count(*) from public.training_items i join public.tr
   where t.client_id = '11111111-2222-3333-4444-555555555555'$q$, 2);
 select pg_temp.eq($q$select count(*) from public.sets s join public.training_items i on i.id = s.item_id
   join public.trainings t on t.id = i.training_id where t.client_id = '11111111-2222-3333-4444-555555555555'$q$, 2);
+-- Rest between sets (0012); an ended break keeps its start
+select pg_temp.eq($q$select count(*) from public.sets s join public.training_items i on i.id = s.item_id
+  join public.trainings t on t.id = i.training_id where t.client_id = '11111111-2222-3333-4444-555555555555' and s.rest_seconds = 90$q$, 1);
+select pg_temp.eq($q$select count(*) from public.training_items i join public.trainings t on t.id = i.training_id
+  where t.client_id = '11111111-2222-3333-4444-555555555555' and i.break_seconds = 60 and i.break_started_at is not null$q$, 1);
 select pg_temp.as_admin();
 
 select pg_temp.as_user('aaaaaaaa-0000-0000-0000-00000000000a');

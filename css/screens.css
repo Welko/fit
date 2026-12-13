@@ -177,3 +177,11 @@ textarea.note { display: block; width: 100%; margin-top: 10px; padding: 8px 10px
 .sync.ok::before { background: #2a9d4b; }
 .sync.wait::before { background: #e0a100; }
 .reload { margin-top: 12px; border: 1px solid var(--line); background: var(--card); }
+
+/* Rest between sets: a pause icon where the set number goes. */
+.rest { display: flex; align-items: center; gap: 6px; min-height: 32px; color: var(--mute); }
+.rest .ri { display: grid; place-items: center; width: 26px; }
+.rest .num { font-size: 20px; color: var(--ink); }
+.rest .ic { width: 32px; height: 32px; margin-left: auto; }
+.detail-ex .sl .rest-l span { display: inline-flex; align-items: center; color: var(--mute); }
+.detail-ex .sl .rest-l span + span { grid-column: span 4; }

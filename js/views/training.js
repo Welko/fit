@@ -1,11 +1,12 @@
 import { $, esc } from '../dom.js';
 import { icon } from '../icons.js';
-import { fmtDay, fmtTime, fmtTimeInput, parseNumber, withTime } from '../format.js';
+import { fmtDay, fmtSeconds, fmtTime, fmtTimeInput, parseNumber, withTime } from '../format.js';
 import { state, currentTraining, exerciseById, keyOf, planById, trainingByKey } from '../data/state.js';
 import { fmtTarget, remainingItems } from '../data/plans.js';
 import { syncLabel } from '../data/sync.js';
 import {
   addExercise, addSet, archiveTraining, dropEmptyExercises, loggedSets, endBreaks, finishTraining, isRunningBreak, isRunningExercise, setNumbers,
+  lastEndedBreak, resumeBreak, takeBreakAsRest,
   removeItem, removeSet, saveEnd, saveItem, saveSet, saveStart, saveTrainingNote, setTrainingPlan, startBreak,
 } from '../data/trainings.js';
 import { previousSets } from '../stats.js';
@@ -54,13 +55,19 @@ function setRow(training, item, k, i) {
   const numberCell = set && i > 0
     ? `<button class="num i" data-act="continues" data-k="${k}" data-i="${i}" aria-pressed="${set.continues}" aria-label="Continues the set before">${number}</button>`
     : `<span class="num i">${number}</span>`;
-  return `<div class="set">
+  return `${set?.rest != null ? restRow(set, k, i) : ''}<div class="set">
     ${numberCell}
     <input inputmode="numeric" ${field('value')} value="${set?.value ?? ''}" placeholder="${hint?.value ?? ''}" aria-label="Set ${i + 1} ${unit}">
     <span class="u">${unit}</span>
     <input inputmode="decimal" ${field('weight')} value="${set?.weight ?? ''}" placeholder="${hint?.weight ?? ''}" aria-label="Set ${i + 1} weight">
     <span class="u">kg</span>
   </div>`;
+}
+
+/** The rest taken before set i: a pause icon instead of a set number. */
+function restRow(set, k, i) {
+  return `<div class="rest"><span class="ri">${icon('pause', 16)}</span><span class="num">${fmtSeconds(set.rest)}</span><span class="u">rest</span>
+    <button class="ic" data-act="removeRest" data-k="${k}" data-i="${i}" aria-label="Remove rest">${icon('x', 18)}</button></div>`;
 }
 
 /** Start and end time of an exercise, with its length (or a timer while it runs). */
@@ -138,12 +145,20 @@ function pickPlan(training) {
 
 function breakCard(item, k) {
   const duration = isRunningBreak(item)
-    ? `<span class="num">${timer(item.breakStartedAt)}</span><button class="btn ink" data-act="endBreak">End</button>`
+    ? `<span class="num">${timer(item.breakStartedAt)}</span>`
     : `<input class="brmin" inputmode="numeric" data-k="${k}" data-field="minutes" value="${Math.round(item.breakSeconds / 60)}" aria-label="Break minutes"><span class="u">min</span>`;
   return `<div class="brk">
-    <div class="ex-h">${icon('pause')}<div class="meta name">Break</div>${duration}${noteButton(item, k)}</div>
+    <div class="ex-h">${icon('pause')}<div class="meta name">Break</div>${duration}${noteButton(item, k)}
+      <button class="ic" data-act="remove" data-k="${k}" aria-label="Remove break">${icon('x')}</button></div>
     ${noteInput(item, k)}
   </div>`;
+}
+
+/** Break, End break while one runs, Resume break right after one ended. */
+function breakButton(training) {
+  if (training.items.some(isRunningBreak)) return '<button class="btn" data-act="endBreak">End break</button>';
+  if (lastEndedBreak(training)) return '<button class="btn" data-act="resumeBreak">Resume break</button>';
+  return `<button class="btn" data-act="takeBreak">${icon('pause', 18)} Break</button>`;
 }
 
 const endButton = logged => (logged
@@ -168,12 +183,11 @@ export function render(param) {
   const items = training.items.map((item, k) => (item.kind === 'break' ? breakCard(item, k) : exerciseCard(training, item, k)));
   const live = training.end === null;
   const end = !live ? fmtTimeInput(training.end) : plannedEnd?.trainingId === training.clientId ? fmtTimeInput(plannedEnd.ms) : '';
-  const breakRunning = training.items.some(isRunningBreak);
   const logged = training.items.some(item => item.kind === 'exercise' && loggedSets(item).length);
   const dock = live
     ? `<div class="dock">
       <button class="btn" data-act="addExercise">${icon('plus', 24)} Exercise</button>
-      <button class="btn" data-act="takeBreak" ${breakRunning ? 'disabled' : ''}>${icon('pause', 18)} Break</button>
+      ${breakButton(training)}
       ${endButton(logged)}
     </div>`
     : `<div class="dock two">
@@ -216,6 +230,14 @@ function editSet(item, el) {
     row.querySelector('.i').outerHTML = numberOnly(item, el.dataset.k, i);
     row.insertAdjacentHTML('afterend', setRow(shown(), item, el.dataset.k, i + 1));
     el.closest('.ex').querySelector('[data-act="remove"]')?.remove();
+    if (takeBreakAsRest(shown(), item, set)) {
+      [...document.querySelectorAll('.brk')].at(-1)?.remove();
+      row.insertAdjacentHTML('beforebegin', restRow(set, el.dataset.k, i));
+      const times = el.closest('.ex').querySelector('.extimes');
+      if (times) times.outerHTML = timesRow(shown(), item, el.dataset.k); // the exercise runs again
+      const button = document.querySelector('.dock [data-act="endBreak"], .dock [data-act="resumeBreak"]');
+      if (button) button.outerHTML = breakButton(shown());
+    }
   }
 
   const n = parseNumber(el.value);
@@ -224,7 +246,11 @@ function editSet(item, el) {
 
   if (set.value === null && set.weight === null && set === item.sets.at(-1)) {
     // The emptied last set becomes the empty row again.
-    removeSet(item, set);
+    if (removeSet(item, set)) {
+      refresh(); // its break is back
+      document.querySelector(`input[data-k="${el.dataset.k}"][data-i="${i}"][data-field="${el.dataset.field}"]`)?.focus();
+      return;
+    }
     row.nextElementSibling.remove();
     row.querySelector('.i').outerHTML = '<span class="num i"></span>';
   } else {
@@ -339,6 +365,19 @@ export const actions = {
   },
   endBreak() {
     endBreaks(shown());
+    refresh();
+  },
+  resumeBreak() {
+    resumeBreak(shown());
+    refresh();
+  },
+  removeRest(el) {
+    const item = itemOf(el);
+    const set = item.sets[Number(el.dataset.i)];
+    if (!set) return;
+    set.rest = null;
+    delete set.fromBreak;
+    saveSet(item, set);
     refresh();
   },
   note(el) {

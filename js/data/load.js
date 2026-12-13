@@ -4,6 +4,7 @@ import { EXERCISE_COLUMNS, PLAN_COLUMNS, TRAINING_COLUMNS, toCategory, toExercis
 import { signImages } from './images.js';
 import { allTrainings, deleteTraining, getCache, putCache, putTraining } from './local.js';
 import { adopt, busy, sendMark, sentSince } from './sync.js';
+import { restsToRows } from './trainings.js';
 
 async function fetchAll() {
   const results = await Promise.all([
@@ -65,7 +66,8 @@ async function mergeLocal(offline, keep) {
     console.error(error);
     return [];
   });
-  for (const { userId, training, version, synced } of records) {
+  for (const { userId, training: stored, version, synced } of records) {
+    const training = restsToRows(stored);
     if (userId !== state.user.id || keep.has(training.clientId)) continue; // memory has the newest copy
     const i = state.trainings.findIndex(t => t.clientId === training.clientId);
     const dirty = version > synced;

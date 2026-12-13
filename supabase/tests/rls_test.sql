@@ -230,12 +230,23 @@ select pg_temp.eq($q$select count(*) from public.trainings where client_id = '11
 select pg_temp.eq($q$select count(*) from public.training_items i join public.trainings t on t.id = i.training_id
   where t.client_id = '11111111-2222-3333-4444-555555555555'$q$, 2);
 select pg_temp.eq($q$select count(*) from public.sets s join public.training_items i on i.id = s.item_id
-  join public.trainings t on t.id = i.training_id where t.client_id = '11111111-2222-3333-4444-555555555555'$q$, 2);
--- Rest between sets (0012); an ended break keeps its start
+  join public.trainings t on t.id = i.training_id where t.client_id = '11111111-2222-3333-4444-555555555555'$q$, 3);   -- 2 sets + the rest as a break row
+-- A rest sent the old way (0012) becomes a break row before its set (0014); an ended break keeps its start
 select pg_temp.eq($q$select count(*) from public.sets s join public.training_items i on i.id = s.item_id
-  join public.trainings t on t.id = i.training_id where t.client_id = '11111111-2222-3333-4444-555555555555' and s.rest_seconds = 90$q$, 1);
+  join public.trainings t on t.id = i.training_id where t.client_id = '11111111-2222-3333-4444-555555555555' and s.is_break and s.value = 90 and s.position = 2$q$, 1);
+select pg_temp.eq($q$select count(*) from public.sets s join public.training_items i on i.id = s.item_id
+  join public.trainings t on t.id = i.training_id where t.client_id = '11111111-2222-3333-4444-555555555555' and s.rest_seconds is not null$q$, 0);
 select pg_temp.eq($q$select count(*) from public.training_items i join public.trainings t on t.id = i.training_id
   where t.client_id = '11111111-2222-3333-4444-555555555555' and i.break_seconds = 60 and i.break_started_at is not null$q$, 1);
+select pg_temp.as_admin();
+
+-- The new way: a break row with a kept weight
+select pg_temp.as_user('bbbbbbbb-0000-0000-0000-00000000000b');
+select public.save_training(jsonb_set(current_setting('rls_test.doc')::jsonb, '{items,0,sets}',
+  '[{"value": 10}, {"value": 75, "weight_kg": 20, "is_break": true}, {"value": 8}]'::jsonb));
+select pg_temp.eq($q$select count(*) from public.sets s join public.training_items i on i.id = s.item_id
+  join public.trainings t on t.id = i.training_id where t.client_id = '11111111-2222-3333-4444-555555555555'
+  and s.is_break and s.value = 75 and s.weight_kg = 20 and s.position = 2$q$, 1);
 select pg_temp.as_admin();
 
 select pg_temp.as_user('aaaaaaaa-0000-0000-0000-00000000000a');

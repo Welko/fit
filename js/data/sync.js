@@ -79,7 +79,7 @@ function toDoc(t) {
       started_at: i.kind === 'exercise' ? toIso(i.start) : null,
       ended_at: i.kind === 'exercise' ? toIso(i.end) : null,
       note: i.note?.trim() || null,
-      sets: i.sets.filter(s => s.value !== null).map(s => ({ value: s.value, weight_kg: s.weight, continues: s.continues, rest_seconds: s.rest ?? null })),
+      sets: i.sets.filter(s => s.value !== null).map(s => ({ value: s.value, weight_kg: s.weight, continues: s.continues, is_break: Boolean(s.isBreak) })),
     })),
   };
 }

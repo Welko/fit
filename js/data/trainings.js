@@ -10,12 +10,28 @@ const nextPosition = list => Math.max(0, ...list.map(x => x.position)) + 1;
 export const isRunningBreak = item => item.kind === 'break' && item.breakSeconds === null;
 /** An exercise that has started and has no end time yet. */
 export const isRunningExercise = item => item.kind === 'exercise' && item.start !== null && item.end === null;
-export const loggedSets = item => item.sets.filter(set => set.value !== null);
+// An exercise's rows are sets, sets continuing the one before (e.g. the weight
+// changed mid-set) and breaks between sets (value = seconds; the weight typed
+// before switching to a break is kept, so switching back restores it).
+/** Real sets with a value: what counts, and what later trainings show as hints. */
+export const loggedSets = item => item.sets.filter(set => set.value !== null && !set.isBreak);
+/** Rows worth keeping: sets and breaks with a value. */
+export const filledRows = item => item.sets.filter(set => set.value !== null);
 
-/** Set numbers for a list of sets; null for a set that continues the one before. */
+/** Set numbers for a list of rows; null for a break or a set that continues the one before. */
 export function setNumbers(sets) {
   let n = 0;
-  return sets.map((set, i) => (i > 0 && set.continues ? null : ++n));
+  return sets.map((set, i) => (set.isBreak || (i > 0 && set.continues) ? null : ++n));
+}
+
+/** Tapping a row's number: set → continues the set before (not the first row) → break → set. */
+export function cycleRow(item, i) {
+  const set = item.sets[i];
+  if (set.isBreak) set.isBreak = false;
+  else if (!set.continues && i > 0) set.continues = true;
+  else Object.assign(set, { continues: false, isBreak: true });
+  delete set.fromBreak;
+  saveSet(item);
 }
 
 const trainingOf = item => state.trainings.find(t => t.items.includes(item));
@@ -42,8 +58,8 @@ export function setTrainingPlan(training, planId) {
 
 /** Forgets rows without reps and exercises without sets. */
 export function dropEmptyExercises(training) {
-  for (const item of training.items) item.sets = loggedSets(item);
-  training.items = training.items.filter(item => item.kind !== 'exercise' || item.sets.length);
+  for (const item of training.items) item.sets = filledRows(item);
+  training.items = training.items.filter(item => item.kind !== 'exercise' || loggedSets(item).length);
   changed(training);
 }
 
@@ -71,12 +87,13 @@ export function archiveTraining(training) {
 
 // Items: exercises and breaks
 
-function addItem(training, fields) {
+/** Adds an item at the end, or at index `at`. */
+function addItem(training, fields, at = training.items.length) {
   const item = {
     id: null, position: nextPosition(training.items), kind: 'exercise', exerciseId: null, breakSeconds: null,
     breakStartedAt: null, start: null, end: null, note: null, sets: [], ...fields,
   };
-  training.items.push(item);
+  training.items.splice(at, 0, item);
   changed(training);
   return item;
 }
@@ -130,19 +147,40 @@ export function resumeBreak(training) {
 
 /**
  * A new set typed into the exercise just before the training's last break
- * takes that break as its rest: the break moves in between the sets.
+ * takes that break with it: the break becomes a row in between the sets.
  * Returns true if it did.
  */
 export function takeBreakAsRest(training, item, set) {
   const k = training.items.indexOf(item);
   const brk = training.items[k + 1];
   if (brk?.kind !== 'break' || k + 2 !== training.items.length || brk.note || !loggedSets(item).some(s => s !== set)) return false;
-  set.fromBreak = brk; // put back if this new set is emptied again
-  set.rest = isRunningBreak(brk) ? Math.round((Date.now() - brk.breakStartedAt) / 1000) : brk.breakSeconds;
+  const seconds = isRunningBreak(brk) ? Math.round((Date.now() - brk.breakStartedAt) / 1000) : brk.breakSeconds;
+  const row = { id: null, position: 0, value: seconds, weight: null, continues: false, isBreak: true };
+  item.sets.splice(item.sets.indexOf(set), 0, row);
+  Object.assign(set, { fromBreak: brk, breakRow: row }); // put back if this new set is emptied again
   training.items.splice(k + 1, 1);
   if (training.end === null) item.end = null; // the exercise goes on
   changed(training);
   return true;
+}
+
+/** A break between two exercises, added afterwards: as long as the gap between them, else a minute. */
+export function addBreakAt(training, k) {
+  const before = training.items[k - 1], after = training.items[k];
+  const gap = before?.end != null && after?.start != null ? Math.round((after.start - before.end) / 1000) : 0;
+  return addItem(training, { kind: 'break', breakSeconds: gap > 0 ? gap : 60, breakStartedAt: before?.end ?? null }, k);
+}
+
+/** Older phones kept a rest on the set after it (set.rest): it becomes a break row. */
+export function restsToRows(training) {
+  for (const item of training.items) {
+    item.sets = item.sets.flatMap(set => {
+      const { rest, ...row } = set;
+      row.isBreak ??= false;
+      return rest == null ? [row] : [{ id: null, position: 0, value: rest, weight: null, continues: false, isBreak: true }, row];
+    });
+  }
+  return training;
 }
 
 /** Saves an item's note, times or break length. */
@@ -159,7 +197,7 @@ export function removeItem(training, item) {
 // Sets. Rows without reps or seconds are not sent to the server.
 
 export function addSet(item) {
-  const set = { id: null, position: nextPosition(item.sets), value: null, weight: null, continues: false, rest: null };
+  const set = { id: null, position: nextPosition(item.sets), value: null, weight: null, continues: false, isBreak: false };
   item.sets.push(set);
   return set;
 }
@@ -175,6 +213,7 @@ export function removeSet(item, set) {
   const training = trainingOf(item);
   const restore = Boolean(set.fromBreak && training?.items.at(-1) === item);
   if (restore) {
+    item.sets = item.sets.filter(s => s !== set.breakRow);
     training.items.push(set.fromBreak);
     if (training.end === null) item.end = set.fromBreak.breakStartedAt ?? item.end;
   }

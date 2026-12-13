@@ -3,7 +3,7 @@ import { icon } from '../icons.js';
 import { fmtDay, fmtSeconds, fmtTime, fmtValue } from '../format.js';
 import { monthKey } from '../dates.js';
 import { state, currentTraining, exerciseById, keyOf, planById, trainingByKey } from '../data/state.js';
-import { archiveTraining, loggedSets, resumeTraining, setNumbers } from '../data/trainings.js';
+import { archiveTraining, filledRows, loggedSets, resumeTraining, setNumbers } from '../data/trainings.js';
 import { setsByCategory } from '../stats.js';
 import { categoryChip, countChips, thumb, topBar } from '../ui/parts.js';
 import { confirmDialog } from '../ui/dialog.js';
@@ -20,16 +20,18 @@ function exerciseBlock(item) {
   const exercise = exerciseById(item.exerciseId);
   const unit = exercise.measure === 'time' ? '' : 'reps'; // times read "1m30s" on their own
   const logged = loggedSets(item);
-  const numbers = setNumbers(logged);
-  // The rest (no set number) starts where the widest value starts: an invisible copy of that value sets its place.
+  const rows = filledRows(item);
+  const numbers = setNumbers(rows);
+  // A break between sets has no number; its text starts where the widest value starts
+  // (an invisible copy of that value sets its place).
   const widest = logged.map(set => fmtValue(set.value, exercise.measure)).reduce((a, b) => (b.length > a.length ? b : a), '');
-  const rest = set => (set.rest == null ? '' : `<div class="rest-l"><span></span>
-    <b class="d"><i>${esc(widest)}</i><span>${fmtSeconds(set.rest)} rest</span></b><span class="f"></span></div>`);
-  const sets = logged.map((set, i) => `${rest(set)}<div>
+  const sets = rows.map((set, i) => (set.isBreak
+    ? `<div class="rest-l"><span></span><b class="d"><i>${esc(widest)}</i><span>${fmtSeconds(set.value)} rest</span></b><span class="f"></span></div>`
+    : `<div>
       <span class="mute">${numbers[i] ?? ''}</span>
       <b>${fmtValue(set.value, exercise.measure)}</b><span class="mute">${unit}</span>
       <b>${set.weight ?? ''}</b><span class="mute">${set.weight === null ? '' : 'kg'}</span>
-    </div>`);
+    </div>`));
   const times = item.start === null ? ''
     : `<span class="small mute">${fmtTime(item.start)}${item.end === null ? '' : ` – ${fmtTime(item.end)} · ${Math.round((item.end - item.start) / 6e4)} min`}</span>`;
   return `<div class="detail-ex">

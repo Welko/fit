@@ -1,12 +1,12 @@
 import { $, esc } from '../dom.js';
 import { icon } from '../icons.js';
-import { fmtDay, fmtSeconds, fmtTime, fmtTimeInput, parseNumber, withTime } from '../format.js';
+import { fmtDay, fmtTime, fmtTimeInput, parseNumber, withTime } from '../format.js';
 import { state, currentTraining, exerciseById, keyOf, planById, trainingByKey } from '../data/state.js';
 import { fmtTarget, remainingItems } from '../data/plans.js';
 import { syncLabel } from '../data/sync.js';
 import {
   addExercise, addSet, archiveTraining, dropEmptyExercises, loggedSets, endBreaks, finishTraining, isRunningBreak, isRunningExercise, setNumbers,
-  lastEndedBreak, resumeBreak, takeBreakAsRest,
+  lastEndedBreak, resumeBreak, takeBreakAsRest, cycleRow, addBreakAt,
   removeItem, removeSet, saveEnd, saveItem, saveSet, saveStart, saveTrainingNote, setTrainingPlan, startBreak,
 } from '../data/trainings.js';
 import { previousSets } from '../stats.js';
@@ -42,32 +42,34 @@ function noteInput(item, k) {
 }
 
 function setRow(training, item, k, i) {
+  const set = item.sets[i];
+  const field = name => `data-k="${k}" data-i="${i}" data-field="${name}"`;
+  if (set?.isBreak) {
+    return `<div class="set brow">
+    <button class="num i" data-act="cycle" ${field('cycle')} aria-label="Break. Tap to make it a set">${icon('pause', 16)}</button>
+    <input inputmode="numeric" ${field('value')} value="${set.value ?? ''}" aria-label="Break seconds">
+    <span class="u">s</span>
+  </div>`;
+  }
   const exercise = exerciseById(item.exerciseId);
   const unit = exercise.measure === 'time' ? 's' : 'reps';
   const hints = previousSets(exercise.id, training);
-  const last = hints[i] ?? hints.at(-1);
+  const n = item.sets.slice(0, i).filter(s => !s.isBreak).length; // breaks don't count
+  const last = hints[n] ?? hints.at(-1);
   // The plan's reps range and weight win over last time's numbers.
   const target = targetFor(training, exercise.id);
   const hint = { value: (target && range(target)) ?? last?.value, weight: target?.weight ?? last?.weight };
-  const set = item.sets[i];
   const number = set ? setNumbers(item.sets)[i] ?? '' : '';
-  const field = name => `data-k="${k}" data-i="${i}" data-field="${name}"`;
-  const numberCell = set && i > 0
-    ? `<button class="num i" data-act="continues" data-k="${k}" data-i="${i}" aria-pressed="${set.continues}" aria-label="Continues the set before">${number}</button>`
-    : `<span class="num i">${number}</span>`;
-  return `${set?.rest != null ? restRow(set, k, i) : ''}<div class="set">
+  const numberCell = set
+    ? `<button class="num i" data-act="cycle" ${field('cycle')} aria-label="${set.continues ? 'Continues the set before' : 'Set'}. Tap to change">${number}</button>`
+    : '<span class="num i"></span>';
+  return `<div class="set">
     ${numberCell}
-    <input inputmode="numeric" ${field('value')} value="${set?.value ?? ''}" placeholder="${hint?.value ?? ''}" aria-label="Set ${i + 1} ${unit}">
+    <input inputmode="numeric" ${field('value')} value="${set?.value ?? ''}" placeholder="${hint?.value ?? ''}" aria-label="Set ${n + 1} ${unit}">
     <span class="u">${unit}</span>
-    <input inputmode="decimal" ${field('weight')} value="${set?.weight ?? ''}" placeholder="${hint?.weight ?? ''}" aria-label="Set ${i + 1} weight">
+    <input inputmode="decimal" ${field('weight')} value="${set?.weight ?? ''}" placeholder="${hint?.weight ?? ''}" aria-label="Set ${n + 1} weight">
     <span class="u">kg</span>
   </div>`;
-}
-
-/** The rest taken before set i: a pause icon instead of a set number. */
-function restRow(set, k, i) {
-  return `<div class="rest"><span class="ri">${icon('pause', 16)}</span><span class="num">${fmtSeconds(set.rest)}</span><span class="u">rest</span>
-    <button class="ic" data-act="removeRest" data-k="${k}" data-i="${i}" aria-label="Remove rest">${icon('x', 18)}</button></div>`;
 }
 
 /** Start and end time of an exercise, with its length (or a timer while it runs). */
@@ -148,8 +150,7 @@ function breakCard(item, k) {
     ? `<span class="num">${timer(item.breakStartedAt)}</span>`
     : `<input class="brmin" inputmode="numeric" data-k="${k}" data-field="minutes" value="${Math.round(item.breakSeconds / 60)}" aria-label="Break minutes"><span class="u">min</span>`;
   return `<div class="brk">
-    <div class="ex-h">${icon('pause')}<div class="meta name">Break</div>${duration}${noteButton(item, k)}
-      <button class="ic" data-act="remove" data-k="${k}" aria-label="Remove break">${icon('x')}</button></div>
+    <div class="ex-h">${icon('pause')}<div class="meta name">Break</div>${duration}${noteButton(item, k)}</div>
     ${noteInput(item, k)}
   </div>`;
 }
@@ -180,7 +181,10 @@ export function render(param) {
       : `${topBar('Training')}<p class="mute">No training in progress.</p><button class="btn ink" data-start>${icon('play', 18)} Start training</button>`;
   }
 
-  const items = training.items.map((item, k) => (item.kind === 'break' ? breakCard(item, k) : exerciseCard(training, item, k)));
+  // Between two exercises without a break: a faint button to add one.
+  const addBreak = k => `<button class="addbrk" data-act="addBreak" data-k="${k}">${icon('pause', 14)} Add break</button>`;
+  const items = training.items.map((item, k) => (item.kind === 'break' ? breakCard(item, k)
+    : (training.items[k - 1]?.kind === 'exercise' ? addBreak(k) : '') + exerciseCard(training, item, k)));
   const live = training.end === null;
   const end = !live ? fmtTimeInput(training.end) : plannedEnd?.trainingId === training.clientId ? fmtTimeInput(plannedEnd.ms) : '';
   const logged = training.items.some(item => item.kind === 'exercise' && loggedSets(item).length);
@@ -227,28 +231,33 @@ function editSet(item, el) {
   if (!set) {
     if (!el.value.trim()) return;
     set = addSet(item);
-    row.querySelector('.i').outerHTML = numberOnly(item, el.dataset.k, i);
-    row.insertAdjacentHTML('afterend', setRow(shown(), item, el.dataset.k, i + 1));
-    el.closest('.ex').querySelector('[data-act="remove"]')?.remove();
+    const k = el.dataset.k;
+    let at = i;
     if (takeBreakAsRest(shown(), item, set)) {
+      // The break becomes the row above; this row and the ones after move down one.
+      row.insertAdjacentHTML('beforebegin', setRow(shown(), item, k, i));
+      at = i + 1;
+      row.querySelectorAll('[data-i]').forEach(x => { x.dataset.i = at; });
       [...document.querySelectorAll('.brk')].at(-1)?.remove();
-      row.insertAdjacentHTML('beforebegin', restRow(set, el.dataset.k, i));
       const times = el.closest('.ex').querySelector('.extimes');
-      if (times) times.outerHTML = timesRow(shown(), item, el.dataset.k); // the exercise runs again
+      if (times) times.outerHTML = timesRow(shown(), item, k); // the exercise runs again
       const button = document.querySelector('.dock [data-act="endBreak"], .dock [data-act="resumeBreak"]');
       if (button) button.outerHTML = breakButton(shown());
     }
+    row.querySelector('.i').outerHTML = numberOnly(item, k, at);
+    row.insertAdjacentHTML('afterend', setRow(shown(), item, k, at + 1));
+    el.closest('.ex').querySelector('[data-act="remove"]')?.remove();
   }
 
   const n = parseNumber(el.value);
   if (el.dataset.field === 'value') set.value = n === null ? null : Math.round(n);
   else set.weight = n;
 
-  if (set.value === null && set.weight === null && set === item.sets.at(-1)) {
+  if (!set.isBreak && set.value === null && set.weight === null && set === item.sets.at(-1)) {
     // The emptied last set becomes the empty row again.
     if (removeSet(item, set)) {
       refresh(); // its break is back
-      document.querySelector(`input[data-k="${el.dataset.k}"][data-i="${i}"][data-field="${el.dataset.field}"]`)?.focus();
+      document.querySelector(`input[data-k="${el.dataset.k}"][data-i="${item.sets.length}"][data-field="${el.dataset.field}"]`)?.focus();
       return;
     }
     row.nextElementSibling.remove();
@@ -328,7 +337,10 @@ export function change(el) {
   } else if (field === 'value' || field === 'weight') {
     const item = itemOf(el);
     const set = item.sets[Number(el.dataset.i)];
-    if (set && set.value === null && set.weight === null) {
+    if (set?.isBreak && !(set.value > 0)) {
+      removeSet(item, set); // a break set to 0 (or emptied) is removed
+      refresh();
+    } else if (set && !set.isBreak && set.value === null && set.weight === null) {
       removeSet(item, set);
       refresh();
     }
@@ -371,14 +383,13 @@ export const actions = {
     resumeBreak(shown());
     refresh();
   },
-  removeRest(el) {
-    const item = itemOf(el);
-    const set = item.sets[Number(el.dataset.i)];
-    if (!set) return;
-    set.rest = null;
-    delete set.fromBreak;
-    saveSet(item, set);
+  addBreak(el) {
+    const k = Number(el.dataset.k);
+    addBreakAt(shown(), k);
     refresh();
+    const input = document.querySelector(`.brmin[data-k="${k}"]`);
+    input?.focus();
+    input?.select();
   },
   note(el) {
     const item = itemOf(el);
@@ -392,12 +403,10 @@ export const actions = {
       refresh();
     }
   },
-  continues(el) {
+  cycle(el) {
     const item = itemOf(el);
-    const set = item.sets[Number(el.dataset.i)];
-    if (!set) return;
-    set.continues = !set.continues;
-    saveSet(item, set);
+    if (!item?.sets[Number(el.dataset.i)]) return;
+    cycleRow(item, Number(el.dataset.i));
     refresh();
   },
   remove(el) {

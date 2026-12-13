@@ -53,7 +53,6 @@ function actionsRow(training) {
   return `<div class="detail-actions">
     ${canResume ? `<button class="btn ink" data-act="resume" data-id="${keyOf(training)}" ${blocked ? 'disabled' : ''}>Resume</button>` : ''}
     <a class="btn" href="${edit}">Edit</a>
-    ${training.end !== null ? `<button class="btn" data-act="share" data-id="${keyOf(training)}">Share</button>` : ''}
     <button class="btn" data-act="archive" data-id="${keyOf(training)}">Archive</button>
     ${blocked ? '<span class="small mute">Finish the current training to resume this one</span>' : ''}
   </div>`;
@@ -63,7 +62,8 @@ export function render(param) {
   const training = trainingByKey(param);
   if (!training) return `${topBar('Training', backTo('#/'))}<p class="mute">This training is not available.</p>`;
 
-  return `${topBar(fmtDay(training.start), backTo(`#/history/${monthKey(new Date(training.start))}`))}
+  const share = training.end !== null ? `<button class="ic" data-act="share" data-id="${keyOf(training)}" aria-label="Share">${icon('share')}</button>` : '';
+  return `${topBar(fmtDay(training.start), backTo(`#/history/${monthKey(new Date(training.start))}`), share)}
     ${content(training)}
     ${actionsRow(training)}`;
 }

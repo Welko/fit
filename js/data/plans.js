@@ -80,7 +80,7 @@ export function planFromJson(json) {
   };
 }
 
-/** "4 × 6–8 · 20 kg", "3 sets", "30s–45s", "10m". Empty when there is no target. */
+/** "4 × 6–8 · 20 kg", "3 sets", "30s–45s", "1m 30s". Empty when there is no target. */
 export function fmtTarget(item) {
   const time = exerciseById(item.exerciseId)?.measure === 'time';
   const show = n => (time ? fmtSeconds(n) : n);

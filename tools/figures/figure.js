@@ -677,7 +677,7 @@ function cable(e, fig) {
     const d = L.clone().sub(R).normalize();
     g.add(tube(R.clone().addScaledVector(d, -0.06).toArray(), L.clone().addScaledVector(d, 0.06).toArray(), 0.014, 'bar'));
   } else if (handle === 'rope' && hands.length === 2) {
-    attach = mid.clone().add(P.clone().sub(mid).normalize().multiplyScalar(0.14));
+    attach = mid.clone().add(P.clone().sub(mid).normalize().multiplyScalar(e.rope || 0.14)); // rope: length from the hands to the knot
     for (const h of hands) g.add(rope([attach, attach.clone().lerp(h, 0.5).addScaledVector(P.clone().sub(mid).normalize(), -0.02), h], 0.012, 'grip'));
   } else for (const h of hands) g.add(tube(h.clone().add(new THREE.Vector3(0, 0.05, 0)).toArray(), h.clone().add(new THREE.Vector3(0, -0.05, 0)).toArray(), 0.012, 'grip'));
   g.add(tube(P.toArray(), attach.toArray(), 0.007, 'cable', 8));

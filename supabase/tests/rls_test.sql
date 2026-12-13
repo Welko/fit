@@ -34,6 +34,15 @@ begin
   execute 'set local role authenticated';
 end $$;
 
+-- The same user through an AI app (OAuth token: has a client_id claim).
+create function pg_temp.as_ai_app(uid text) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', uid, 'role', 'authenticated', 'client_id', 'rls-test-client')::text, true);
+  perform set_config('request.jwt.claim.sub', uid, true);
+  execute 'set local role authenticated';
+end $$;
+
 create function pg_temp.as_admin() returns void language plpgsql as $$
 begin
   execute 'reset role';
@@ -276,6 +285,36 @@ select pg_temp.as_user('aaaaaaaa-0000-0000-0000-00000000000a');
 select pg_temp.fails($q$insert into public.exercises (name, category_id) select 'RLS test own renamed', min(id) from public.categories$q$);  -- editors neither
 update public.exercises set name = 'RLS test own by A' where name = 'RLS test own renamed';     -- editors edit all
 select pg_temp.eq($q$select count(*) from public.exercises where name = 'RLS test own by A'$q$, 1);
+select pg_temp.as_admin();
+
+-- AI apps (0017): no exercise changes or photos; calls and writes are limited.
+select pg_temp.as_ai_app('bbbbbbbb-0000-0000-0000-00000000000b');
+select pg_temp.fails($q$insert into public.exercises (name, category_id) select 'RLS test by AI', min(id) from public.categories$q$);
+update public.exercises set name = 'RLS test AI renamed' where name = 'RLS test own by A';    -- silently 0 rows
+select pg_temp.eq($q$select count(*) from public.exercises where name = 'RLS test AI renamed'$q$, 0);
+select pg_temp.fails($q$insert into storage.objects (bucket_id, name) select 'exercise-images', id || '/2.jpg' from public.exercises where name = 'RLS test own by A'$q$);
+select pg_temp.fails('select count(*) from private.ai_calls');      -- the counts are not readable
+select pg_temp.eq('select count(*) from public.trainings', 2);       -- reading is fine
+do $$ begin for i in 1..30 loop perform public.ai_call(); end loop; end $$;
+select pg_temp.fails('select public.ai_call()');                       -- 31st call within a minute
+do $$ begin for i in 1..100 loop
+  perform public.save_training(json_build_object('client_id', gen_random_uuid(), 'started_at', now() - interval '2 hours',
+    'ended_at', now() - interval '1 hour', 'items', '[]'::json)::jsonb);
+end loop; end $$;
+select pg_temp.fails($q$select public.save_training(json_build_object('client_id', gen_random_uuid(), 'started_at', now() - interval '2 hours',
+  'ended_at', now() - interval '1 hour', 'items', '[]'::json)::jsonb)$q$);       -- 101st training today
+select pg_temp.fails($q$insert into public.plans (name, abbr) values ('RLS test AI plan', 'AI')$q$);
+select pg_temp.as_admin();
+
+-- The same user in the app (no client_id) is not limited.
+select pg_temp.as_user('bbbbbbbb-0000-0000-0000-00000000000b');
+select public.save_training(json_build_object('client_id', gen_random_uuid(), 'started_at', now() - interval '2 hours',
+  'ended_at', now() - interval '1 hour', 'items', '[]'::json)::jsonb);
+insert into public.plans (name, abbr) values ('RLS test app plan', 'AP');
+insert into public.exercises (name, category_id) select 'RLS test app exercise', min(id) from public.categories;
+select pg_temp.as_admin();
+set local role anon;
+select pg_temp.fails('select public.ai_call()');
 select pg_temp.as_admin();
 
 rollback;

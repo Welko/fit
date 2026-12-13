@@ -20,12 +20,13 @@ const RESOURCE = Deno.env.get('REPS_MCP_URL') ?? `${SUPABASE_URL}/functions/v1/m
 const METADATA_URL = `${RESOURCE}/.well-known/oauth-protected-resource`;
 
 const INSTRUCTIONS = `Reps is the user's personal training log (gym and home workouts).
-- Exercise names follow "Base name (variant)", e.g. "Bench press (barbell)", "Row (cable, bend forward)". Before add_exercise, search list_exercises: the exercise may exist under another name.
+- Exercise names follow "Base name (variant)", e.g. "Bench press (barbell)", "Row (cable, bend forward)". Search list_exercises: an exercise may exist under another name. AI apps cannot add exercises: if one is really missing, ask the user to add it in the Reps app.
 - Weights are kg. Barbell weights are per side; cable weights are the number on the stack.
 - A set's value is reps, or seconds for timed exercises (measure "time").
 - A set with continues=true continues the set before it (e.g. a drop set) and does not count as a new set.
 - Weekly goals are sets per category per week (Monday to Sunday).
-- Times are ISO 8601. Ask the user for the date and time of a training rather than guessing.`;
+- Times are ISO 8601. Ask the user for the date and time of a training rather than guessing.
+- Limits: 30 tool calls a minute, 500 a day, and 100 trainings or plans saved a day.`;
 
 // ---------------------------------------------------------------------------
 // HTTP
@@ -132,7 +133,7 @@ function findExercise(cat: Catalog, ref: string | number): Row {
   if (found.length) return found.find(e => !e.archived) ?? found[0];
   const base = name.replace(/\s*\(.*$/, '');
   const close = cat.exercises.filter(e => !e.archived && norm(e.name).includes(base)).slice(0, 8).map(e => e.name);
-  throw new UserError(`No exercise called "${ref}".` + (close.length ? ` Similar: ${close.join('; ')}.` : ' Use list_exercises, or add_exercise if it is really new.'));
+  throw new UserError(`No exercise called "${ref}".` + (close.length ? ` Similar: ${close.join('; ')}.` : ' Use list_exercises; if it is really missing, the user can add it in the Reps app.'));
 }
 
 function findCategory(cat: Catalog, ref: string): number {
@@ -227,7 +228,7 @@ const toInstant = (value: string, timeZone: string) =>
 const text = (value: unknown) => ({ content: [{ type: 'text' as const, text: typeof value === 'string' ? value : JSON.stringify(value) }] });
 
 /** Runs a tool; mistakes the model can fix come back as tool errors it can read. */
-function tool<A>(fn: (args: A) => Promise<unknown>) {
+function runTool<A>(fn: (args: A) => Promise<unknown>) {
   return async (args: A) => {
     try {
       return text(await fn(args));
@@ -258,6 +259,11 @@ const itemArg = z.object({
 });
 
 export function buildServer(db: SupabaseClient) {
+  // Every tool call counts against the user's limits (0017), checked in the database.
+  const tool = <A>(fn: (args: A) => Promise<unknown>) => runTool(async (args: A) => {
+    must(await db.rpc('ai_call'));
+    return fn(args);
+  });
   const server = new McpServer({ name: 'reps', title: 'Reps', version: '1.0.0' }, { instructions: INSTRUCTIONS });
 
   server.registerTool('list_exercises', {
@@ -415,26 +421,6 @@ export function buildServer(db: SupabaseClient) {
     return { saved: trainingOut(saved, cat, plans) };
   }));
 
-  server.registerTool('add_exercise', {
-    title: 'Add an exercise',
-    description: 'Adds a new exercise for everyone. Check list_exercises first: it may exist under another name. Name it "Base name (variant)", e.g. "Curl (dumbbell, incline)".',
-    inputSchema: {
-      name: z.string().min(1).max(100),
-      category: z.string().describe('Category name, from list_exercises'),
-      measure: z.enum(['reps', 'time']).optional().describe('time: the value of a set is seconds. Default reps.'),
-    },
-    annotations: WRITE,
-  }, tool(async ({ name, category, measure = 'reps' }: { name: string; category: string; measure?: 'reps' | 'time' }) => {
-    const cat = await catalog(db);
-    const same = cat.exercises.find(e => norm(e.name) === norm(name));
-    if (same) throw new UserError(`"${same.name}" already exists (id ${same.id}).`);
-    const result = await db.from('exercises').insert({ name: name.trim(), category_id: findCategory(cat, category), measure })
-      .select('id, name, measure').single();
-    if (result.error?.code === '23505') throw new UserError(`"${name}" already exists.`);
-    const row = must(result) as Row;
-    return { added: { ...row, category } };
-  }));
-
   server.registerTool('create_plan', {
     title: 'Create a plan',
     description: 'Creates a training plan for the user. Each exercise has a number of sets (or a range) and a reps/seconds range.',
@@ -457,6 +443,10 @@ export function buildServer(db: SupabaseClient) {
   }, tool(async (args: { name: string; abbr: string; color?: string; note?: string; exercises: Row[] }) => {
     const [cat, plans] = await Promise.all([catalog(db), planNames(db)]);
     if ([...plans.values()].some(name => norm(name) === norm(args.name))) throw new UserError(`You already have a plan called "${args.name}".`);
+    args.exercises.forEach(x => {
+      if (x.sets != null && x.sets_max != null && x.sets_max < x.sets) throw new UserError(`${x.exercise}: sets_max is below sets.`);
+      if (x.value_min != null && x.value_max != null && x.value_max < x.value_min) throw new UserError(`${x.exercise}: value_max is below value_min.`);
+    });
     const items = args.exercises.map((x, i) => ({
       position: i + 1, exercise_id: findExercise(cat, x.exercise).id, sets: x.sets ?? null, sets_max: x.sets_max ?? null,
       value_min: x.value_min ?? null, value_max: x.value_max ?? null, weight_kg: x.weight_kg ?? null, note: x.note ?? null,

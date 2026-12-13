@@ -59,7 +59,7 @@ psql -d reps_test -v ON_ERROR_STOP=1 -f supabase/tests/local_stub.sql \
   -f supabase/migrations/0007_exercise_times.sql -f supabase/migrations/0008_weekly_goals.sql \
   -f supabase/migrations/0009_one_colour_scheme.sql -f supabase/migrations/0010_offline_trainings.sql \
   -f supabase/migrations/0011_plan_sets_range.sql -f supabase/migrations/0012_set_rest.sql -f supabase/migrations/0013_anyone_adds_exercises.sql -f supabase/migrations/0014_break_rows.sql -f supabase/migrations/0015_drop_rest_seconds.sql \
-  -f supabase/migrations/0016_private_creator.sql \
+  -f supabase/migrations/0016_private_creator.sql -f supabase/migrations/0017_ai_app_limits.sql \
   -f supabase/tests/rls_test.sql
 ```
 
@@ -70,9 +70,11 @@ inside a transaction that is rolled back, and ends with `ALL RLS TESTS PASSED`.
 
 `supabase/functions/mcp` is a remote MCP server, so a user can tell an AI app
 (e.g. Claude) to read and log their training. Tools: `list_exercises`,
-`get_trainings`, `weekly_progress`, `list_plans`, `log_training`, `add_exercise`,
-`create_plan`. It uses the user's own token and the publishable key, so RLS
-applies exactly as in the app.
+`get_trainings`, `weekly_progress`, `list_plans`, `log_training`, `create_plan`.
+It uses the user's own token and the publishable key, so RLS applies exactly as
+in the app. AI apps cannot add or change exercises, and are limited to 30 tool
+calls a minute, 500 a day and 100 saved trainings or plans a day (0017, enforced
+in the database).
 
 Login is Supabase Auth's OAuth 2.1 server (beta). Setup, once:
 

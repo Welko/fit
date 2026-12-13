@@ -31,7 +31,7 @@ function consent() {
       <p class="small mute">It will be able to:</p>
       <ul>
         <li>read your trainings, plans and weekly goals</li>
-        <li>log trainings, add exercises and create plans</li>
+        <li>log trainings and create plans</li>
       </ul>
       <p class="small mute">It cannot see anyone else's trainings. You can disconnect it in Settings.</p>
       <p class="small mute">Returns to ${esc(host(details.redirect_uri))}</p>

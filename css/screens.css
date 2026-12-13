@@ -185,4 +185,5 @@ textarea.note { display: block; width: 100%; margin-top: 10px; padding: 8px 10px
 .rest .ic { width: 32px; height: 32px; margin-left: auto; }
 .detail-ex .sl .rest-l span { padding-top: 7px; color: var(--mute); line-height: 18px; } /* as tall as a set row, text on the same line as "reps" */
 .detail-ex .sl .rest-l .i { margin-left: -4px; vertical-align: -2px; } /* the bars line up with the set numbers */
-.detail-ex .sl .rest-l span + span { grid-column: span 4; }
+.detail-ex .sl .rest-l .d { justify-self: end; width: 0; padding-right: 6px; direction: rtl; white-space: nowrap; } /* right-aligned with the reps, without widening their column */
+.detail-ex .sl .rest-l span:last-child { grid-column: span 3; }

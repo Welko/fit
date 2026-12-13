@@ -59,13 +59,15 @@ function setRow(training, item, k, i) {
   // The plan's reps range and weight win over last time's numbers.
   const target = targetFor(training, exercise.id);
   const hint = { value: (target && range(target)) ?? last?.value, weight: target?.weight ?? last?.weight };
+  // Typing only a weight fills the reps with the hint's number (the lower one of a range).
+  const fill = target?.min ?? target?.max ?? last?.value ?? '';
   const number = set ? setNumbers(item.sets)[i] ?? '' : '';
   const numberCell = set
     ? `<button class="num i" data-act="cycle" ${field('cycle')} aria-label="${set.continues ? 'Continues the set before' : 'Set'}. Tap to change">${number}</button>`
     : '<span class="num i"></span>';
   return `<div class="set">
     ${numberCell}
-    <input inputmode="numeric" ${field('value')} value="${set?.value ?? ''}" placeholder="${hint?.value ?? ''}" aria-label="Set ${n + 1} ${unit}">
+    <input inputmode="numeric" ${field('value')} value="${set?.value ?? ''}" placeholder="${hint?.value ?? ''}" data-fill="${fill}" aria-label="Set ${n + 1} ${unit}">
     <span class="u">${unit}</span>
     <input inputmode="decimal" ${field('weight')} value="${set?.weight ?? ''}" placeholder="${hint?.weight ?? ''}" aria-label="Set ${n + 1} weight">
     <span class="u">kg</span>
@@ -252,6 +254,12 @@ function editSet(item, el) {
   const n = parseNumber(el.value);
   if (el.dataset.field === 'value') set.value = n === null ? null : Math.round(n);
   else set.weight = n;
+  // A weight without reps would not count as a set: take the reps shown as the hint.
+  const reps = row.querySelector('[data-field="value"]');
+  if (el.dataset.field === 'weight' && set.weight !== null && set.value === null && reps?.dataset.fill) {
+    set.value = Number(reps.dataset.fill);
+    reps.value = reps.dataset.fill;
+  }
 
   if (!set.isBreak && set.value === null && set.weight === null && set === item.sets.at(-1)) {
     // The emptied last set becomes the empty row again.

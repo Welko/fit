@@ -11,11 +11,12 @@ import { go } from '../router.js';
 const MIN_SCALE = 20;
 const monthIndex = date => date.getFullYear() * 12 + date.getMonth();
 
+/** Each box is exactly as wide as its sets on the month's scale (less the 2 px gap), so a set has the same width everywhere. */
 function boxes(counts, max) {
   const items = state.categories
     .filter(c => counts[c.id])
-    .map(c => `<span class="box" style="${colorVar(c.id)};flex:${counts[c.id]} 1 0" title="${esc(c.name)} ${counts[c.id]}">${counts[c.id]}</span>`);
-  return `<span class="track"><span class="boxes" style="width:${(total(counts) / max) * 100}%">${items.join('')}</span></span>`;
+    .map(c => `<span class="box" style="${colorVar(c.id)};width:calc(${(counts[c.id] / max) * 100}% - 2px)" title="${esc(c.name)} ${counts[c.id]}"><span>${counts[c.id]}</span></span>`);
+  return `<span class="track">${items.join('')}</span>`;
 }
 
 /** One ring per category with a goal: sets done this week out of the goal. */

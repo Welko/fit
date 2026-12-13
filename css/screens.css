@@ -35,9 +35,9 @@ a.hday:hover { background: var(--field); }
 .hl { flex: none; width: 14px; color: var(--mute); font-size: 14px; font-weight: 600; text-align: center; }
 .hl.today { color: var(--ink); }
 .hd { flex: none; width: 52px; color: var(--mute); font-size: 14px; white-space: nowrap; }
-.track { display: flex; flex: 1; }
-.boxes { display: flex; gap: 2px; }
-.box { display: grid; place-items: center; min-width: 22px; height: 24px; padding: 0 4px; border-radius: 3px; background: var(--c); color: #141414; font: 600 17px var(--cond); }
+.track { display: flex; flex: 1; gap: 2px; min-width: 0; }
+.box { display: grid; flex: none; place-items: center; height: 24px; overflow: hidden; border-radius: 3px; background: var(--c); color: #141414; font: 600 17px var(--cond); container-type: inline-size; }
+.box span { font-size: min(17px, 120cqi); } /* smaller digits in a narrow box (one set) */
 .lfix { position: fixed; bottom: var(--nav); left: 50%; z-index: 4; justify-content: center; width: 100%; max-width: 480px; margin: 0; padding: 10px 16px; border-top: 1px solid var(--line); background: var(--bg); transform: translateX(-50%); }
 .lfix-space { height: 80px; }
 

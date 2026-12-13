@@ -3,11 +3,13 @@ import { state, exerciseById } from './state.js';
 import { EXERCISE_COLUMNS, toExercise } from './rows.js';
 import { uploadImage } from './images.js';
 
-/** Inserts or updates an exercise (editors only). `photo` is an optional JPEG blob. */
+/** Inserts an exercise (anyone) or updates one (editors, or whoever added it). `photo` is an optional JPEG blob. */
 export async function saveExercise({ id, name, categoryId, measure, photo }) {
   const fields = { name, category_id: categoryId, measure };
   const query = id ? db.from('exercises').update(fields).eq('id', id) : db.from('exercises').insert(fields);
-  let row = must(await query.select(EXERCISE_COLUMNS).single());
+  const result = await query.select(EXERCISE_COLUMNS).single();
+  if (result.error?.code === '23505') throw new Error(`An exercise called “${name}” already exists.`); // unique name
+  let row = must(result);
 
   if (photo) {
     const imagePath = await uploadImage(row.id, photo);

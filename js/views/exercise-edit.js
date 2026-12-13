@@ -1,13 +1,13 @@
 import { esc } from '../dom.js';
 import { icon } from '../icons.js';
-import { state, exerciseById } from '../data/state.js';
+import { state, canEdit, exerciseById, sameName } from '../data/state.js';
 import { saveExercise, setFavourite } from '../data/exercises.js';
 import { toThumbnail } from '../data/images.js';
 import { colorVar, thumb, topBar } from '../ui/parts.js';
 import { toast } from '../ui/toast.js';
 import { backTo, go, refresh } from '../router.js';
 
-// Read-only for non-editors, except the favourite star.
+// Read-only (except the favourite star) unless you are an editor or added the exercise.
 let draft = null; // unsaved edits of the exercise on screen
 
 function draftFor(param) {
@@ -21,6 +21,7 @@ function draftFor(param) {
     categoryId: exercise?.categoryId ?? state.categories[0].id,
     measure: exercise?.measure ?? 'reps',
     imagePath: exercise?.imagePath ?? null,
+    createdBy: exercise?.createdBy ?? null,
     photo: null, // new JPEG blob, uploaded on save
     photoUrl: null,
     favourite: exercise ? state.favourites.has(exercise.id) : false,
@@ -36,7 +37,7 @@ export function render(param) {
   const d = draftFor(param);
   if (!d.found) return `${topBar('Exercise', backTo('#/exercises'))}<p class="mute">Exercise not found.</p>`;
 
-  const editable = state.profile.isEditor;
+  const editable = canEdit(d);
   const disabled = editable ? '' : 'disabled';
   const title = !d.id ? 'New exercise' : editable ? 'Edit exercise' : esc(d.name);
   const star = `<button class="ic fav${d.favourite ? ' on' : ''}" data-act="favourite" aria-pressed="${d.favourite}" aria-label="Favourite">${icon('star')}</button>`;
@@ -88,6 +89,8 @@ export const actions = {
   async save() {
     const name = draft.name.trim();
     if (!name) return toast('Give the exercise a name.');
+    const existing = sameName(name, draft.id);
+    if (existing) return toast(`“${existing.name}” already exists.`);
     const exercise = await saveExercise({ ...draft, name });
     if (draft.favourite !== state.favourites.has(exercise.id)) await setFavourite(exercise.id, draft.favourite);
     draft = null;

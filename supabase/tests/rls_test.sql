@@ -65,7 +65,7 @@ select pg_temp.eq('select public.is_editor()::int', 0);
 select pg_temp.fails('update public.profiles set is_editor = true');
 select pg_temp.fails($q$update public.categories set color = '#000000'$q$);
 select pg_temp.fails('delete from public.categories');
-select pg_temp.fails($q$insert into public.exercises (name, category_id) values ('RLS test nope', 1)$q$);
+select pg_temp.fails($q$insert into public.exercises (name, category_id, created_by) values ('RLS test nope', 1, 'aaaaaaaa-0000-0000-0000-00000000000a')$q$);  -- not as someone else
 select pg_temp.fails($q$insert into storage.objects (bucket_id, name) values ('exercise-images', 'rls-test-b.jpg')$q$);
 select pg_temp.as_admin();
 
@@ -243,6 +243,25 @@ select pg_temp.fails($q$select public.save_training(current_setting('rls_test.do
 select pg_temp.as_admin();
 select pg_temp.eq($q$select count(*) from public.trainings where client_id = '11111111-2222-3333-4444-555555555555'
   and user_id = 'bbbbbbbb-0000-0000-0000-00000000000b' and note = 'offline'$q$, 1);
+
+-- Anyone adds exercises (0013): not existing ones; the creator may edit theirs and add its photo.
+select pg_temp.as_user('bbbbbbbb-0000-0000-0000-00000000000b');
+insert into public.exercises (name, category_id) select 'RLS test own', min(id) from public.categories;
+select pg_temp.eq($q$select count(*) from public.exercises where name = 'RLS test own' and created_by = 'bbbbbbbb-0000-0000-0000-00000000000b'$q$, 1);
+select pg_temp.fails($q$insert into public.exercises (name, category_id) select ' rls TEST push-UPS ', min(id) from public.categories$q$);  -- exists
+update public.exercises set name = 'RLS test own renamed' where name = 'RLS test own';
+select pg_temp.eq($q$select count(*) from public.exercises where name = 'RLS test own renamed'$q$, 1);
+update public.exercises set name = 'RLS test hacked' where name = 'RLS test push-ups';   -- A's: silently 0 rows
+select pg_temp.eq($q$select count(*) from public.exercises where name = 'RLS test push-ups'$q$, 1);
+select pg_temp.fails($q$update public.exercises set archived = true where name = 'RLS test own renamed'$q$);
+insert into storage.objects (bucket_id, name) select 'exercise-images', id || '/1.jpg' from public.exercises where name = 'RLS test own renamed';
+select pg_temp.fails($q$insert into storage.objects (bucket_id, name) select 'exercise-images', id || '/1.jpg' from public.exercises where name = 'RLS test push-ups'$q$);
+select pg_temp.fails($q$insert into storage.objects (bucket_id, name) values ('exercise-images', 'rls-test-b.jpg')$q$);
+select pg_temp.as_user('aaaaaaaa-0000-0000-0000-00000000000a');
+select pg_temp.fails($q$insert into public.exercises (name, category_id) select 'RLS test own renamed', min(id) from public.categories$q$);  -- editors neither
+update public.exercises set name = 'RLS test own by A' where name = 'RLS test own renamed';     -- editors edit all
+select pg_temp.eq($q$select count(*) from public.exercises where name = 'RLS test own by A'$q$, 1);
+select pg_temp.as_admin();
 
 rollback;
 -- Only reached if nothing above failed.

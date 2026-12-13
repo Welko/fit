@@ -6,7 +6,11 @@ import { state, currentTraining, exerciseById, keyOf, planById, trainingByKey } 
 import { archiveTraining, filledRows, loggedSets, resumeTraining, setNumbers } from '../data/trainings.js';
 import { setsByCategory } from '../stats.js';
 import { categoryChip, countChips, thumb, topBar } from '../ui/parts.js';
-import { confirmDialog } from '../ui/dialog.js';
+import { confirmDialog, openSheet } from '../ui/dialog.js';
+import { shareFile, shareText } from '../ui/share.js';
+import { trainingText, shareDate } from '../data/training-text.js';
+import { trainingImage } from '../ui/training-image.js';
+import { toast } from '../ui/toast.js';
 import { backTo, go } from '../router.js';
 
 const quote = note => (note ? `<div class="small mute quote">“${esc(note)}”</div>` : '');
@@ -49,6 +53,7 @@ function actionsRow(training) {
   return `<div class="detail-actions">
     ${canResume ? `<button class="btn ink" data-act="resume" data-id="${keyOf(training)}" ${blocked ? 'disabled' : ''}>Resume</button>` : ''}
     <a class="btn" href="${edit}">Edit</a>
+    ${training.end !== null ? `<button class="btn" data-act="share" data-id="${keyOf(training)}">Share</button>` : ''}
     <button class="btn" data-act="archive" data-id="${keyOf(training)}">Archive</button>
     ${blocked ? '<span class="small mute">Finish the current training to resume this one</span>' : ''}
   </div>`;
@@ -72,7 +77,31 @@ export function render(param) {
     ${actionsRow(training)}`;
 }
 
+/** Resolves with 'text', 'image', or undefined if dismissed. */
+function pickShare() {
+  const option = (value, name, sub) => `<button class="opt" data-how="${value}"><span class="meta"><span class="name">${name}</span><br><span class="mute small">${sub}</span></span></button>`;
+  return new Promise(resolve => {
+    openSheet('Share training', option('text', 'Text', 'For a chat or notes') + option('image', 'Image', 'A picture of the training, for chats or Photos'), {
+      onClick(ev, close) {
+        const button = ev.target.closest('[data-how]');
+        if (button) close(button.dataset.how);
+      },
+      onClose: value => resolve(value ?? undefined),
+    });
+  });
+}
+
 export const actions = {
+  async share(el) {
+    const training = trainingByKey(el.dataset.id);
+    const how = await pickShare();
+    if (how === 'text') {
+      if (await shareText(trainingText(training)) === 'copied') toast('Copied to the clipboard');
+    } else if (how === 'image') {
+      const name = `Training ${shareDate(training.start).replace(/[^\w ]+/g, '')}.png`;
+      await shareFile(new File([await trainingImage(training)], name, { type: 'image/png' }));
+    }
+  },
   async resume(el) {
     resumeTraining(trainingByKey(el.dataset.id));
     go('#/training');

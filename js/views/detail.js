@@ -21,9 +21,9 @@ function exerciseBlock(item) {
   const unit = exercise.measure === 'time' ? '' : 'reps'; // times read "1m30s" on their own
   const logged = loggedSets(item);
   const numbers = setNumbers(logged);
-  // The rest starts where the widest value starts: an invisible copy of that value sets its place.
+  // The rest (no set number) starts where the widest value starts: an invisible copy of that value sets its place.
   const widest = logged.map(set => fmtValue(set.value, exercise.measure)).reduce((a, b) => (b.length > a.length ? b : a), '');
-  const rest = set => (set.rest == null ? '' : `<div class="rest-l"><span>${icon('pause', 14)}</span>
+  const rest = set => (set.rest == null ? '' : `<div class="rest-l"><span></span>
     <b class="d"><i>${esc(widest)}</i><span>${fmtSeconds(set.rest)} rest</span></b><span class="f"></span></div>`);
   const sets = logged.map((set, i) => `${rest(set)}<div>
       <span class="mute">${numbers[i] ?? ''}</span>

@@ -3,7 +3,7 @@ import { state } from './state.js';
 import { EXERCISE_COLUMNS, PLAN_COLUMNS, TRAINING_COLUMNS, toCategory, toExercise, toPlan, toTraining } from './rows.js';
 import { signImages } from './images.js';
 import { allTrainings, deleteTraining, getCache, putCache, putTraining } from './local.js';
-import { adopt } from './sync.js';
+import { adopt, busy, sendMark, sentSince } from './sync.js';
 
 async function fetchAll() {
   const results = await Promise.all([
@@ -24,6 +24,12 @@ async function fetchAll() {
  * replace the server's (older) version.
  */
 export async function loadAll() {
+  // Trainings with changes on their way to the server are kept as they are in
+  // memory: the server's copy read meanwhile can be older (e.g. coming back
+  // after locking the phone, when the retried save and this load run together).
+  const before = state.trainings;
+  const mark = sendMark();
+  const busyBefore = new Set(before.filter(busy));
   let rows;
   let offline = false;
   try {
@@ -41,22 +47,26 @@ export async function loadAll() {
   state.categories = categories.map(toCategory);
   state.exercises = exercises.map(toExercise);
   state.favourites = new Set(favourites.map(f => f.exercise_id));
-  state.trainings = trainings.map(toTraining);
+  const keep = new Map(before.filter(t => busyBefore.has(t) || busy(t) || sentSince(t, mark)).map(t => [t.clientId, t]));
+  state.trainings = [
+    ...trainings.map(toTraining).filter(t => !keep.has(t.clientId)),
+    ...[...keep.values()].filter(t => !t.archived),
+  ];
   state.plans = plans.map(toPlan);
   state.goals = Object.fromEntries(goals.map(g => [g.category_id, g.sets]));
-  await mergeLocal(offline);
+  await mergeLocal(offline, keep);
 
   // Without signed URLs the thumbnails show initials, so don't fail the load.
   await signImages(state.exercises.map(e => e.imagePath)).catch(console.warn);
 }
 
-async function mergeLocal(offline) {
+async function mergeLocal(offline, keep) {
   const records = await allTrainings().catch(error => {
     console.error(error);
     return [];
   });
   for (const { userId, training, version, synced } of records) {
-    if (userId !== state.user.id) continue;
+    if (userId !== state.user.id || keep.has(training.clientId)) continue; // memory has the newest copy
     const i = state.trainings.findIndex(t => t.clientId === training.clientId);
     const dirty = version > synced;
     if (dirty || offline || i < 0) {

@@ -12,6 +12,7 @@ import { toast } from '../ui/toast.js';
 const meta = new WeakMap(); // training → { version, synced, timer, running, error }
 const pending = new Set(); // trainings with changes the server does not have yet
 const RETRY_MS = 15_000;
+let sends = 0; // sends started so far; see sentSince
 
 function metaOf(training) {
   if (!meta.has(training)) meta.set(training, { version: 0, synced: 0, timer: null, running: false, error: null });
@@ -90,6 +91,7 @@ async function send(training) {
   clearTimeout(m.timer);
   if (m.running || m.version === m.synced) return;
   m.running = true;
+  m.sent = ++sends;
   const version = m.version;
   try {
     training.id = must(await db.rpc('save_training', { doc: toDoc(training) }));
@@ -122,6 +124,15 @@ export function syncAll() {
 }
 
 export const unsynced = training => metaOf(training).version > metaOf(training).synced;
+
+/** True while the phone has changes the server may not have: unsent, or being sent right now. */
+export const busy = training => unsynced(training) || metaOf(training).running;
+
+/** A mark to pass to sentSince later. */
+export const sendMark = () => sends;
+
+/** True if a send of this training started after `mark`. */
+export const sentSince = (training, mark) => (metaOf(training).sent ?? 0) > mark;
 
 /** "Synced" / "Saved on phone", for the training screen. */
 export function syncLabel(training) {

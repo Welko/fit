@@ -1,3 +1,4 @@
+import { fmtSeconds } from '../format.js';
 import { db, must } from '../supabase.js';
 import { firstChars } from '../text.js';
 import { state, exerciseById } from './state.js';
@@ -79,16 +80,17 @@ export function planFromJson(json) {
   };
 }
 
-/** "4 × 6–8 · 20 kg", "3 sets", "30–45 s". Empty when there is no target. */
+/** "4 × 6–8 · 20 kg", "3 sets", "30s–45s", "10m". Empty when there is no target. */
 export function fmtTarget(item) {
   const time = exerciseById(item.exerciseId)?.measure === 'time';
-  const range = item.min !== null && item.max !== null && item.max !== item.min ? `${item.min}–${item.max}`
-    : item.min ?? item.max;
-  const value = range === null ? '' : `${range}${time ? ' s' : ''}`;
+  const show = n => (time ? fmtSeconds(n) : n);
+  const value = item.min !== null && item.max !== null && item.max !== item.min ? `${show(item.min)}–${show(item.max)}`
+    : item.min ?? item.max ?? '';
+  const one = typeof value === 'number' ? show(value) : value;
   const parts = [];
-  if (item.sets && value) parts.push(`${item.sets} × ${value}`);
+  if (item.sets && one !== '') parts.push(`${item.sets} × ${one}`);
   else if (item.sets) parts.push(`${item.sets} sets`);
-  else if (value) parts.push(time ? value : `${value} reps`);
+  else if (one !== '') parts.push(time ? one : `${one} reps`);
   if (item.weight !== null) parts.push(`${item.weight} kg`);
   return parts.join(' · ');
 }

@@ -51,7 +51,7 @@ a.hday:hover { background: var(--field); }
 .detail-ex .head .meta { flex: 1; }
 .detail-ex .head > .small { align-self: flex-start; margin-top: 2px; white-space: nowrap; }
 .detail-ex.brk-line { display: flex; align-items: center; gap: 6px; }
-.detail-ex .sl { display: grid; grid-template-columns: 24px 40px 40px 48px auto; row-gap: 2px; align-items: baseline; margin: 8px 0 0 56px; }
+.detail-ex .sl { display: grid; grid-template-columns: 24px minmax(40px, max-content) 40px 48px auto; row-gap: 2px; align-items: baseline; margin: 8px 0 0 56px; }
 .detail-ex .sl div { display: contents; }
 .detail-ex .sl b { padding-right: 6px; font: 600 20px var(--cond); text-align: right; }
 .detail-ex .sl span { font-size: 13px; }

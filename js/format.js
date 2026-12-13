@@ -7,6 +7,16 @@ export const fmtShortDate = date => date.toLocaleDateString(undefined, { day: 'n
 export const fmtTime = ms => new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false });
 export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
+/** Seconds for display: 45 → "45s", 90 → "1m30s", 600 → "10m". */
+export function fmtSeconds(total) {
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return m ? `${m}m${s ? `${s}s` : ''}` : `${s}s`;
+}
+
+/** A logged value: seconds as "1m30s" for timed exercises, else the number. */
+export const fmtValue = (value, measure) => (measure === 'time' ? fmtSeconds(value) : value.toLocaleString());
+
 /** "HH:MM", as time inputs expect. */
 export function fmtTimeInput(ms) {
   const date = new Date(ms);

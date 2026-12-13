@@ -1,6 +1,6 @@
 import { esc } from '../dom.js';
 import { icon } from '../icons.js';
-import { fmtDay, fmtTime } from '../format.js';
+import { fmtDay, fmtTime, fmtValue } from '../format.js';
 import { monthKey } from '../dates.js';
 import { state, currentTraining, exerciseById, keyOf, planById, trainingByKey } from '../data/state.js';
 import { archiveTraining, loggedSets, resumeTraining, setNumbers } from '../data/trainings.js';
@@ -18,12 +18,12 @@ function breakLine(item) {
 
 function exerciseBlock(item) {
   const exercise = exerciseById(item.exerciseId);
-  const unit = exercise.measure === 'time' ? 's' : 'reps';
+  const unit = exercise.measure === 'time' ? '' : 'reps'; // times read "1m30s" on their own
   const logged = loggedSets(item);
   const numbers = setNumbers(logged);
   const sets = logged.map((set, i) => `<div>
       <span class="mute">${numbers[i] ?? ''}</span>
-      <b>${set.value}</b><span class="mute">${unit}</span>
+      <b>${fmtValue(set.value, exercise.measure)}</b><span class="mute">${unit}</span>
       <b>${set.weight ?? ''}</b><span class="mute">${set.weight === null ? '' : 'kg'}</span>
     </div>`);
   const times = item.start === null ? ''

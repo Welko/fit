@@ -1,6 +1,7 @@
 import { $, esc } from '../dom.js';
 import { exerciseById } from '../data/state.js';
 import { weeklySeries } from '../stats.js';
+import { fmtSeconds } from '../format.js';
 import { colorVar, topBar } from '../ui/parts.js';
 import { exerciseGrid } from '../ui/exercise-grid.js';
 import { drawLineChart } from '../ui/line-chart.js';
@@ -21,7 +22,7 @@ export function render(param) {
   const rangeButton = (value, text) => `<button data-act="range" data-range="${value}" class="${range === value ? 'on' : ''}">${text}</button>`;
   const metricButton = (value, text) => `<button data-act="metric" data-metric="${value}" class="${metric === value ? 'on' : ''}">${text}</button>`;
   const hero = last
-    ? `<div class="hero"><span class="num">${last.value.toLocaleString()}</span><span class="mute small">${unit} in week ${last.week}</span></div>`
+    ? `<div class="hero"><span class="num">${unit === 's' ? fmtSeconds(last.value) : last.value.toLocaleString()}</span><span class="mute small">${unit === 's' ? '' : unit} in week ${last.week}</span></div>`
     : '<p class="mute">No sets logged in this range.</p>';
 
   return `${head}

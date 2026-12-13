@@ -54,6 +54,6 @@ export function weeklySeries(exerciseId, range, metric) {
 
   const max = metric === 'max';
   if (weighted) return { rows, unit: 'kg', label: max ? 'Max weight' : 'Volume (reps × kg)' };
-  if (exerciseById(exerciseId).measure === 'time') return { rows, unit: 's', label: max ? 'Longest set' : 'Total seconds' };
+  if (exerciseById(exerciseId).measure === 'time') return { rows, unit: 's', label: max ? 'Longest set' : 'Total time' };
   return { rows, unit: 'reps', label: max ? 'Most reps in a set' : 'Total reps' };
 }

@@ -9,7 +9,7 @@ import { categoryChip, countChips, thumb, topBar } from '../ui/parts.js';
 import { confirmDialog, openSheet } from '../ui/dialog.js';
 import { shareFile, shareText } from '../ui/share.js';
 import { trainingText, shareDate } from '../data/training-text.js';
-import { trainingImage } from '../ui/training-image.js';
+import { viewImage } from '../ui/view-image.js';
 import { toast } from '../ui/toast.js';
 import { backTo, go } from '../router.js';
 
@@ -63,18 +63,22 @@ export function render(param) {
   const training = trainingByKey(param);
   if (!training) return `${topBar('Training', backTo('#/'))}<p class="mute">This training is not available.</p>`;
 
+  return `${topBar(fmtDay(training.start), backTo(`#/history/${monthKey(new Date(training.start))}`))}
+    ${content(training)}
+    ${actionsRow(training)}`;
+}
+
+/** The training as the page shows it, without the buttons (also used for the shared image). */
+function content(training) {
   const minutes = training.end && Math.round((training.end - training.start) / 6e4);
   const times = training.end ? `${fmtTime(training.start)} – ${fmtTime(training.end)} · ${minutes} min` : `${fmtTime(training.start)} – in progress`;
   const body = training.items.map(item => (item.kind === 'break' ? breakLine(item) : exerciseBlock(item)));
-
-  return `${topBar(fmtDay(training.start), backTo(`#/history/${monthKey(new Date(training.start))}`))}
-    <div class="dhead">
+  return `<div class="dhead">
       <div class="mute small">${times}${planById(training.planId) ? ` · ${esc(planById(training.planId).name)}` : ''}</div>
       ${countChips(setsByCategory([training]))}
       ${quote(training.note)}
     </div>
-    ${body.join('')}
-    ${actionsRow(training)}`;
+    ${body.join('')}`;
 }
 
 /** Resolves with 'text', 'image', or undefined if dismissed. */
@@ -99,7 +103,7 @@ export const actions = {
       if (await shareText(trainingText(training)) === 'copied') toast('Copied to the clipboard');
     } else if (how === 'image') {
       const name = `Training ${shareDate(training.start).replace(/[^\w ]+/g, '')}.png`;
-      await shareFile(new File([await trainingImage(training)], name, { type: 'image/png' }));
+      await shareFile(new File([await viewImage(`${topBar(esc(shareDate(training.start)))}${content(training)}`)], name, { type: 'image/png' }));
     }
   },
   async resume(el) {

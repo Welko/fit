@@ -15,7 +15,7 @@ self.addEventListener('fetch', event => {
   const url = new URL(req.url);
   if (url.origin === self.location.origin) event.respondWith(networkFirst(req));
   else if (url.hostname.endsWith('.supabase.co') && url.pathname.includes('/storage/v1/object/')) event.respondWith(image(req, url));
-  else if (['cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'].includes(url.hostname)) event.respondWith(cacheFirst(req));
+  else if (['cdn.jsdelivr.net', 'cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com'].includes(url.hostname)) event.respondWith(cacheFirst(req));
 });
 
 async function networkFirst(req) {

@@ -154,11 +154,11 @@ function breakCard(item, k) {
   </div>`;
 }
 
-/** Break, End break while one runs, Resume break right after one ended. */
+/** Break; End while one runs; Resume right after one ended. */
 function breakButton(training) {
-  if (training.items.some(isRunningBreak)) return '<button class="btn" data-act="endBreak">End break</button>';
-  if (lastEndedBreak(training)) return '<button class="btn" data-act="resumeBreak">Resume break</button>';
-  return `<button class="btn" data-act="takeBreak">${icon('pause', 18)} Break</button>`;
+  const [act, label] = training.items.some(isRunningBreak) ? ['endBreak', 'End']
+    : lastEndedBreak(training) ? ['resumeBreak', 'Resume'] : ['takeBreak', 'Break'];
+  return `<button class="btn" data-act="${act}">${icon('pause', 18)} ${label}</button>`;
 }
 
 const endButton = logged => (logged

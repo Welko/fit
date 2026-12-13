@@ -183,5 +183,6 @@ textarea.note { display: block; width: 100%; margin-top: 10px; padding: 8px 10px
 .rest .ri { display: grid; place-items: center; width: 26px; }
 .rest .num { font-size: 20px; color: var(--ink); }
 .rest .ic { width: 32px; height: 32px; margin-left: auto; }
-.detail-ex .sl .rest-l span { display: inline-flex; align-items: center; color: var(--mute); }
+.detail-ex .sl .rest-l span { padding-top: 7px; color: var(--mute); line-height: 18px; } /* as tall as a set row, text on the same line as "reps" */
+.detail-ex .sl .rest-l .i { margin-left: -4px; vertical-align: -2px; } /* the bars line up with the set numbers */
 .detail-ex .sl .rest-l span + span { grid-column: span 4; }

@@ -9,6 +9,7 @@ import { pickExercise } from '../ui/exercise-grid.js';
 import { confirmDialog, openSheet } from '../ui/dialog.js';
 import { planImage } from '../ui/plan-image.js';
 import { toast } from '../ui/toast.js';
+import { shareFile } from '../ui/share.js';
 import { backTo, go, refresh } from '../router.js';
 
 const GREY = '#686a6e';
@@ -121,23 +122,6 @@ function pickShare() {
       onClose: resolve,
     });
   });
-}
-
-/** The phone's share sheet (send, or save to Photos / Files); a download elsewhere. */
-async function shareFile(file) {
-  if (navigator.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file] });
-    } catch (error) {
-      if (error.name !== 'AbortError') throw error;
-    }
-    return;
-  }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(file);
-  a.download = file.name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 }
 
 export const actions = {

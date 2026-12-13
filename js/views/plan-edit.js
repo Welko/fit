@@ -22,7 +22,7 @@ function draftFor(param) {
     id: plan?.id ?? null,
     name: plan?.name ?? '',
     abbr: plan?.abbr ?? '',
-    abbrTyped: Boolean(plan), // until typed, the abbreviation follows the name
+    abbrTyped: Boolean(plan), // until typed, the icon text follows the name
     color: plan?.color ?? state.categories[0]?.color ?? GREY,
     note: plan?.note ?? '',
     items: (plan?.items ?? []).map(item => ({ ...item })),
@@ -68,7 +68,7 @@ export function render(param) {
       <div class="pthumb">${planThumb(d, { large: true })}</div>
       <div>
         <label class="field">Name<input data-field="name" value="${esc(d.name)}" placeholder="e.g. Gym A" maxlength="60" autocomplete="off"></label>
-        <label class="field">Abbreviation<input class="abbr" data-field="abbr" value="${esc(d.abbr)}" autocomplete="off" autocapitalize="characters"></label>
+        <label class="field">Icon text<input class="abbr" data-field="abbr" value="${esc(d.abbr)}" autocomplete="off" autocapitalize="characters"></label>
       </div>
     </div>
     <div class="field">Colour<div class="swatch-row">${swatches.join('')}</div></div>
@@ -131,7 +131,7 @@ export const actions = {
   async save() {
     const name = draft.name.trim();
     if (!name) return toast('Give the plan a name.');
-    if (!draft.abbr.trim()) return toast('Give the plan an abbreviation.');
+    if (!draft.abbr.trim()) return toast('Give the plan an icon text.');
     const bad = draft.items.find(i => i.min !== null && i.max !== null && i.max < i.min);
     if (bad) return toast(`${exerciseById(bad.exerciseId).name}: “to” is smaller than “from”.`);
     await savePlan({ ...draft, name, abbr: draft.abbr.trim() });

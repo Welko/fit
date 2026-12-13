@@ -64,7 +64,7 @@ export function tickTimers() {
 }
 
 
-/** A plan's abbreviation on its colour. */
+/** A plan's icon text on its colour. */
 export function planThumb(plan, { large = false } = {}) {
   return `<div class="th${large ? ' lg' : ''}" style="--c:${esc(plan.color)}">${esc(plan.abbr || '?')}</div>`;
 }

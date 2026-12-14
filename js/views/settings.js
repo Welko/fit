@@ -64,16 +64,15 @@ export function input(el) {
 
 /** How to add Reps to Claude or another AI app (MCP connector). */
 function connectSheet() {
-  const html = `<p class="small mute">Let an AI app read and log your trainings. Works in apps that support MCP connectors, like Claude.</p>
+  const html = `<p class="small mute">Let an AI app read and log your trainings. Works in apps that support MCP connectors.</p>
     <div class="mcpurl">${esc(MCP_URL)}</div>
     <button class="btn ink wide" data-copy>Copy link</button>
     <ol class="steps">
-      <li>In Claude on the web: Settings → Connectors → Add custom connector.</li>
-      <li>Name it Reps and paste the link.</li>
-      <li>Tap Connect, log in to Reps and tap Allow.</li>
+      <li>In your AI app, open its settings and find connectors (or MCP servers).</li>
+      <li>Add a new one, name it Reps and paste the link.</li>
+      <li>Connect, log in to Reps and tap Allow.</li>
     </ol>
-    <p class="small mute">It then works in the Claude app on your phone too. In other apps, add an MCP server with this link.</p>
-    <a class="btn wide" href="https://claude.ai/settings/connectors" target="_blank" rel="noopener">Open Claude</a>`;
+    <p class="small mute">For example, in Claude: Settings → Connectors → Add custom connector.</p>`;
   openSheet('Connect an AI app', html, {
     onClick(ev) {
       const copy = ev.target.closest('[data-copy]');

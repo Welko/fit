@@ -70,11 +70,17 @@ inside a transaction that is rolled back, and ends with `ALL RLS TESTS PASSED`.
 
 `supabase/functions/mcp` is a remote MCP server, so a user can tell an AI app
 (e.g. Claude) to read and log their training. Tools: `list_exercises`,
-`get_trainings`, `weekly_progress`, `list_plans`, `log_training`, `create_plan`.
+`get_trainings`, `weekly_progress`, `list_plans`, `log_training`,
+`update_training`, `archive_training`, `create_plan`, `update_plan`, `delete_plan`.
 It uses the user's own token and the publishable key, so RLS applies exactly as
-in the app. AI apps cannot add or change exercises, and are limited to 30 tool
-calls a minute, 500 a day and 100 saved trainings or plans a day (0017, enforced
-in the database).
+in the app. AI apps cannot add or change exercises.
+
+Limits per user (0017, enforced in the database): 10 tool calls a minute and 40 a
+day; 5 new trainings or plans a day; 20 changes (updates, archiving, deleting
+plans) a day. `get_trainings` returns at most 15 trainings; a training has at most
+30 exercises and 100 sets. Sized so 10 users at these limits stay within the
+Supabase Free Plan: about 2 GB of the 5 GB monthly egress, ~25k of 500k function
+calls, and ~50 MB a month of database growth (500 MB limit).
 
 Login is Supabase Auth's OAuth 2.1 server (beta). Setup, once:
 

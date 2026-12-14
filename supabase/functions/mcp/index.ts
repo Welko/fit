@@ -26,7 +26,8 @@ const INSTRUCTIONS = `Reps is the user's personal training log (gym and home wor
 - A set with continues=true continues the set before it (e.g. a drop set) and does not count as a new set.
 - Weekly goals are sets per category per week (Monday to Sunday).
 - Times are ISO 8601. Ask the user for the date and time of a training rather than guessing.
-- Limits: 30 tool calls a minute, 500 a day, and 100 trainings or plans saved a day.`;
+- Ask the user before archiving a training or deleting a plan.
+- Limits per user: 10 tool calls a minute and 40 a day; 5 new trainings or plans and 20 changes a day. Fetch only what you need.`;
 
 // ---------------------------------------------------------------------------
 // HTTP
@@ -258,6 +259,81 @@ const itemArg = z.object({
   break_seconds: z.number().int().min(0).max(86400).optional().describe('Instead of an exercise: a break between exercises'),
 });
 
+const MAX_ITEMS = 30; // exercises and breaks in one training
+const MAX_ROWS = 100; // sets and rests in one training
+
+const planItemArg = z.object({
+  exercise: z.string().describe('Exercise name or id'),
+  sets: z.number().int().min(1).max(20).optional(),
+  sets_max: z.number().int().min(1).max(20).optional().describe('For a range of sets, e.g. 3-4'),
+  value_min: z.number().int().min(0).max(100000).optional().describe('Reps (or seconds), lower end'),
+  value_max: z.number().int().min(0).max(100000).optional().describe('Upper end'),
+  weight_kg: z.number().min(0).max(9999).optional(),
+  note: z.string().max(200).optional(),
+});
+type PlanItemArg = z.infer<typeof planItemArg>;
+type ItemArg = z.infer<typeof itemArg>;
+
+function checkTimes(start: Date, end: Date) {
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) throw new UserError('Times must be ISO 8601.');
+  if (!(end >= start)) throw new UserError('ended_at must not be before started_at.');
+  if (end.getTime() > Date.now() + 15 * 60_000) throw new UserError('ended_at is in the future.');
+}
+
+/** Items as save_training stores them. */
+function trainingItems(cat: Catalog, items: ItemArg[]) {
+  const out = items.map(item => {
+    if (item.exercise === undefined) {
+      if (item.break_seconds === undefined) throw new UserError('Each item needs an exercise or break_seconds.');
+      return { kind: 'break', break_seconds: item.break_seconds, sets: [] as Row[] };
+    }
+    const e = findExercise(cat, item.exercise);
+    const sets = (item.sets ?? []).flatMap(s => [
+      ...(s.rest_seconds_before ? [{ value: s.rest_seconds_before, is_break: true }] : []),
+      { value: s.value, weight_kg: s.weight_kg ?? null, continues: Boolean(s.continues), is_break: false },
+    ]);
+    return { kind: 'exercise', exercise_id: e.id, note: item.note ?? null, sets };
+  });
+  if (out.reduce((n, i) => n + i.sets.length, 0) > MAX_ROWS) throw new UserError(`At most ${MAX_ROWS} sets and rests in one training.`);
+  return out;
+}
+
+/** A stored training's items, unchanged, as save_training takes them. */
+const storedItems = (t: Row) => [...(t.training_items ?? [])].sort((a, b) => a.position - b.position).map((i: Row) => ({
+  kind: i.kind, exercise_id: i.exercise_id, break_seconds: i.break_seconds, break_started_at: i.break_started_at,
+  started_at: i.started_at, ended_at: i.ended_at, note: i.note,
+  sets: [...(i.sets ?? [])].sort((a, b) => a.position - b.position)
+    .map((s: Row) => ({ value: s.value, weight_kg: s.weight_kg, continues: s.continues, is_break: s.is_break })),
+}));
+
+function findPlan(plans: Map<number, string>, name: string): number {
+  const id = [...plans].find(([, n]) => norm(n) === norm(name))?.[0];
+  if (id === undefined) throw new UserError(`No plan "${name}". Plans: ${[...plans.values()].join(', ') || 'none'}.`);
+  return id;
+}
+
+function planItems(cat: Catalog, exercises: PlanItemArg[]) {
+  return exercises.map((x, i) => {
+    if (x.sets != null && x.sets_max != null && x.sets_max < x.sets) throw new UserError(`${x.exercise}: sets_max is below sets.`);
+    if (x.value_min != null && x.value_max != null && x.value_max < x.value_min) throw new UserError(`${x.exercise}: value_max is below value_min.`);
+    return {
+      position: i + 1, exercise_id: findExercise(cat, x.exercise).id, sets: x.sets ?? null, sets_max: x.sets_max ?? null,
+      value_min: x.value_min ?? null, value_max: x.value_max ?? null, weight_kg: x.weight_kg ?? null, note: x.note ?? null,
+    };
+  });
+}
+
+const TRAINING_SELECT = `id, client_id, started_at, ended_at, note, plan_id, archived, training_items(${ITEM_COLUMNS}, break_started_at, sets(${SET_COLUMNS}))`;
+
+/** One of the user's trainings that the AI may change: not archived, finished. */
+async function changeableTraining(db: SupabaseClient, id: number): Promise<Row> {
+  const t = must(await db.from('trainings').select(TRAINING_SELECT).eq('id', id).eq('archived', false).maybeSingle()) as Row | null;
+  if (!t) throw new UserError(`No training with id ${id}. Use get_trainings for ids.`);
+  if (!t.ended_at) throw new UserError('That training is still in progress in the app; change it there.');
+  if (!t.client_id) throw new UserError('This training cannot be changed here; change it in the app.');
+  return t;
+}
+
 export function buildServer(db: SupabaseClient) {
   // Every tool call counts against the user's limits (0017), checked in the database.
   const tool = <A>(fn: (args: A) => Promise<unknown>) => runTool(async (args: A) => {
@@ -292,7 +368,7 @@ export function buildServer(db: SupabaseClient) {
       from: z.string().optional().describe('Start date (YYYY-MM-DD) or ISO time, inclusive'),
       to: z.string().optional().describe('End date (YYYY-MM-DD, exclusive) or ISO time'),
       exercise: z.string().optional().describe('Exercise name or id'),
-      limit: z.number().int().min(1).max(100).optional().describe('Default 10'),
+      limit: z.number().int().min(1).max(15).optional().describe('Default 10, at most 15'),
       time_zone: timeZoneArg,
     },
     annotations: READ,
@@ -371,54 +447,66 @@ export function buildServer(db: SupabaseClient) {
     };
   }));
 
+  async function save(doc: Row, cat: Catalog) {
+    const id = must(await db.rpc('save_training', { doc }));
+    const [plans, saved] = await Promise.all([planNames(db), db.from('trainings').select(TRAINING_SELECT).eq('id', id).single().then(must)]);
+    return trainingOut(saved as Row, cat, plans);
+  }
+
   server.registerTool('log_training', {
     title: 'Log a training',
-    description: 'Saves a finished training. It shows in the app at once. To correct one logged before, pass its client_id (from get_trainings): the whole training is replaced. Never do that for a training still in progress (no ended_at).',
+    description: `Saves a new, finished training. It shows in the app at once. At most ${MAX_ITEMS} exercises and ${MAX_ROWS} sets. To change one already logged, use update_training.`,
     inputSchema: {
       started_at: z.string().datetime({ offset: true }).describe('ISO time, e.g. 2026-12-13T18:30:00+00:00'),
       ended_at: z.string().datetime({ offset: true }),
-      items: z.array(itemArg).min(1).max(60).describe('Exercises (and optional breaks between them), in order'),
+      items: z.array(itemArg).min(1).max(MAX_ITEMS).describe('Exercises (and optional breaks between them), in order'),
       note: z.string().max(2000).optional(),
       plan: z.string().optional().describe('Name of the plan followed, if any'),
-      client_id: z.string().uuid().optional().describe('Only to replace a training logged before'),
     },
-    annotations: { ...WRITE, idempotentHint: true },
-  }, tool(async (args: { started_at: string; ended_at: string; items: z.infer<typeof itemArg>[]; note?: string; plan?: string; client_id?: string }) => {
+    annotations: WRITE,
+  }, tool(async (args: { started_at: string; ended_at: string; items: ItemArg[]; note?: string; plan?: string }) => {
     const start = new Date(args.started_at);
     const end = new Date(args.ended_at);
-    if (!(end >= start)) throw new UserError('ended_at must not be before started_at.');
-    if (end.getTime() > Date.now() + 15 * 60_000) throw new UserError('ended_at is in the future.');
+    checkTimes(start, end);
     const cat = await catalog(db);
-    let planId: number | null = null;
-    const plans = args.plan ? await planNames(db) : new Map<number, string>();
-    if (args.plan) {
-      planId = [...plans].find(([, name]) => norm(name) === norm(args.plan!))?.[0] ?? null;
-      if (planId === null) throw new UserError(`No plan "${args.plan}". Plans: ${[...plans.values()].join(', ') || 'none'}.`);
-    }
-    if (args.client_id) {
-      const existing = must(await db.from('trainings').select('ended_at').eq('client_id', args.client_id).maybeSingle()) as Row | null;
-      if (!existing) throw new UserError('No training of yours has this client_id. Leave it out to log a new training.');
-      if (!existing.ended_at) throw new UserError('That training is still in progress in the app; it cannot be replaced.');
-    }
-    const items = args.items.map(item => {
-      if (item.exercise === undefined) {
-        if (item.break_seconds === undefined) throw new UserError('Each item needs an exercise or break_seconds.');
-        return { kind: 'break', break_seconds: item.break_seconds };
-      }
-      const e = findExercise(cat, item.exercise);
-      const sets = (item.sets ?? []).flatMap(s => [
-        ...(s.rest_seconds_before ? [{ value: s.rest_seconds_before, is_break: true }] : []),
-        { value: s.value, weight_kg: s.weight_kg ?? null, continues: Boolean(s.continues), is_break: false },
-      ]);
-      return { kind: 'exercise', exercise_id: e.id, note: item.note ?? null, sets };
-    });
-    const clientId = args.client_id ?? crypto.randomUUID();
-    const id = must(await db.rpc('save_training', {
-      doc: { client_id: clientId, started_at: start.toISOString(), ended_at: end.toISOString(), note: args.note ?? null, plan_id: planId, items },
-    }));
-    const [saved] = (await db.from('trainings').select(`id, client_id, started_at, ended_at, note, plan_id, training_items(${ITEM_COLUMNS}, sets(${SET_COLUMNS}))`)
-      .eq('id', id).then(must)) as Row[];
-    return { saved: trainingOut(saved, cat, plans) };
+    const planId = args.plan ? findPlan(await planNames(db), args.plan) : null;
+    const items = trainingItems(cat, args.items);
+    return { saved: await save({ client_id: crypto.randomUUID(), started_at: start.toISOString(), ended_at: end.toISOString(), note: args.note ?? null, plan_id: planId, items }, cat) };
+  }));
+
+  server.registerTool('update_training', {
+    title: 'Update a training',
+    description: 'Changes a finished training (id from get_trainings). Give only what changes; items, if given, replace all of its exercises and breaks.',
+    inputSchema: {
+      training_id: z.number().int(),
+      started_at: z.string().datetime({ offset: true }).optional(),
+      ended_at: z.string().datetime({ offset: true }).optional(),
+      items: z.array(itemArg).min(1).max(MAX_ITEMS).optional().describe('All exercises and breaks, in order (replaces the old ones)'),
+      note: z.string().max(2000).optional().describe('Empty to remove the note'),
+      plan: z.string().optional().describe('Plan followed; empty for none'),
+    },
+    annotations: { ...WRITE, destructiveHint: true, idempotentHint: true },
+  }, tool(async (args: { training_id: number; started_at?: string; ended_at?: string; items?: ItemArg[]; note?: string; plan?: string }) => {
+    const t = await changeableTraining(db, args.training_id);
+    const start = new Date(args.started_at ?? t.started_at);
+    const end = new Date(args.ended_at ?? t.ended_at);
+    checkTimes(start, end);
+    const cat = await catalog(db);
+    const planId = args.plan === undefined ? t.plan_id : args.plan === '' ? null : findPlan(await planNames(db), args.plan);
+    const items = args.items ? trainingItems(cat, args.items) : storedItems(t);
+    const note = args.note === undefined ? t.note : args.note || null;
+    return { saved: await save({ client_id: t.client_id, started_at: start.toISOString(), ended_at: end.toISOString(), note, plan_id: planId, items }, cat) };
+  }));
+
+  server.registerTool('archive_training', {
+    title: 'Archive a training',
+    description: 'Hides a finished training from the app and from get_trainings, e.g. a duplicate or a mistake. Ask the user first: there is no tool to bring it back.',
+    inputSchema: { training_id: z.number().int() },
+    annotations: { ...WRITE, destructiveHint: true, idempotentHint: true },
+  }, tool(async ({ training_id }: { training_id: number }) => {
+    const t = await changeableTraining(db, training_id);
+    must(await db.from('trainings').update({ archived: true }).eq('id', t.id));
+    return { archived: { id: t.id, started_at: t.started_at } };
   }));
 
   server.registerTool('create_plan', {
@@ -429,28 +517,13 @@ export function buildServer(db: SupabaseClient) {
       abbr: z.string().min(1).max(16).describe('Short label on the training, 1-2 characters, e.g. "A" or an emoji'),
       color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
       note: z.string().max(1000).optional(),
-      exercises: z.array(z.object({
-        exercise: z.string().describe('Exercise name or id'),
-        sets: z.number().int().min(1).max(20).optional(),
-        sets_max: z.number().int().min(1).max(20).optional().describe('For a range of sets, e.g. 3-4'),
-        value_min: z.number().int().min(0).optional().describe('Reps (or seconds), lower end'),
-        value_max: z.number().int().min(0).optional().describe('Upper end'),
-        weight_kg: z.number().min(0).max(9999).optional(),
-        note: z.string().max(200).optional(),
-      })).min(1).max(40),
+      exercises: z.array(planItemArg).min(1).max(40),
     },
     annotations: WRITE,
-  }, tool(async (args: { name: string; abbr: string; color?: string; note?: string; exercises: Row[] }) => {
+  }, tool(async (args: { name: string; abbr: string; color?: string; note?: string; exercises: PlanItemArg[] }) => {
     const [cat, plans] = await Promise.all([catalog(db), planNames(db)]);
     if ([...plans.values()].some(name => norm(name) === norm(args.name))) throw new UserError(`You already have a plan called "${args.name}".`);
-    args.exercises.forEach(x => {
-      if (x.sets != null && x.sets_max != null && x.sets_max < x.sets) throw new UserError(`${x.exercise}: sets_max is below sets.`);
-      if (x.value_min != null && x.value_max != null && x.value_max < x.value_min) throw new UserError(`${x.exercise}: value_max is below value_min.`);
-    });
-    const items = args.exercises.map((x, i) => ({
-      position: i + 1, exercise_id: findExercise(cat, x.exercise).id, sets: x.sets ?? null, sets_max: x.sets_max ?? null,
-      value_min: x.value_min ?? null, value_max: x.value_max ?? null, weight_kg: x.weight_kg ?? null, note: x.note ?? null,
-    }));
+    const items = planItems(cat, args.exercises);
     const plan = must(await db.from('plans').insert({ name: args.name.trim(), abbr: args.abbr, note: args.note ?? null, ...(args.color ? { color: args.color } : {}) })
       .select('id').single()) as Row;
     const result = await db.from('plan_items').insert(items.map(i => ({ ...i, plan_id: plan.id })));
@@ -459,6 +532,51 @@ export function buildServer(db: SupabaseClient) {
       throw new UserError(result.error.message);
     }
     return { created: { name: args.name, exercises: items.length } };
+  }));
+
+  server.registerTool('update_plan', {
+    title: 'Update a plan',
+    description: 'Changes one of the user\'s plans. Give only what changes; exercises, if given, replace all of the plan\'s exercises.',
+    inputSchema: {
+      plan: z.string().describe('Current name of the plan'),
+      name: z.string().min(1).max(60).optional().describe('New name'),
+      abbr: z.string().min(1).max(16).optional(),
+      color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+      note: z.string().max(1000).optional().describe('Empty to remove the note'),
+      exercises: z.array(planItemArg).min(1).max(40).optional().describe('All exercises, in order (replaces the old ones)'),
+    },
+    annotations: { ...WRITE, destructiveHint: true, idempotentHint: true },
+  }, tool(async (args: { plan: string; name?: string; abbr?: string; color?: string; note?: string; exercises?: PlanItemArg[] }) => {
+    const [cat, plans] = await Promise.all([catalog(db), planNames(db)]);
+    const id = findPlan(plans, args.plan);
+    if (args.name && [...plans].some(([other, n]) => other !== id && norm(n) === norm(args.name!))) {
+      throw new UserError(`You already have a plan called "${args.name}".`);
+    }
+    const items = args.exercises ? planItems(cat, args.exercises) : null; // checked before anything changes
+    const fields: Row = {};
+    if (args.name) fields.name = args.name.trim();
+    if (args.abbr) fields.abbr = args.abbr;
+    if (args.color) fields.color = args.color;
+    if (args.note !== undefined) fields.note = args.note || null;
+    if (!Object.keys(fields).length) fields.name = plans.get(id); // the change is counted on the plan row
+    must(await db.from('plans').update(fields).eq('id', id));
+    if (items) {
+      must(await db.from('plan_items').delete().eq('plan_id', id));
+      must(await db.from('plan_items').insert(items.map(i => ({ ...i, plan_id: id }))));
+    }
+    return { updated: { name: fields.name ?? plans.get(id), ...(items ? { exercises: items.length } : {}) } };
+  }));
+
+  server.registerTool('delete_plan', {
+    title: 'Delete a plan',
+    description: 'Deletes one of the user\'s plans. Trainings that followed it stay, without the plan. Ask the user first.',
+    inputSchema: { plan: z.string().describe('Name of the plan') },
+    annotations: { ...WRITE, destructiveHint: true, idempotentHint: true },
+  }, tool(async ({ plan }: { plan: string }) => {
+    const plans = await planNames(db);
+    const id = findPlan(plans, plan);
+    must(await db.from('plans').delete().eq('id', id));
+    return { deleted: plans.get(id) };
   }));
 
   return server;

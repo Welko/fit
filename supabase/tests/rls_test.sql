@@ -295,15 +295,41 @@ select pg_temp.eq($q$select count(*) from public.exercises where name = 'RLS tes
 select pg_temp.fails($q$insert into storage.objects (bucket_id, name) select 'exercise-images', id || '/2.jpg' from public.exercises where name = 'RLS test own by A'$q$);
 select pg_temp.fails('select count(*) from private.ai_calls');      -- the counts are not readable
 select pg_temp.eq('select count(*) from public.trainings', 2);       -- reading is fine
-do $$ begin for i in 1..30 loop perform public.ai_call(); end loop; end $$;
-select pg_temp.fails('select public.ai_call()');                       -- 31st call within a minute
-do $$ begin for i in 1..100 loop
+do $$ begin for i in 1..10 loop perform public.ai_call(); end loop; end $$;
+select pg_temp.fails('select public.ai_call()');                       -- 11th call within a minute
+select pg_temp.as_admin();
+update private.ai_calls set at = now() - interval '5 minutes';
+insert into private.ai_calls (user_id, kind, at)
+  select 'bbbbbbbb-0000-0000-0000-00000000000b', 'call', now() - interval '10 minutes' from generate_series(1, 29);
+select pg_temp.as_ai_app('bbbbbbbb-0000-0000-0000-00000000000b');
+select public.ai_call();                                               -- 40th today
+select pg_temp.fails('select public.ai_call()');                       -- 41st today
+-- New trainings and plans: 5 a day; a save that replaces one counts as a change.
+do $$ begin for i in 1..4 loop
   perform public.save_training(json_build_object('client_id', gen_random_uuid(), 'started_at', now() - interval '2 hours',
     'ended_at', now() - interval '1 hour', 'items', '[]'::json)::jsonb);
 end loop; end $$;
+insert into public.plans (name, abbr) values ('RLS test AI plan', 'AI');   -- 5th new
 select pg_temp.fails($q$select public.save_training(json_build_object('client_id', gen_random_uuid(), 'started_at', now() - interval '2 hours',
-  'ended_at', now() - interval '1 hour', 'items', '[]'::json)::jsonb)$q$);       -- 101st training today
-select pg_temp.fails($q$insert into public.plans (name, abbr) values ('RLS test AI plan', 'AI')$q$);
+  'ended_at', now() - interval '1 hour', 'items', '[]'::json)::jsonb)$q$);       -- 6th new today
+select pg_temp.fails($q$insert into public.plans (name, abbr) values ('RLS test AI plan 2', 'A2')$q$);
+select public.save_training(jsonb_set(current_setting('rls_test.doc')::jsonb, '{note}', '"edited by AI"'));  -- a change, allowed
+select pg_temp.eq($q$select count(*) from public.trainings where note = 'edited by AI'$q$, 1);
+select pg_temp.eq($q$select count(*) from public.trainings$q$, 6);
+update public.plans set note = 'by AI' where name = 'RLS test AI plan';
+update public.trainings set archived = true where note = 'edited by AI';
+select pg_temp.as_admin();
+update public.trainings set plan_id = (select id from public.plans where name = 'RLS test AI plan')
+  where user_id = 'bbbbbbbb-0000-0000-0000-00000000000b';
+select pg_temp.as_ai_app('bbbbbbbb-0000-0000-0000-00000000000b');
+delete from public.plans where name = 'RLS test AI plan';            -- one change, however many trainings followed it
+select pg_temp.as_admin();
+select pg_temp.eq($q$select count(*) from private.ai_calls where kind = 'write'$q$, 4);
+select pg_temp.eq($q$select count(*) from private.ai_calls where kind = 'new'$q$, 5);
+insert into private.ai_calls (user_id, kind, at)
+  select 'bbbbbbbb-0000-0000-0000-00000000000b', 'write', now() - interval '10 minutes' from generate_series(1, 16);
+select pg_temp.as_ai_app('bbbbbbbb-0000-0000-0000-00000000000b');
+select pg_temp.fails($q$update public.trainings set note = 'once more' where archived$q$);   -- 21st change today
 select pg_temp.as_admin();
 
 -- The same user in the app (no client_id) is not limited.

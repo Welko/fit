@@ -90,7 +90,7 @@ export async function handle(req: Request): Promise<Response> {
   return withCors(await transport.handleRequest(req));
 }
 
-if (import.meta.main) Deno.serve(handle);
+Deno.serve(handle);
 
 // ---------------------------------------------------------------------------
 // Data

@@ -14,8 +14,9 @@ import * as training from './views/training.js';
 import * as plans from './views/plans.js';
 import * as planEdit from './views/plan-edit.js';
 import * as settings from './views/settings.js';
+import * as admin from './views/admin.js';
 
-const ROUTES = { '': history, history, trainings: detail, progress, exercises, training, settings, plans };
+const ROUTES = { '': history, history, trainings: detail, progress, exercises, training, settings, plans, admin };
 const app = document.getElementById('app');
 let current = login;
 login.onRefresh(() => refresh());

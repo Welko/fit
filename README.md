@@ -68,6 +68,20 @@ psql -d reps_test -v ON_ERROR_STOP=1 -f supabase/tests/local_stub.sql \
 `rls_test.sql` can also be pasted into the Supabase SQL editor: it uses fake users
 inside a transaction that is rolled back, and ends with `ALL RLS TESTS PASSED`.
 
+## Admin page
+
+The crown on Home (admins only) opens `#/admin`:
+
+- **Invite someone**: calls the `invite` Edge Function (deploy with JWT verification
+  off). It checks the caller is an admin, then sends Supabase's invitation email with
+  the service role key, which Supabase gives the function and which never reaches the
+  browser. At most 10 a day. Supabase's built-in email only reaches members of the
+  Supabase team: set up custom SMTP (Authentication → Emails → SMTP) to invite others.
+- **Usage**: `admin_usage()` (0018) returns totals only (database and storage size,
+  accounts, active users and trainings in the last 30 days, AI calls today), shown
+  against the free plan. Data sent and function calls are only in the Supabase
+  dashboard, so the page links there.
+
 ## AI apps (MCP)
 
 `supabase/functions/mcp` is a remote MCP server, so a user can tell an AI app

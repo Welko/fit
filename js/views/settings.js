@@ -62,7 +62,7 @@ export function input(el) {
   setGoal(Number(el.dataset.goal), sets || null);
 }
 
-/** How to add Reps to Claude or another AI app (MCP connector). */
+/** How to add Reps to an AI app (MCP connector). */
 function connectSheet() {
   const html = `<p class="small mute">Let an AI app read and log your trainings. Works in apps that support MCP connectors.</p>
     <div class="mcpurl">${esc(MCP_URL)}</div>
@@ -71,8 +71,7 @@ function connectSheet() {
       <li>In your AI app, open its settings and find connectors (or MCP servers).</li>
       <li>Add a new one, name it Reps and paste the link.</li>
       <li>Connect, log in to Reps and tap Allow.</li>
-    </ol>
-    <p class="small mute">For example, in Claude: Settings → Connectors → Add custom connector.</p>`;
+    </ol>`;
   openSheet('Connect an AI app', html, {
     onClick(ev) {
       const copy = ev.target.closest('[data-copy]');

@@ -56,7 +56,7 @@ insert into auth.users (id, email) values
   ('bbbbbbbb-0000-0000-0000-00000000000b', 'rls-test-user@example.invalid');
 select pg_temp.eq($q$select count(*) from public.profiles
   where id in ('aaaaaaaa-0000-0000-0000-00000000000a', 'bbbbbbbb-0000-0000-0000-00000000000b')$q$, 2);
-update public.profiles set is_editor = true where id = 'aaaaaaaa-0000-0000-0000-00000000000a';
+update public.profiles set is_admin = true where id = 'aaaaaaaa-0000-0000-0000-00000000000a';
 
 -- anon (not logged in) can read nothing, but can call ping()
 set local role anon;
@@ -64,6 +64,7 @@ select pg_temp.fails('select * from public.categories');
 select pg_temp.fails('select * from public.exercises');
 select pg_temp.fails('select * from public.trainings');
 select pg_temp.fails('select public.my_exercise_ids()');
+select pg_temp.fails('select public.admin_usage()');
 select pg_temp.eq('select count(*) from (select public.ping()) x', 1);
 select pg_temp.as_admin();
 
@@ -71,9 +72,10 @@ select pg_temp.as_admin();
 select pg_temp.as_user('bbbbbbbb-0000-0000-0000-00000000000b');
 select pg_temp.eq('select count(*) from public.profiles', 1);          -- only own profile
 select pg_temp.eq('select count(*) from public.categories', 6);
-select pg_temp.eq('select private.is_editor()::int', 0);
-select pg_temp.fails('select public.is_editor()');                     -- helpers are not in the API (0016)
-select pg_temp.fails('update public.profiles set is_editor = true');
+select pg_temp.eq('select private.is_admin()::int', 0);
+select pg_temp.fails('select public.is_admin()');                     -- helpers are not in the API (0016)
+select pg_temp.fails('update public.profiles set is_admin = true');
+select pg_temp.fails('select public.admin_usage()');                   -- usage is for admins only (0018)
 select pg_temp.fails($q$update public.categories set color = '#000000'$q$);
 select pg_temp.fails('delete from public.categories');
 select pg_temp.fails($q$insert into public.exercises (name, category_id, created_by) values ('RLS test nope', 1, 'aaaaaaaa-0000-0000-0000-00000000000a')$q$);  -- not as someone else
@@ -82,7 +84,10 @@ select pg_temp.as_admin();
 
 -- A (editor)
 select pg_temp.as_user('aaaaaaaa-0000-0000-0000-00000000000a');
-select pg_temp.eq('select private.is_editor()::int', 1);
+select pg_temp.eq('select private.is_admin()::int', 1);
+select pg_temp.eq($q$select count(*) from (select public.admin_usage() u) x
+  where (u->>'users')::int >= 2 and (u->>'database_bytes')::bigint > 0 and u ? 'storage_bytes'
+    and u ? 'active_users_30d' and u ? 'trainings_30d' and u ? 'ai_calls_today'$q$, 1);
 insert into public.exercises (name, category_id, measure)
   select 'RLS test push-up', min(id), 'reps' from public.categories union all
   select 'RLS test plank',   min(id), 'time' from public.categories;

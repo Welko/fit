@@ -8,7 +8,7 @@ import { restsToRows } from './trainings.js';
 
 async function fetchAll() {
   const results = await Promise.all([
-    db.from('profiles').select('is_editor').eq('id', state.user.id).single(),
+    db.from('profiles').select('*').eq('id', state.user.id).single(), // * while 0018 renames is_editor to is_admin
     db.from('categories').select('id, name, color').order('sort'),
     db.from('exercises').select(EXERCISE_COLUMNS).order('name'),
     db.from('favourites').select('exercise_id'),
@@ -47,7 +47,7 @@ export async function loadAll() {
   const [profile, categories, exercises, favourites, trainings, plans, goals, mine = []] = rows;
   const mineIds = new Set(mine);
 
-  state.profile = { isEditor: profile.is_editor };
+  state.profile = { isAdmin: Boolean(profile.is_admin ?? profile.is_editor) };
   state.categories = categories.map(toCategory);
   state.exercises = exercises.map(row => ({ ...toExercise(row), mine: mineIds.has(row.id) }));
   state.favourites = new Set(favourites.map(f => f.exercise_id));

@@ -7,7 +7,7 @@ import { colorVar, thumb, topBar } from '../ui/parts.js';
 import { toast } from '../ui/toast.js';
 import { backTo, go, refresh } from '../router.js';
 
-// Read-only (except the favourite star) unless you are an editor or added the exercise.
+// Read-only (except the favourite star) unless you are an admin or added the exercise.
 let draft = null; // unsaved edits of the exercise on screen
 
 function draftFor(param) {

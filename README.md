@@ -40,8 +40,9 @@ Live site: https://welko.github.io/fit/
 
 ## Roles
 
-- `profiles.is_editor`: can add/edit exercises and upload exercise images. Set only by
-  the admin: `update public.profiles set is_editor = true where id = (select id from auth.users where email = '...');`
+- `profiles.is_admin`: can edit every exercise, upload exercise images and open the
+  Admin page (crown on Home). Set only in the dashboard:
+  `update public.profiles set is_admin = true where id = (select id from auth.users where email = '...');`
 - Exercises are archived or deleted only by the admin, in the dashboard. Trainings
   can be archived by their owner; only the admin deletes them.
 
@@ -60,6 +61,7 @@ psql -d reps_test -v ON_ERROR_STOP=1 -f supabase/tests/local_stub.sql \
   -f supabase/migrations/0009_one_colour_scheme.sql -f supabase/migrations/0010_offline_trainings.sql \
   -f supabase/migrations/0011_plan_sets_range.sql -f supabase/migrations/0012_set_rest.sql -f supabase/migrations/0013_anyone_adds_exercises.sql -f supabase/migrations/0014_break_rows.sql -f supabase/migrations/0015_drop_rest_seconds.sql \
   -f supabase/migrations/0016_private_creator.sql -f supabase/migrations/0017_ai_app_limits.sql \
+  -f supabase/migrations/0018_admin.sql \
   -f supabase/tests/rls_test.sql
 ```
 

@@ -3,7 +3,7 @@ import { state, exerciseById } from './state.js';
 import { EXERCISE_COLUMNS, toExercise } from './rows.js';
 import { uploadImage } from './images.js';
 
-/** Inserts an exercise (anyone) or updates one (editors, or whoever added it). `photo` is an optional JPEG blob. */
+/** Inserts an exercise (anyone) or updates one (admins, or whoever added it). `photo` is an optional JPEG blob. */
 export async function saveExercise({ id, name, categoryId, measure, photo }) {
   const fields = { name, category_id: categoryId, measure };
   const query = id ? db.from('exercises').update(fields).eq('id', id) : db.from('exercises').insert(fields);

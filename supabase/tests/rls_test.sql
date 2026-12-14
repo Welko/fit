@@ -348,89 +348,111 @@ set local role anon;
 select pg_temp.fails('select public.ai_call()');
 select pg_temp.as_admin();
 
--- Row by row sync (0019): two devices log into one training without overwriting each other.
+-- Sync (0019): two devices log into one training at once; nothing is lost.
 select pg_temp.as_user('bbbbbbbb-0000-0000-0000-00000000000b');
+update public.trainings set ended_at = coalesce(ended_at, now());
 select set_config('rls_test.ex', (select id from public.exercises where name = 'RLS test push-ups')::text, true);
-select set_config('rls_test.sync', json_build_object('v', 1, 'source', 'phone',
-  'client_id', '22222222-0000-0000-0000-000000000001', 'changed_at', now() - interval '30 minutes',
-  'started_at', now() - interval '1 hour', 'ended_at', now() - interval '10 minutes', 'note', 'sync',
-  'items', json_build_array(json_build_object('client_id', '22222222-0000-0000-0000-0000000000a1', 'position', 1,
-    'kind', 'exercise', 'exercise_id', current_setting('rls_test.ex')::bigint, 'changed_at', now() - interval '30 minutes',
-    'sets', json_build_array(
-      json_build_object('client_id', '22222222-0000-0000-0000-0000000000b1', 'position', 1, 'value', 10, 'weight_kg', 60, 'changed_at', now() - interval '30 minutes'),
-      json_build_object('client_id', '22222222-0000-0000-0000-0000000000b2', 'position', 2, 'value', 9, 'weight_kg', 60, 'changed_at', now() - interval '30 minutes')))))::text, true);
-select pg_temp.eq($q$select (public.sync_training(current_setting('rls_test.sync')::jsonb)->>'status' = 'saved')::int$q$, 1);
-select public.sync_training(current_setting('rls_test.sync')::jsonb);   -- again: no duplicates
+create function pg_temp.sync(d text) returns jsonb language sql as $$ select public.sync_training(d::jsonb) $$;
+create function pg_temp.sv(c text) returns bigint language sql as $$
+  select value::bigint from public.sets where client_id = c::uuid $$;
+-- The phone starts a training with an exercise and two sets.
+select set_config('rls_test.b1', format($j${"v": 1, "batch_id": "%s", "source": "phone",
+  "training": {"client_id": "22222222-0000-0000-0000-000000000001", "at": "%s", "set": {"started_at": "%s", "note": "sync"}},
+  "items": [{"client_id": "22222222-0000-0000-0000-0000000000a1", "set": {"position": 1, "kind": "exercise", "exercise_id": %s}}],
+  "sets": [{"client_id": "22222222-0000-0000-0000-0000000000b1", "item": "22222222-0000-0000-0000-0000000000a1", "set": {"position": 1, "value": 10, "weight_kg": 60}},
+           {"client_id": "22222222-0000-0000-0000-0000000000b2", "item": "22222222-0000-0000-0000-0000000000a1", "set": {"position": 2, "value": 9, "weight_kg": 60}}]}$j$,
+  gen_random_uuid(), now() - interval '1 hour', now() - interval '1 hour', current_setting('rls_test.ex')), true);
+select pg_temp.eq($q$select (pg_temp.sync(current_setting('rls_test.b1'))->>'status' = 'saved')::int$q$, 1);
+select pg_temp.eq($q$select (pg_temp.sync(current_setting('rls_test.b1'))->>'revision')::bigint$q$, 1);   -- sent again: not applied twice
 select pg_temp.eq($q$select count(*) from public.sets s join public.training_items i on i.id = s.item_id
   where i.client_id = '22222222-0000-0000-0000-0000000000a1'$q$, 2);
--- The watch adds a set (sending only that); the phone sends its older copy again: the watch's set stays.
-select public.sync_training(json_build_object('v', 1, 'source', 'garmin', 'client_id', '22222222-0000-0000-0000-000000000001',
-  'items', json_build_array(json_build_object('client_id', '22222222-0000-0000-0000-0000000000a1', 'position', 1,
-    'kind', 'exercise', 'exercise_id', current_setting('rls_test.ex')::bigint, 'changed_at', now() - interval '30 minutes',
-    'sets', json_build_array(json_build_object('client_id', '22222222-0000-0000-0000-0000000000b3', 'position', 3, 'value', 8,
-      'weight_kg', 60, 'changed_at', now() - interval '20 minutes')))))::jsonb);
-select public.sync_training(current_setting('rls_test.sync')::jsonb);
+-- The watch logs a set at the same time: both are kept.
+select pg_temp.sync($j${"v": 1, "batch_id": "33333333-0000-0000-0000-000000000001", "source": "garmin",
+  "training": {"client_id": "22222222-0000-0000-0000-000000000001"},
+  "sets": [{"client_id": "22222222-0000-0000-0000-0000000000b3", "item": "22222222-0000-0000-0000-0000000000a1", "set": {"position": 3, "value": 8, "weight_kg": 60}}]}$j$);
 select pg_temp.eq($q$select count(*) from public.sets s join public.training_items i on i.id = s.item_id
   where i.client_id = '22222222-0000-0000-0000-0000000000a1'$q$, 3);
-select pg_temp.eq($q$select count(*) from public.trainings where client_id = '22222222-0000-0000-0000-000000000001' and note = 'sync'$q$, 1);
--- The newer change wins: an older edit of a set is ignored, a newer one applies.
-select public.sync_training(jsonb_set(jsonb_set(current_setting('rls_test.sync')::jsonb,
-  '{items,0,sets,0,value}', '12'), '{items,0,sets,0,changed_at}', to_jsonb(now() - interval '40 minutes')));
-select pg_temp.eq($q$select value from public.sets where client_id = '22222222-0000-0000-0000-0000000000b1'$q$, 10);
-select public.sync_training(jsonb_set(jsonb_set(current_setting('rls_test.sync')::jsonb,
-  '{items,0,sets,0,value}', '12'), '{items,0,sets,0,changed_at}', to_jsonb(now() - interval '5 minutes')));
-select pg_temp.eq($q$select value from public.sets where client_id = '22222222-0000-0000-0000-0000000000b1'$q$, 12);
--- Training fields left out stay; an older training change is ignored.
-select public.sync_training(json_build_object('v', 1, 'client_id', '22222222-0000-0000-0000-000000000001',
-  'changed_at', now() - interval '50 minutes', 'note', 'older')::jsonb);
+select pg_temp.eq($q$select revision from public.trainings where client_id = '22222222-0000-0000-0000-000000000001'$q$, 2);
+select pg_temp.eq($q$select count(*) from public.trainings where client_id = '22222222-0000-0000-0000-000000000001' and note = 'sync' and not archived$q$, 1);
+-- An edit from the value it had: just changes. Same spelling differences (60 vs "60.00") are not changes.
+select pg_temp.sync(format($j${"v": 1, "batch_id": "%s", "training": {"client_id": "22222222-0000-0000-0000-000000000001"},
+  "sets": [{"client_id": "22222222-0000-0000-0000-0000000000b1", "item": "22222222-0000-0000-0000-0000000000a1", "at": "%s",
+            "set": {"value": 11, "weight_kg": "60.00"}, "was": {"value": 10, "weight_kg": 60}}]}$j$, gen_random_uuid(), now() - interval '30 minutes'));
+select pg_temp.eq($q$select pg_temp.sv('22222222-0000-0000-0000-0000000000b1')$q$, 11);
+select pg_temp.eq($q$select count(*) from public.sync_issues$q$, 0);
+-- Changed on both devices: the newer is saved, the other kept as an issue.
+select pg_temp.sync(format($j${"v": 1, "batch_id": "%s", "training": {"client_id": "22222222-0000-0000-0000-000000000001"},
+  "sets": [{"client_id": "22222222-0000-0000-0000-0000000000b1", "item": "22222222-0000-0000-0000-0000000000a1", "at": "%s",
+            "set": {"value": 12}, "was": {"value": 10}}]}$j$, gen_random_uuid(), now() - interval '40 minutes'));   -- older
+select pg_temp.eq($q$select pg_temp.sv('22222222-0000-0000-0000-0000000000b1')$q$, 11);
+select pg_temp.eq($q$select count(*) from public.sync_issues where doc->>'kind' = 'conflict' and doc->'not_saved'->>'value' = '12'
+  and reason = 'It was changed on two devices at the same time.'$q$, 1);
+select pg_temp.sync(format($j${"v": 1, "batch_id": "%s", "training": {"client_id": "22222222-0000-0000-0000-000000000001"},
+  "sets": [{"client_id": "22222222-0000-0000-0000-0000000000b1", "item": "22222222-0000-0000-0000-0000000000a1", "at": "%s",
+            "set": {"value": 13}, "was": {"value": 10}}]}$j$, gen_random_uuid(), now() - interval '20 minutes'));   -- newer
+select pg_temp.eq($q$select pg_temp.sv('22222222-0000-0000-0000-0000000000b1')$q$, 13);
+select pg_temp.eq($q$select count(*) from public.sync_issues where doc->>'kind' = 'conflict' and doc->'not_saved'->>'value' = '11'$q$, 1);
+-- Training fields: only those sent change.
+select pg_temp.sync(format($j${"v": 1, "batch_id": "%s", "training": {"client_id": "22222222-0000-0000-0000-000000000001",
+  "set": {"ended_at": "%s"}, "was": {"ended_at": null}}}$j$, gen_random_uuid(), now() - interval '5 minutes'));
 select pg_temp.eq($q$select count(*) from public.trainings where client_id = '22222222-0000-0000-0000-000000000001' and note = 'sync' and ended_at is not null$q$, 1);
--- A removed set stays removed when an older copy arrives again.
-select public.sync_training(json_build_object('v', 1, 'client_id', '22222222-0000-0000-0000-000000000001',
-  'deleted', json_build_array('22222222-0000-0000-0000-0000000000b2'))::jsonb);
-select public.sync_training(current_setting('rls_test.sync')::jsonb);
+-- A removed set stays removed; a later change for it becomes an issue.
+select pg_temp.sync(format($j${"v": 1, "batch_id": "%s", "training": {"client_id": "22222222-0000-0000-0000-000000000001"},
+  "deleted": [{"client_id": "22222222-0000-0000-0000-0000000000b2", "was": {"value": 9}}]}$j$, gen_random_uuid()));
 select pg_temp.eq($q$select count(*) from public.sets where client_id = '22222222-0000-0000-0000-0000000000b2'$q$, 0);
--- A removed exercise: sending it again is fine, but a new set for it becomes an issue, not lost.
-select public.sync_training(json_build_object('v', 1, 'client_id', '22222222-0000-0000-0000-000000000001',
-  'deleted', json_build_array('22222222-0000-0000-0000-0000000000a1'))::jsonb);
-select pg_temp.eq($q$select count(*) from public.sets where client_id = '22222222-0000-0000-0000-0000000000b1'$q$, 0);
-select pg_temp.eq($q$select (public.sync_training(current_setting('rls_test.sync')::jsonb)->>'status' = 'saved')::int$q$, 1);
-select pg_temp.eq($q$select (public.sync_training(jsonb_set(current_setting('rls_test.sync')::jsonb, '{items,0,sets,0,client_id}',
-  '"22222222-0000-0000-0000-0000000000b9"'))->>'status' = 'parked')::int$q$, 1);
-select pg_temp.eq($q$select count(*) from public.sync_issues where reason like 'The exercise was removed%' and doc ? 'items'$q$, 1);
--- An unknown format is kept as an issue.
-select pg_temp.eq($q$select (public.sync_training('{"v": 99, "source": "garmin", "client_id": "nonsense"}')->>'status' = 'parked')::int$q$, 1);
-select pg_temp.eq($q$select count(*) from public.sync_issues where source = 'garmin' and reason like 'This version%' and training_client_id is null$q$, 1);
+select pg_temp.sync(format($j${"v": 1, "batch_id": "%s", "training": {"client_id": "22222222-0000-0000-0000-000000000001"},
+  "sets": [{"client_id": "22222222-0000-0000-0000-0000000000b2", "item": "22222222-0000-0000-0000-0000000000a1", "set": {"value": 7}, "was": {"value": 9}}]}$j$, gen_random_uuid()));
+select pg_temp.eq($q$select count(*) from public.sets where client_id = '22222222-0000-0000-0000-0000000000b2'$q$, 0);
+select pg_temp.eq($q$select count(*) from public.sync_issues where doc->>'kind' = 'removed' and doc->'change'->'set'->>'value' = '7'$q$, 1);
+-- Removed after being changed elsewhere: removed, the changed row kept as an issue.
+select pg_temp.sync(format($j${"v": 1, "batch_id": "%s", "training": {"client_id": "22222222-0000-0000-0000-000000000001"},
+  "deleted": [{"client_id": "22222222-0000-0000-0000-0000000000b1", "was": {"value": 10}}]}$j$, gen_random_uuid()));
+select pg_temp.eq($q$select count(*) from public.sync_issues where doc->>'kind' = 'removed_changed' and doc->'row'->>'value' = '13'$q$, 1);
+-- An exercise removed on the phone while the watch logged a set for it: the set is kept as an issue.
+select pg_temp.sync(format($j${"v": 1, "batch_id": "%s", "training": {"client_id": "22222222-0000-0000-0000-000000000001"},
+  "deleted": [{"client_id": "22222222-0000-0000-0000-0000000000a1"}]}$j$, gen_random_uuid()));
+select pg_temp.eq($q$select count(*) from public.training_items where client_id = '22222222-0000-0000-0000-0000000000a1'$q$, 0);
+select pg_temp.eq($q$select count(*) from public.sync_issues where doc->>'kind' = 'removed_with_sets' and jsonb_array_length(doc->'sets') = 1$q$, 1);
+select pg_temp.sync(format($j${"v": 1, "batch_id": "%s", "training": {"client_id": "22222222-0000-0000-0000-000000000001"},
+  "sets": [{"client_id": "%s", "item": "22222222-0000-0000-0000-0000000000a1", "set": {"position": 4, "value": 6}}]}$j$, gen_random_uuid(), gen_random_uuid()));
+select pg_temp.eq($q$select count(*) from public.sync_issues where reason = 'The exercise was removed from the training on the other device.'$q$, 1);
 -- New rows for a discarded training are kept as an issue.
 update public.trainings set archived = true where client_id = '22222222-0000-0000-0000-000000000001';
-select pg_temp.eq($q$select (public.sync_training(json_build_object('v', 1, 'client_id', '22222222-0000-0000-0000-000000000001',
-  'items', json_build_array(json_build_object('client_id', gen_random_uuid(), 'position', 2, 'kind', 'break', 'break_seconds', 60)))::jsonb)->>'status' = 'parked')::int$q$, 1);
+select pg_temp.sync(format($j${"v": 1, "batch_id": "%s", "training": {"client_id": "22222222-0000-0000-0000-000000000001"},
+  "items": [{"client_id": "%s", "set": {"position": 2, "kind": "break", "break_seconds": 60}}]}$j$, gen_random_uuid(), gen_random_uuid()));
 select pg_temp.eq($q$select count(*) from public.sync_issues where reason = 'The training was discarded on the phone.' and started_at is not null$q$, 1);
+-- A batch that cannot be applied at all is kept whole, once.
+select pg_temp.eq($q$select (pg_temp.sync('{"v": 99, "batch_id": "33333333-0000-0000-0000-000000000099", "source": "garmin"}')->>'status' = 'parked')::int$q$, 1);
+select pg_temp.sync('{"v": 99, "batch_id": "33333333-0000-0000-0000-000000000099", "source": "garmin"}');
+select pg_temp.eq($q$select count(*) from public.sync_issues where source = 'garmin' and reason like 'This version%' and doc->>'v' = '99'$q$, 2);   -- version check comes first
+select pg_temp.eq($q$select (pg_temp.sync('{"v": 1, "training": {"client_id": "nonsense", "set": {}}}')->>'status' = 'parked')::int$q$, 1);
+select pg_temp.eq($q$select (pg_temp.sync('{"v": 1, "training": {"client_id": "22222222-0000-0000-0000-0000000000ff"}}')->>'status' = 'parked')::int$q$, 1);
 -- A second training in progress is kept as an issue.
-update public.trainings set ended_at = coalesce(ended_at, now());
-select public.sync_training(json_build_object('v', 1, 'client_id', '22222222-0000-0000-0000-000000000002', 'started_at', now())::jsonb);
-select pg_temp.eq($q$select (public.sync_training(json_build_object('v', 1, 'client_id', gen_random_uuid(), 'started_at', now())::jsonb)->>'status' = 'parked')::int$q$, 1);
+select pg_temp.sync(format($j${"v": 1, "training": {"client_id": "22222222-0000-0000-0000-000000000002", "set": {"started_at": "%s"}}}$j$, now()));
+select pg_temp.eq($q$select (pg_temp.sync(format('{"v": 1, "training": {"client_id": "%s", "set": {"started_at": "%s"}}}', gen_random_uuid(), now()))->>'status' = 'parked')::int$q$, 1);
 select pg_temp.eq($q$select count(*) from public.sync_issues where reason = 'Another training was already in progress.'$q$, 1);
 update public.trainings set ended_at = now() where ended_at is null;
--- Issues: the owner may only mark them resolved; removed ids are not readable.
+-- Issues: the owner may only mark them resolved; internal tables are not readable.
 update public.sync_issues set resolved_at = now() where reason like 'This version%';
-select pg_temp.eq($q$select count(*) from public.sync_issues where resolved_at is not null$q$, 1);
+select pg_temp.eq($q$select count(*) from public.sync_issues where resolved_at is not null$q$, 2);
 select pg_temp.fails($q$update public.sync_issues set reason = 'changed'$q$);
 select pg_temp.fails($q$select count(*) from private.deleted_rows$q$);
+select pg_temp.fails($q$select count(*) from private.applied_batches$q$);
 -- Weight step: own profile, within limits.
 update public.profiles set weight_step = 2.5 where id = 'bbbbbbbb-0000-0000-0000-00000000000b';
 select pg_temp.eq($q$select (weight_step * 100)::bigint from public.profiles where id = 'bbbbbbbb-0000-0000-0000-00000000000b'$q$, 250);
 select pg_temp.fails($q$update public.profiles set weight_step = 0 where id = 'bbbbbbbb-0000-0000-0000-00000000000b'$q$);
 select pg_temp.as_admin();
+select pg_temp.eq($q$select count(*) from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'trainings'$q$, 1);
 -- A can neither write into B's training nor see or resolve B's issues.
 select pg_temp.as_user('aaaaaaaa-0000-0000-0000-00000000000a');
-select pg_temp.eq($q$select (public.sync_training(json_build_object('v', 1, 'client_id', '22222222-0000-0000-0000-000000000001',
-  'note', 'from A', 'archived', false, 'changed_at', now() + interval '1 day')::jsonb)->>'status' = 'parked')::int$q$, 1);
+select pg_temp.eq($q$select (pg_temp.sync(format('{"v": 1, "training": {"client_id": "22222222-0000-0000-0000-000000000001", "at": "%s", "set": {"note": "from A", "archived": false}}}', now() + interval '1 day'))->>'status' = 'parked')::int$q$, 1);
 select pg_temp.eq($q$select count(*) from public.sync_issues where user_id = 'bbbbbbbb-0000-0000-0000-00000000000b'$q$, 0);
 update public.sync_issues set resolved_at = now() where user_id = 'bbbbbbbb-0000-0000-0000-00000000000b';
 update public.profiles set weight_step = 5 where id = 'bbbbbbbb-0000-0000-0000-00000000000b';
 select pg_temp.as_admin();
 select pg_temp.eq($q$select count(*) from public.trainings where client_id = '22222222-0000-0000-0000-000000000001' and note = 'sync' and archived$q$, 1);
-select pg_temp.eq($q$select count(*) from public.sync_issues where user_id = 'bbbbbbbb-0000-0000-0000-00000000000b' and resolved_at is not null$q$, 1);
+select pg_temp.eq($q$select count(*) from public.sync_issues where user_id = 'bbbbbbbb-0000-0000-0000-00000000000b' and resolved_at is not null$q$, 2);
 select pg_temp.eq($q$select (weight_step * 100)::bigint from public.profiles where id = 'bbbbbbbb-0000-0000-0000-00000000000b'$q$, 250);
 set local role anon;
 select pg_temp.fails($q$select public.sync_training('{"v": 1}')$q$);

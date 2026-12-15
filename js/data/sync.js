@@ -122,7 +122,7 @@ function schedule(training, delay) {
   m.timer = setTimeout(() => send(training), delay);
 }
 
-const isNetworkError = error => /fetch|network|load failed|offline/i.test(String(error?.message ?? error));
+const isNetworkError = error => /fetch|network|load failed|offline|abort|timed out/i.test(String(error?.message ?? error));
 
 /** Turns the changes since the last batch into a new batch on the queue (and on the phone). */
 function queueChanges(training, m) {

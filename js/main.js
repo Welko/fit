@@ -13,6 +13,7 @@ import { tickTimers } from './ui/parts.js';
 import { toast, toastError } from './ui/toast.js';
 import { fit } from './ui/grow.js';
 import './ui/viewer.js';
+import './ui/dial.js';
 
 const app = document.getElementById('app');
 const RELOAD_AFTER_MS = 60_000;
@@ -46,6 +47,15 @@ app.addEventListener('click', ev => {
 app.addEventListener('input', ev => {
   if (ev.target.matches('textarea.grow')) fit(ev.target);
   run(currentView().input, ev.target, ev);
+});
+// Tapping a number field selects its number, so typing replaces it.
+app.addEventListener('focusin', ev => {
+  const el = ev.target;
+  if (!el.matches('input[inputmode="numeric"], input[inputmode="decimal"]')) return;
+  // Safari moves the caret after focus; select once it has.
+  setTimeout(() => {
+    if (document.activeElement === el) el.setSelectionRange(0, el.value.length);
+  }, 0);
 });
 app.addEventListener('change', ev => run(currentView().change, ev.target, ev));
 app.addEventListener('submit', ev => {

@@ -95,10 +95,11 @@ export function openViewer(src, name = '') {
 }
 
 // Any exercise thumbnail with a photo opens the viewer, except in exercise
-// grids, where tapping a tile picks or opens that exercise.
+// grids, where tapping a tile picks or opens that exercise, and on the
+// training screen, where it offers to change the exercise.
 document.addEventListener('click', ev => {
   const th = ev.target.closest('.th[data-full]');
-  if (!th || th.closest('.pick a, .pick button')) return;
+  if (!th || th.closest('.pick a, .pick button, [data-act="swap"]')) return;
   ev.preventDefault();
   ev.stopPropagation();
   openViewer(th.dataset.full, th.dataset.name);

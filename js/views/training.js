@@ -12,7 +12,7 @@ import {
 import { previousSets } from '../stats.js';
 import { categoryChip, planThumb, thumb, timer, topBar } from '../ui/parts.js';
 import { confirmDialog, openSheet } from '../ui/dialog.js';
-import { pickExercise } from '../ui/exercise-grid.js';
+import { exerciseGrid, pickExercise } from '../ui/exercise-grid.js';
 import { toast } from '../ui/toast.js';
 import { backTo, go, refresh } from '../router.js';
 
@@ -47,7 +47,7 @@ function setRow(training, item, k, i) {
   if (set?.isBreak) {
     return `<div class="set brow">
     <button class="num i" data-act="cycle" ${field('cycle')} aria-label="Break. Tap to make it a set">${icon('pause', 16)}</button>
-    <input inputmode="numeric" ${field('value')} value="${set.value ?? ''}" aria-label="Break seconds">
+    <input inputmode="numeric" ${field('value')} data-dial="5" value="${set.value ?? ''}" aria-label="Break seconds">
     <span class="u">s</span>
   </div>`;
   }
@@ -67,9 +67,9 @@ function setRow(training, item, k, i) {
     : '<span class="num i"></span>';
   return `<div class="set">
     ${numberCell}
-    <input inputmode="numeric" ${field('value')} value="${set?.value ?? ''}" placeholder="${hint?.value ?? ''}" data-fill="${fill}" aria-label="Set ${n + 1} ${unit}">
+    <input inputmode="numeric" ${field('value')} data-dial="${exercise.measure === 'time' ? 5 : 1}" value="${set?.value ?? ''}" placeholder="${hint?.value ?? ''}" data-fill="${fill}" aria-label="Set ${n + 1} ${unit}">
     <span class="u">${unit}</span>
-    <input inputmode="decimal" ${field('weight')} value="${set?.weight ?? ''}" placeholder="${hint?.weight ?? ''}" aria-label="Set ${n + 1} weight">
+    <input inputmode="decimal" ${field('weight')} data-dial="${state.profile.weightStep}" value="${set?.weight ?? ''}" placeholder="${hint?.weight ?? ''}" aria-label="Set ${n + 1} weight">
     <span class="u">kg</span>
   </div>`;
 }
@@ -90,7 +90,7 @@ function exerciseCard(training, item, k) {
     : `<button class="ic" data-act="remove" data-k="${k}" aria-label="Remove exercise">${icon('x')}</button>`;
   return `<div class="ex">
     <div class="ex-h">
-      ${thumb(exercise)}
+      <button class="swap" data-act="swap" data-k="${k}" aria-label="${esc(exercise.name)}: change exercise">${thumb(exercise)}</button>
       <div class="meta"><div class="name">${esc(exercise.name)}</div>${categoryChip(exercise.categoryId)}</div>
       ${noteButton(item, k)}${removeButton}
     </div>
@@ -143,6 +143,22 @@ function pickPlan(training) {
         if (option) close(option.dataset.plan);
       },
       onClose: value => resolve(value === null ? undefined : value === '' ? null : Number(value)),
+    });
+  });
+}
+
+/** The exercise's photo and name, then the list to pick another one. Resolves with its id, or null. */
+function pickSwap(exercise) {
+  return new Promise(resolve => {
+    const html = `<div class="swaphead">${thumb(exercise, { large: true })}</div>
+      <h3 class="swapq">Change this exercise</h3>
+      ${exerciseGrid({ pick: true, selected: exercise.id })}`;
+    openSheet(exercise.name, html, {
+      onClick(ev, close) {
+        const tile = ev.target.closest('[data-pick]');
+        if (tile) close(Number(tile.dataset.pick));
+      },
+      onClose: resolve,
     });
   });
 }
@@ -365,6 +381,15 @@ export const actions = {
     addExercise(shown(), exerciseId);
     refresh();
     scrollToNewest();
+  },
+  /** Another exercise in place of this one; its sets stay as they are. */
+  async swap(el) {
+    const item = itemOf(el);
+    const exerciseId = await pickSwap(exerciseById(item.exerciseId));
+    if (exerciseId === null || exerciseId === item.exerciseId) return;
+    item.exerciseId = exerciseId;
+    saveItem(item);
+    refresh();
   },
   async plan() {
     const training = shown();

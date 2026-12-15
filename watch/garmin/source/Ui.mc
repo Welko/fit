@@ -105,7 +105,7 @@ module Ui {
     }
 
     /** The id of the tap target under (x, y), or null. */
-    function hit(targets as Array, x as Number, y as Number) as Symbol or Null {
+    function hit(targets as Array, x as Number, y as Number) {
         for (var i = 0; i < targets.size(); i++) {
             var t = targets[i];
             if (x >= t[1] && x < t[1] + t[3] && y >= t[2] && y < t[2] + t[4]) { return t[0]; }

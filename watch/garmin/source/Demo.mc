@@ -15,18 +15,18 @@ module Demo {
             6 => { "name" => "Overhead press", "measure" => "reps" }
         };
         Model.plans = [
-            { "id" => 11, "name" => "Full body A", "items" => [
+            { "id" => 11, "name" => "Full body A", "abbr" => "A", "color" => "#2a9d8f", "items" => [
                 { "exerciseId" => 1, "sets" => 3, "setsMax" => 4, "min" => 8, "max" => 10, "weightG" => 60000 },
                 { "exerciseId" => 2, "sets" => 4, "setsMax" => null, "min" => 6, "max" => 8, "weightG" => 80000 },
                 { "exerciseId" => 3, "sets" => 3, "setsMax" => null, "min" => 10, "max" => 12, "weightG" => 50000 },
                 { "exerciseId" => 4, "sets" => 3, "setsMax" => null, "min" => 45, "max" => 60, "weightG" => null },
                 { "exerciseId" => 5, "sets" => 3, "setsMax" => 4, "min" => 6, "max" => 10, "weightG" => null }
             ] },
-            { "id" => 12, "name" => "Full body B", "items" => [
+            { "id" => 12, "name" => "Full body B", "abbr" => "B", "color" => "#e76f51", "items" => [
                 { "exerciseId" => 6, "sets" => 3, "setsMax" => null, "min" => 8, "max" => 10, "weightG" => 40000 },
                 { "exerciseId" => 2, "sets" => 3, "setsMax" => null, "min" => 8, "max" => 8, "weightG" => 70000 }
             ] },
-            { "id" => 13, "name" => "Upper body", "items" => [
+            { "id" => 13, "name" => "Upper body", "abbr" => "UB", "color" => "#457b9d", "items" => [
                 { "exerciseId" => 1, "sets" => 4, "setsMax" => null, "min" => 6, "max" => 8, "weightG" => 62500 },
                 { "exerciseId" => 5, "sets" => 3, "setsMax" => null, "min" => null, "max" => null, "weightG" => null }
             ] }

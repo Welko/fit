@@ -11,7 +11,7 @@
 import { fmtSeconds, parseDuration } from '../format.js';
 
 export const options = {
-  holdMs: 300, // how long to hold still before the dial opens
+  holdMs: 200, // how long to hold still before the dial opens
   largerBelow: true, // true: like iPhone pickers (swipe up = more); false: larger numbers on top
 };
 const ROW = 34; // px per step

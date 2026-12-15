@@ -123,7 +123,8 @@ function upNext(training) {
       <span class="add">${icon('plus')}</span></button>`;
   });
   return `<section class="upnext">
-    <div class="uh"><h2>Up next <button class="planbtn" data-act="plan" aria-label="Change plan">${esc(plan.name)} ${icon('caret', 18)}</button></h2>
+    <div class="uh"><h2>Up next</h2>
+      <button class="planbtn" data-act="plan" aria-label="Change plan"><span class="pname">${esc(plan.name)}</span>${icon('caret', 18)}</button>
       <span class="mute small">${done} of ${plan.items.length}</span></div>
     <div class="pbar"><i style="width:${plan.items.length ? Math.round((100 * done) / plan.items.length) : 100}%"></i></div>
     ${plan.note ? `<p class="small mute pnote">${esc(plan.note)}</p>` : ''}
@@ -233,6 +234,12 @@ export function render(param) {
     ${items.join('') || '<div class="card empty">Add your first exercise to get going.</div>'}
     ${upNext(training)}
     ${dock}`;
+}
+
+/** A plan name too long for its button fades out at the end. */
+export function mount(root) {
+  const name = root.querySelector('.uh .pname');
+  name?.classList.toggle('fade', name.scrollWidth > name.clientWidth);
 }
 
 /** The number cell of row i, taken from a freshly rendered row. */

@@ -72,9 +72,26 @@ function valueAt(d, k) {
 
 // The dial
 
+// While the dial is open, the phone's own long press on the field (keyboard,
+// text selection) must not happen: the field is read-only and unselectable
+// until shortly after the finger lifts.
+function lock(el) {
+  el.readOnly = true;
+  el.classList.add('dialing');
+  el.blur();
+}
+function unlock(el) {
+  setTimeout(() => {
+    el.readOnly = false;
+    el.classList.remove('dialing');
+    if (document.activeElement === el) el.blur();
+    getSelection()?.removeAllRanges();
+  }, 400);
+}
+
 function open(d) {
   d.active = true;
-  d.el.blur(); // no keyboard over the dial
+  lock(d.el);
   d.values = new Map([[0, startValue(d.el, d.kind)]]);
   d.hi = d.lo = 0;
   const dial = document.createElement('div');
@@ -145,6 +162,7 @@ function end(ev) {
   justDragged = true;
   setTimeout(() => { justDragged = false; }, 400);
   d.dial.remove();
+  unlock(d.el);
   const text = d.kind.fmt(d.value);
   if (text === d.el.value) return;
   d.el.value = text;
@@ -156,6 +174,7 @@ function cancel() {
   if (!drag) return;
   clearTimeout(drag.timer);
   drag.dial?.remove();
+  if (drag.active) unlock(drag.el);
   drag = null;
 }
 

@@ -80,6 +80,7 @@
 
 /* Number dial (ui/dial.js): hold a field, then drag up or down */
 input[data-dial] { -webkit-touch-callout: none; }
+input.dialing { -webkit-user-select: none; user-select: none; caret-color: transparent; }
 .dial { position: fixed; z-index: 45; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--card);
   box-shadow: 0 8px 28px rgb(0 0 0 / .28); pointer-events: none; }
 .dial-list { will-change: transform; }

@@ -355,8 +355,8 @@ export function change(el) {
   }
 }
 
-const scrollToBottom = () => window.scrollTo(0, document.body.scrollHeight);
-const scrollToLastExercise = () => [...document.querySelectorAll('.ex')].at(-1)?.scrollIntoView({ block: 'center' });
+/** Shows the card just added (exercise or break) in the middle of the screen, above Up next and the buttons. */
+const scrollToNewest = () => [...document.querySelectorAll('.ex, .brk')].at(-1)?.scrollIntoView({ block: 'center' });
 
 export const actions = {
   async addExercise() {
@@ -364,7 +364,7 @@ export const actions = {
     if (exerciseId === null) return;
     addExercise(shown(), exerciseId);
     refresh();
-    scrollToBottom();
+    scrollToNewest();
   },
   async plan() {
     const training = shown();
@@ -376,12 +376,12 @@ export const actions = {
   async planAdd(el) {
     addExercise(shown(), Number(el.dataset.id));
     refresh();
-    scrollToLastExercise();
+    scrollToNewest();
   },
   async takeBreak() {
     startBreak(shown());
     refresh();
-    scrollToBottom();
+    scrollToNewest();
   },
   endBreak() {
     endBreaks(shown());

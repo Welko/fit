@@ -1,18 +1,17 @@
 // Choosing a number by dragging. Touch a field with data-dial and hold it
 // still for a moment: a dial opens over the field. Moving the finger rolls the
-// numbers with it, like the iPhone's own pickers: swipe up for larger numbers
-// (they sit below), down for smaller ones. Letting go puts the number in the
+// numbers with it: larger numbers sit above, so swipe down for more, up for less. Letting go puts the number in the
 // field as if typed (input and change events), so the screen saves it the
 // usual way. A quick tap still focuses the field, and a swipe that starts
 // moving before the hold scrolls the page as usual.
 //
 // data-dial is the step ("1", "2.5") or "time": seconds shown as m:ss, in
-// steps of 5 s up to a minute, 15 s up to 5 minutes, then whole minutes.
+// steps of 15 s.
 import { fmtSeconds, parseDuration } from '../format.js';
 
 export const options = {
   holdMs: 200, // how long to hold still before the dial opens
-  largerBelow: true, // true: like iPhone pickers (swipe up = more); false: larger numbers on top
+  largerBelow: false, // false: larger numbers on top (swipe down = more); true: like iPhone pickers
 };
 const ROW = 34; // px per step
 const SHOWN = 3; // rows shown above and below the current number
@@ -23,15 +22,15 @@ let justDragged = false;
 
 // Steps
 
-const timeStep = v => (v < 60 ? 5 : v < 300 ? 15 : 60);
+const TIME_STEP = 15; // seconds
 
 function kindOf(el) {
   if (el.dataset.dial === 'time') {
     return {
       parse: text => parseDuration(text),
       fmt: v => fmtSeconds(v),
-      up: v => (Math.floor(v / timeStep(v)) + 1) * timeStep(v),
-      down: v => (v <= 0 ? 0 : (Math.ceil(v / timeStep(v - 1)) - 1) * timeStep(v - 1)),
+      up: v => (Math.floor(v / TIME_STEP) + 1) * TIME_STEP, // 1:23 → 1:30 → 1:45
+      down: v => Math.max(0, (Math.ceil(v / TIME_STEP) - 1) * TIME_STEP), // 1:23 → 1:15 → 1:00
     };
   }
   const step = Number(el.dataset.dial) || 1;

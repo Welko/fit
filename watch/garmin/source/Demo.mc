@@ -59,7 +59,7 @@ module Demo {
         if (SCENE == 1) { return PlanMenu.create(); }
         if (SCENE == 11 || SCENE == 12) {
             var pm = PlanMenu.create();
-            var plv = pm[0] as PlanListView;
+            var plv = pm[0] as ListView;
             plv.sel = SCENE == 11 ? 1 : 3;
             return pm;
         }
@@ -85,12 +85,7 @@ module Demo {
             var cv = new ConfirmView("Finish training?", "", "Finish");
             return [cv, new ConfirmDelegate(cv, :finish, null)];
         }
-        if (SCENE == 10) {
-            var menu = new WatchUi.Menu2({ :title => "Training" });
-            menu.addItem(new WatchUi.MenuItem("Finish", null, :finish, {}));
-            menu.addItem(new WatchUi.MenuItem("Exit", "Keeps running", :exit, {}));
-            return [menu, new TrainingMenuDelegate(tv)];
-        }
+        if (SCENE == 10) { return TrainingMenu.create(tv); }
         return [tv, new TrainingDelegate(tv)];
     }
 }

@@ -197,25 +197,34 @@ class TrainingDelegate extends WatchUi.BehaviorDelegate {
 
     /** Hold UP (hold BACK on two-button watches): Finish, Exit. */
     function onMenu() as Boolean {
-        var menu = new WatchUi.Menu2({ :title => "Training" });
-        menu.addItem(new WatchUi.MenuItem("Finish", null, :finish, {}));
-        menu.addItem(new WatchUi.MenuItem("Exit", "Keeps running", :exit, {}));
-        WatchUi.pushView(menu, new TrainingMenuDelegate(view), WatchUi.SLIDE_UP);
+        TrainingMenu.open(view);
         return true;
     }
 }
 
-class TrainingMenuDelegate extends WatchUi.Menu2InputDelegate {
-    var view as TrainingView;
+module TrainingMenu {
+    var trainingView as TrainingView or Null;
 
-    function initialize(view as TrainingView) {
-        Menu2InputDelegate.initialize();
-        self.view = view;
+    function rows() as Array {
+        return [
+            { "title" => "Finish", "sub" => "Go to the end page", "tileColor" => null },
+            { "title" => "Exit", "sub" => "Training keeps running", "tileColor" => null }
+        ];
     }
 
-    function onSelect(item as WatchUi.MenuItem) as Void {
+    function create(view as TrainingView) as [WatchUi.Views, WatchUi.InputDelegates] {
+        trainingView = view;
+        var lv = new ListView("Training", rows(), new Lang.Method(TrainingMenu, :choose));
+        return [lv, new ListDelegate(lv)];
+    }
+
+    function open(view as TrainingView) as Void {
+        var m = create(view);
+        WatchUi.pushView(m[0], m[1], WatchUi.SLIDE_UP);
+    }
+
+    function choose(i as Number) as Void {
         WatchUi.popView(WatchUi.SLIDE_DOWN);
-        if (item.getId() == :finish) { view.showEnd(); }
-        else { System.exit(); }
+        if (i == 0) { trainingView.showEnd(); } else { System.exit(); }
     }
 }

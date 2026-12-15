@@ -1,17 +1,19 @@
-import { db, must } from '../supabase.js';
+import { db } from '../supabase.js';
 import { esc } from '../dom.js';
-import { parseNumber } from '../format.js';
+import { fmtTime, parseNumber, plural } from '../format.js';
 import { icon } from '../icons.js';
 import { roundKg } from '../data/changes.js';
 import { unresolved } from '../data/issues.js';
-import { saveLater } from '../data/queue.js';
 import { openIssues } from '../ui/issues-sheet.js';
 import { toast } from '../ui/toast.js';
 import { state } from '../data/state.js';
-import { setGoal } from '../data/goals.js';
-import { flushSaves } from '../data/queue.js';
-import { putCache } from '../data/local.js';
-import { backTo, refresh } from '../router.js';
+import { setGoal, setWeightStep } from '../data/goals.js';
+import { describe, discardFailed, failed, retryFailed, waiting } from '../data/outbox.js';
+import { pendingTrainings } from '../data/sync.js';
+import { netStatus, onStatus, retryNow } from '../data/net.js';
+import { logText } from '../data/diag.js';
+import { saveMirror } from '../data/mirror.js';
+import { backTo, currentView, refresh } from '../router.js';
 import { dot, topBar } from '../ui/parts.js';
 import { openSheet } from '../ui/dialog.js';
 
@@ -53,7 +55,13 @@ export function render() {
         <input inputmode="numeric" data-goal="${c.id}" value="${state.goals[c.id] ?? ''}" placeholder="–" aria-label="${esc(c.name)} sets per week">
         <span class="u">sets</span></label>`).join('')}
     </section>
+    <section class="card stepset">
+      <label class="goalrow"><span>Weight step<br><span class="small mute">For dragging a weight up or down</span></span>
+        <input inputmode="decimal" data-step value="${fmtKg(state.profile.weightStep)}" aria-label="Weight step in kg">
+        <span class="u">kg</span></label>
+    </section>
     ${watchSection()}
+    <section class="card syncset" id="syncCard">${syncCard()}</section>
     ${issuesButton()}
     <button class="btn wide reload" data-act="connectAi">Connect an AI app</button>
     ${connectedApps()}
@@ -71,9 +79,6 @@ function watchSection() {
   return `<section class="card stepset">
       <div class="name">Watch</div>
       <div class="small mute">${esc(watch.name)} · connected ${esc(watch.since)}</div>
-      <label class="goalrow"><span>Weight step</span>
-        <input inputmode="decimal" data-step value="${fmtKg(state.profile.weightStep)}" aria-label="Weight step in kg">
-        <span class="u">kg</span></label>
       <button class="btn wide" data-act="disconnectWatch">Disconnect watch</button>
     </section>`;
 }
@@ -87,6 +92,35 @@ function issuesButton() {
     : '<button class="btn wide reload" data-act="issues">Unsaved changes</button>';
 }
 
+/** Logged out by tapping Log out (not because the login expired). */
+export let loggingOut = false;
+export const resetLoggingOut = () => { loggingOut = false; };
+
+/** What is waiting to be sent, what failed, and when the server last answered. */
+function syncCard() {
+  const s = netStatus();
+  const left = waiting().length + pendingTrainings();
+  const last = s.lastOk ? `Last contact with the server at ${fmtTime(s.lastOk)}.` : '';
+  const line = state.sessionLost ? 'Logged out: changes stay on this phone until you log in again.'
+    : !left ? 'Everything is saved on the server.'
+    : `${plural(left, 'change')} saved on this phone${s.offline ? ', waiting for a connection' : s.sending ? ', sending…' : ''}.`;
+  const bad = failed().map(op => `<div class="failrow"><div><b>Not saved: ${esc(describe(op))}</b><br><span class="small mute">${esc(op.failed.message)}</span></div>
+      <div class="row"><button class="btn" data-act="retryOp" data-seq="${op.seq}">Try again</button>
+      <button class="btn" data-act="discardOp" data-seq="${op.seq}">Discard</button></div></div>`).join('');
+  return `<div class="name">Sync</div>
+    <div class="small mute">${esc(line)} ${esc(last)}</div>
+    ${bad}
+    <div class="row"><button class="btn" data-act="syncNow">Sync now</button><button class="btn" data-act="showLog">Show log</button></div>`;
+}
+
+function updateSyncCard() {
+  const card = document.getElementById('syncCard');
+  if (card) card.innerHTML = syncCard();
+}
+onStatus(() => {
+  if (currentView().render === render) updateSyncCard();
+});
+
 const fmtKg = kg => String(Number(kg)).replace('.', (1.5).toLocaleString().charAt(1));
 
 export function change(el) {
@@ -98,8 +132,7 @@ export function change(el) {
     return;
   }
   el.value = fmtKg(kg);
-  state.profile.weightStep = kg;
-  saveLater(state.profile, () => db.from('profiles').update({ weight_step: kg }).eq('id', state.user.id).then(must));
+  setWeightStep(kg);
 }
 
 export function input(el) {
@@ -137,7 +170,7 @@ export const actions = {
   },
   /** Loads the newest version of the app (a home-screen app has no reload button). */
   async reload() {
-    await flushSaves();
+    await saveMirror();
     const registration = await navigator.serviceWorker?.getRegistration();
     await registration?.update().catch(() => {});
     location.reload();
@@ -149,9 +182,37 @@ export const actions = {
     refresh();
   },
   async logOut() {
-    await flushSaves();
+    const left = waiting().length + pendingTrainings();
+    if (left) toast(`${plural(left, 'change')} not on the server yet: they stay on this phone and are sent after you log in again.`);
+    await saveMirror();
     // Only this device; main.js shows the login screen.
-    await putCache('load', null).catch(console.warn); // unsent trainings stay until they reach the server
+    loggingOut = true;
     await db.auth.signOut({ scope: 'local' });
+  },
+  syncNow() {
+    for (const op of failed()) retryFailed(op);
+    retryNow();
+  },
+  retryOp(el) {
+    const op = failed().find(o => String(o.seq) === el.dataset.seq);
+    if (op) retryFailed(op);
+    updateSyncCard();
+  },
+  discardOp(el) {
+    const op = failed().find(o => String(o.seq) === el.dataset.seq);
+    if (op) discardFailed(op);
+    updateSyncCard();
+  },
+  showLog() {
+    openSheet('Sync log', `<p class="small mute intro">What the app did with the connection, newest last. Copy it to show someone what happened.</p>
+      <button class="btn ink wide" data-copy>Copy log</button><pre class="synclog">${esc(logText())}</pre>`, {
+      onClick(ev) {
+        const copy = ev.target.closest('[data-copy]');
+        if (copy) navigator.clipboard.writeText(logText()).then(() => { copy.textContent = 'Copied ✓'; }, () => { copy.textContent = 'Select the text to copy it'; });
+      },
+      onClose() {},
+    });
+    const pre = document.querySelector('.synclog');
+    if (pre) pre.scrollTop = pre.scrollHeight;
   },
 };

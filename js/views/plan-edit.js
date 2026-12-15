@@ -157,7 +157,7 @@ export const actions = {
     if (bad) return toast(`${exerciseById(bad.exerciseId).name}: “to” is smaller than “from”.`);
     const badSets = draft.items.find(i => i.sets !== null && i.setsMax != null && i.setsMax < i.sets);
     if (badSets) return toast(`${exerciseById(badSets.exerciseId).name}: sets “to” is smaller than sets.`);
-    await savePlan({ ...draft, name, abbr: draft.abbr.trim() });
+    savePlan({ ...draft, name, abbr: draft.abbr.trim() });
     draft = null;
     go('#/plans');
   },
@@ -169,7 +169,7 @@ export const actions = {
       ok: 'Delete',
     });
     if (!ok) return;
-    await deletePlan(plan);
+    deletePlan(plan);
     draft = null;
     go('#/plans');
   },

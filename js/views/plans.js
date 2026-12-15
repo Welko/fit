@@ -29,7 +29,7 @@ export async function change(el) {
     el.value = '';
     return toast(error instanceof SyntaxError ? 'This is not a Reps plan file.' : error.message);
   }
-  const plan = await savePlan(draft);
+  const plan = savePlan(draft);
   toast(`Imported “${plan.name}”`);
   go(`#/plans/${plan.id}`);
 }

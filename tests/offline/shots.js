@@ -1,0 +1,47 @@
+// Screenshots of the sync screens (not a test): node shots.js <folder>
+const { start, AUTH_KEY } = require('./harness');
+const out = process.argv[2] ?? '.';
+(async () => {
+  const h = await start();
+  const { page } = h;
+  await page.setViewportSize({ width: 390, height: 844 });
+  const shot = async name => page.screenshot({ path: `${out}/${name}.png` });
+  await h.open();
+  await h.net('down');
+  await page.click('[data-start]');
+  await page.click('[data-act="addExercise"]');
+  await page.click('.sheet .pick button:has-text("Squat")');
+  await page.fill('input[data-k="0"][data-i="0"][data-field="value"]', '5');
+  await page.fill('input[data-k="0"][data-i="0"][data-field="weight"]', '100');
+  await page.locator(':focus').blur();
+  await page.waitForTimeout(2500);
+  await shot('1-training-offline');
+  h.fake.refuse = { method: 'POST', path: '/weekly_goals' };
+  await h.net('online');
+  await page.goto(`${h.url}#/settings`);
+  await page.fill('[data-goal="2"]', '7');
+  await page.locator('[data-goal="2"]').blur();
+  await page.waitForTimeout(3000);
+  await h.net('down');
+  await page.fill('[data-goal="3"]', '9');
+  await page.locator('[data-goal="3"]').blur();
+  await page.waitForTimeout(2500);
+  await page.locator('#syncCard').scrollIntoViewIfNeeded();
+  await shot('2-settings-sync');
+  await page.click('[data-act="showLog"]');
+  await page.waitForTimeout(300);
+  await shot('3-sync-log');
+  await page.evaluate(() => document.querySelector('.scrim').remove());
+  h.fake.auth = 'revoked';
+  await h.net('online');
+  await page.evaluate(key => {
+    const s = JSON.parse(localStorage.getItem(key));
+    s.expires_at = Math.floor(Date.now() / 1000) - 60;
+    localStorage.setItem(key, JSON.stringify(s));
+  }, AUTH_KEY);
+  await page.goto(`${h.url}#/`);
+  await page.reload();
+  await page.waitForSelector('.relogin');
+  await shot('4-logged-out');
+  await h.close();
+})();

@@ -5,7 +5,7 @@ export const ITEM_COLUMNS = 'id, client_id, position, kind, exercise_id, break_s
 export const SET_COLUMNS = 'id, client_id, position, value, weight_kg, continues, is_break';
 export const TRAINING_COLUMNS = `id, client_id, revision, archived, started_at, ended_at, note, plan_id, training_items(${ITEM_COLUMNS}, sets(${SET_COLUMNS}))`;
 export const PLAN_ITEM_COLUMNS = 'id, position, exercise_id, sets, sets_max, value_min, value_max, weight_kg, note';
-export const PLAN_COLUMNS = `id, name, abbr, color, note, plan_items(${PLAN_ITEM_COLUMNS})`;
+export const PLAN_COLUMNS = `id, client_id, name, abbr, color, note, plan_items(${PLAN_ITEM_COLUMNS})`;
 
 export const toMs = timestamp => (timestamp ? Date.parse(timestamp) : null);
 export const toIso = ms => (ms === null ? null : new Date(ms).toISOString());
@@ -77,6 +77,7 @@ export const toPlanItem = row => ({
 
 export const toPlan = row => ({
   id: row.id,
+  clientId: row.client_id, // made where the plan was made (0020), so saving it twice never makes two
   name: row.name,
   abbr: row.abbr,
   color: row.color,

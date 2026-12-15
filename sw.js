@@ -3,8 +3,11 @@
 // or when the network takes too long. Library and fonts: cached copy first.
 // Supabase requests are not touched; trainings are kept by js/data/sync.js.
 const CACHE = 'reps-v1';
+// sw.js itself changes when the app's files do not (a new version of the app
+// is picked up by networkFirst); bump this only if the cache format changes.
 const IMAGES = 'reps-images-v1'; // exercise images: a new upload gets a new path, so a copy never goes stale
 const SLOW_MS = 4000;
+const IMAGE_TIMEOUT_MS = 10_000; // a weak connection must not leave image downloads hanging
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
@@ -48,9 +51,15 @@ async function image(req, url) {
   const key = url.origin + url.pathname.replace('/object/sign/', '/object/');
   const hit = await cache.match(key);
   if (hit) return hit;
-  const res = await fetch(req);
-  if (res.ok) cache.put(key, res.clone());
-  return res;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), IMAGE_TIMEOUT_MS);
+  try {
+    const res = await fetch(req, { signal: ctrl.signal });
+    if (res.ok) cache.put(key, res.clone());
+    return res;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function cacheFirst(req) {

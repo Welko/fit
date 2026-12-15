@@ -13,7 +13,7 @@ Live site: https://welko.github.io/fit/
 | `index.html` | Page shell; loads supabase-js, `config.js` and `js/main.js` |
 | `js/main.js`, `js/router.js` | Start-up, login state, screen routing (`#/history`, …) |
 | `js/views/` | One module per screen |
-| `js/data/` | Loading and saving through Supabase |
+| `js/data/` | Data: kept on the phone first, synced with Supabase (see Offline) |
 | `js/ui/` | Shared pieces: dialogs, exercise grid, chart, toast |
 | `css/` | Styles: base, shared components, screens |
 | `config.js` | Supabase project URL + **publishable** key (public by design) |
@@ -24,8 +24,47 @@ Live site: https://welko.github.io/fit/
 | `oauth.html`, `js/oauth.js` | Consent page where a user connects an AI app |
 | `.github/workflows/pages.yml` | Deploys the site on push to `main` |
 | `.github/workflows/keepalive.yml` | Daily ping so the free project is not paused |
+| `tests/offline/` | Offline and bad-connection tests: the app against a fake Supabase |
 
 **Never commit the Supabase secret / `service_role` key.**
+
+## Offline
+
+The app works the same with or without a connection; the screen never waits
+for the network.
+
+- **Phone first.** Every change is applied on screen and stored on the phone
+  (IndexedDB) at once. Trainings are kept by `sync.js` (change by change,
+  `sync_training()`, 0019); everything else (new exercises and photos,
+  favourites, plans, goals, weight step, resolved issues) waits in the outbox
+  (`outbox.js`), in order. Every change can be sent twice without harm.
+- **One sender** (`net.js`): one request at a time, each giving up after 15 s
+  (`supabase.js`); after a failure it tries again after 2 s, 5 s, … up to a
+  minute, and at once when the phone is back online or the app comes to the front.
+- **Opening**: from the copy on the phone (`mirror.js`), then the server's
+  newest data in the background, with the waiting changes on top. Only the first
+  login on a phone waits for the server.
+- **Made offline**: new exercises and plans get a temporary id (below 0) until
+  the server makes the real one; trainings and plans that use them wait for it.
+  Plans have a client id (0020) and are saved whole by `save_plan()`.
+- **Refused** changes (a check failed) are set aside in Settings → Sync (try
+  again or discard); the rest goes on.
+- **Login gone** (expired or revoked): the app goes on with what is on the
+  phone and keeps the changes until you log in again (banner at the top).
+- Settings → Sync shows what waits, and a log (`diag.js`) of connection
+  problems and freezes, to copy when something went wrong.
+
+### Offline tests
+
+`tests/offline/` runs the real app in a phone-sized Chromium against a fake
+Supabase that can be offline, hang, lose answers or refuse. It needs Playwright
+(installed in Claude's cloud sessions); then:
+
+```sh
+cd tests/offline && npm install && node run.js   # or: node run.js "flaky"
+```
+
+It ends with `ALL OFFLINE TESTS PASSED`.
 
 ## Auth
 
@@ -61,7 +100,7 @@ psql -d reps_test -v ON_ERROR_STOP=1 -f supabase/tests/local_stub.sql \
   -f supabase/migrations/0009_one_colour_scheme.sql -f supabase/migrations/0010_offline_trainings.sql \
   -f supabase/migrations/0011_plan_sets_range.sql -f supabase/migrations/0012_set_rest.sql -f supabase/migrations/0013_anyone_adds_exercises.sql -f supabase/migrations/0014_break_rows.sql -f supabase/migrations/0015_drop_rest_seconds.sql \
   -f supabase/migrations/0016_private_creator.sql -f supabase/migrations/0017_ai_app_limits.sql \
-  -f supabase/migrations/0018_admin.sql -f supabase/migrations/0019_row_sync.sql \
+  -f supabase/migrations/0018_admin.sql -f supabase/migrations/0019_row_sync.sql -f supabase/migrations/0020_plan_client_id.sql \
   -f supabase/tests/rls_test.sql
 ```
 

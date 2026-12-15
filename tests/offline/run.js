@@ -1,0 +1,394 @@
+// Offline and bad-connection tests for the app: node run.js [name filter]
+// Each test runs the real app against fake-supabase.js and checks what the
+// server ends up with. See README.md ("Offline tests").
+const assert = require('node:assert/strict');
+const { start, AUTH_KEY } = require('./harness');
+
+const tests = [];
+const test = (name, fn, options) => tests.push({ name, fn, options });
+
+// ---------------------------------------------------------------------------
+// Steps on screen
+// ---------------------------------------------------------------------------
+
+const set = (k, i, field) => `input[data-k="${k}"][data-i="${i}"][data-field="${field}"]`;
+
+async function startTraining(h) {
+  await h.tap('.nav [data-start], [data-start]');
+  await h.page.waitForSelector('[data-act="addExercise"]');
+}
+async function followPlan(h, id) {
+  await h.tap('[data-act="plan"]');
+  await h.tap(`[data-plan="${id}"]`);
+}
+const planAdd = h => h.tap('[data-act="planAdd"]');
+async function addExercise(h, name) {
+  await h.tap('[data-act="addExercise"]');
+  await h.tap(`.sheet .pick button:has-text("${name}")`);
+}
+async function logSet(h, k, i, reps, kg) {
+  await h.type(set(k, i, 'value'), String(reps));
+  if (kg !== undefined) await h.type(set(k, i, 'weight'), String(kg));
+}
+async function finish(h) {
+  await h.page.locator(':focus').blur().catch(() => {});
+  await h.tap('[data-act="finish"]');
+  await h.tap('[data-answer="yes"]');
+  await h.page.waitForSelector('.detail-actions');
+}
+async function newExercise(h, name) {
+  await h.page.goto(`${h.url}#/exercises/new`);
+  await h.type('[data-field="name"]', name);
+  await h.tap('[data-act="save"]');
+  await h.page.waitForSelector('a[href="#/exercises/new"]');
+}
+async function newPlan(h, name, exerciseNames) {
+  await h.page.goto(`${h.url}#/plans/new`);
+  await h.type('[data-field="name"]', name);
+  for (const exercise of exerciseNames) {
+    await h.tap('[data-act="addItem"]');
+    await h.tap(`.sheet .pick button:has-text("${exercise}")`);
+  }
+  await h.tap('[data-act="save"]');
+  await h.page.waitForSelector('a[href="#/plans/new"]');
+}
+const label = h => h.page.textContent('[data-sync]');
+/** What the app shows for the training on screen: { items, sets }. */
+const appTraining = h => h.page.evaluate(async () => {
+  const { state } = await import('./js/data/state.js');
+  const t = state.trainings[0];
+  return { clientId: t.clientId, items: t.items.length, sets: t.items.flatMap(i => i.sets.filter(s => s.value !== null).map(s => [s.value, s.weight])) };
+});
+const serverTraining = (h, clientId) => h.fake.trainings().find(t => t.client_id === clientId);
+const serverSets = t => t.training_items.flatMap(i => i.sets.map(s => [s.value, s.weight_kg === null ? null : Number(s.weight_kg)]));
+const sorted = list => [...list].map(x => JSON.stringify(x)).sort();
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
+test('a training with a connection', async h => {
+  await h.open();
+  await startTraining(h);
+  await followPlan(h, 1);
+  await planAdd(h);
+  for (let i = 0; i < 3; i++) await logSet(h, 0, i, 8 + i, 40);
+  await planAdd(h);
+  await logSet(h, 1, 0, 10, 20);
+  await finish(h);
+  await h.synced();
+  const t = h.fake.trainings();
+  assert.equal(t.length, 1);
+  assert.ok(t[0].ended_at);
+  assert.equal(t[0].plan_id, 1);
+  assert.equal(serverSets(t[0]).length, 4);
+});
+
+for (const mode of ['down', 'hang']) {
+  test(`a whole training without a connection (${mode})`, async h => {
+    await h.open();
+    await h.net(mode);
+    await startTraining(h);
+    await followPlan(h, 1);
+    await planAdd(h);
+    for (let i = 0; i < 3; i++) await logSet(h, 0, i, 8, 40 + i * 2.5);
+    await h.tap('[data-act="takeBreak"]');
+    await h.tap('[data-act="endBreak"]');
+    await addExercise(h, 'Row');
+    await logSet(h, 2, 0, 12, 30);
+    await logSet(h, 2, 1, 11, 30);
+    await h.page.waitForTimeout(2500);
+    assert.match(await label(h), /Saved on phone/);
+    await finish(h);
+    const mine = await appTraining(h);
+    assert.equal(h.fake.trainings().length, 0, 'nothing reached the server');
+    assert.ok(h.slowest < 1500, `taps answered at once (slowest ${h.slowest} ms)`);
+    await h.net('online');
+    await h.synced(40_000);
+    const t = serverTraining(h, mine.clientId);
+    assert.ok(t?.ended_at, 'the finished training is on the server');
+    assert.deepEqual(sorted(serverSets(t)), sorted(mine.sets));
+  }, { timeout: 90_000 });
+}
+
+test('a connection that comes back without telling the phone', async h => {
+  await h.open();
+  await h.net('down');
+  await startTraining(h);
+  await addExercise(h, 'Squat');
+  await logSet(h, 0, 0, 5, 100);
+  await h.page.waitForTimeout(3000);
+  await h.net('online', { tell: false }); // no 'online' event: the next retry finds it
+  await h.synced(70_000);
+  assert.equal(serverSets(h.fake.trainings()[0]).length, 1);
+}, { timeout: 100_000 });
+
+test('a flaky connection: lost answers save nothing twice', async h => {
+  await h.open();
+  await h.net('flaky');
+  await startTraining(h);
+  await followPlan(h, 1);
+  for (let k = 0; k < 3; k++) {
+    h.fake.loseNext = '/rpc/sync_training'; // besides the random ones: the next answer to a batch gets lost for sure
+    await planAdd(h);
+    for (let i = 0; i < 4; i++) {
+      await logSet(h, k, i, 6 + i, 50 + k * 5);
+      await h.page.waitForTimeout(300);
+    }
+    await h.type(set(k, 1, 'value'), '99'); // a change to a set already sent
+    if (k < 2) await h.page.waitForTimeout(1200);
+  }
+  await finish(h);
+  const mine = await appTraining(h);
+  await h.page.waitForTimeout(4000);
+  await h.net('online');
+  await h.synced(60_000);
+  const t = serverTraining(h, mine.clientId);
+  assert.deepEqual(sorted(serverSets(t)), sorted(mine.sets), 'the server has exactly the sets on the phone');
+  assert.ok(h.fake.calls.some(c => c.lost && c.path.endsWith('/rpc/sync_training')), 'answers to batches were lost on the way');
+}, { timeout: 120_000 });
+
+test('a new exercise, favourite and plan without a connection', async h => {
+  await h.open();
+  await h.net('down');
+  await newExercise(h, 'Cable fly');
+  const tempId = await h.page.evaluate(async () => (await import('./js/data/state.js')).state.exercises.find(e => e.name === 'Cable fly').id);
+  assert.ok(tempId < 0, 'a temporary id until the server makes it');
+  await h.page.goto(`${h.url}#/exercises/${tempId}`);
+  await h.tap('[data-act="favourite"]');
+  await h.page.goto(`${h.url}#/`);
+  await startTraining(h);
+  await addExercise(h, 'Cable fly');
+  await logSet(h, 0, 0, 12, 15);
+  await finish(h);
+  await newPlan(h, 'Fly day', ['Cable fly', 'Row']);
+  const mine = await appTraining(h);
+  await h.net('online');
+  await h.synced(40_000);
+  const made = h.fake.db.exercises.filter(e => e.name === 'Cable fly');
+  assert.equal(made.length, 1, 'made once');
+  const id = made[0].id;
+  assert.ok(h.fake.db.favourites.has(id), 'favourite');
+  const t = serverTraining(h, mine.clientId);
+  assert.equal(t.training_items[0].exercise_id, id, 'the training uses the real id');
+  const plan = h.fake.db.plans.find(p => p.name === 'Fly day');
+  assert.deepEqual(plan.items.map(i => i.exercise_id), [id, 3]);
+  assert.deepEqual(h.fake.errors, [], 'the server refused nothing (no temporary ids sent)');
+  const shown = await h.page.evaluate(async () => (await import('./js/data/state.js')).state.exercises.find(e => e.name === 'Cable fly').id);
+  assert.equal(shown, id, 'the app uses the real id too');
+}, { timeout: 90_000 });
+
+test('a new exercise with a photo, without a connection', async h => {
+  await h.open();
+  await h.net('down');
+  await h.page.goto(`${h.url}#/exercises/new`);
+  await h.type('[data-field="name"]', 'Sled push');
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP4z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==', 'base64');
+  await h.page.setInputFiles('[data-field="photo"]', { name: 'p.png', mimeType: 'image/png', buffer: png });
+  await h.page.waitForSelector('.imgbox img');
+  await h.tap('[data-act="save"]');
+  await h.page.waitForSelector('a[href="#/exercises/new"]');
+  assert.ok(await h.page.locator('.pick img').count() >= 1, 'the photo shows before it is uploaded');
+  await h.net('online');
+  await h.synced();
+  const e = h.fake.db.exercises.find(x => x.name === 'Sled push');
+  assert.ok(e.image_path?.startsWith(`${e.id}/`), `stored under the real id (${e.image_path})`);
+  assert.ok(h.fake.db.images.has(e.image_path), 'uploaded');
+  assert.deepEqual(h.fake.errors, []);
+});
+
+test('the answer to a new exercise gets lost', async h => {
+  await h.open();
+  h.fake.loseNext = '/rest/v1/exercises';
+  await newExercise(h, 'Ab wheel');
+  await h.synced(40_000);
+  assert.equal(h.fake.db.exercises.filter(e => e.name === 'Ab wheel').length, 1);
+  assert.ok(h.fake.calls.some(c => c.lost));
+}, { timeout: 60_000 });
+
+test('the app reloads without a connection mid-training', async h => {
+  await h.open();
+  await startTraining(h);
+  await addExercise(h, 'Deadlift');
+  await logSet(h, 0, 0, 5, 120);
+  await h.synced();
+  await h.net('down');
+  await logSet(h, 0, 1, 5, 125);
+  await h.page.waitForTimeout(1500);
+  await h.page.reload();
+  await h.until(() => document.querySelector('.nav'), { label: 'app open without a connection' });
+  assert.ok(!(await h.page.textContent('#app')).includes('Could not load'));
+  await h.page.goto(`${h.url}#/training`);
+  assert.equal(await h.page.inputValue(set(0, 1, 'weight')), '125', 'the set typed before the reload');
+  await logSet(h, 0, 2, 4, 125);
+  await h.net('online');
+  await h.synced(40_000);
+  assert.equal(serverSets(h.fake.trainings()[0]).length, 3);
+}, { timeout: 60_000 });
+
+test('opening without a connection shows the newest training', async h => {
+  await h.open();
+  await startTraining(h);
+  await addExercise(h, 'Bench press');
+  await logSet(h, 0, 0, 8, 60);
+  await finish(h);
+  await h.synced();
+  const { clientId } = await appTraining(h);
+  await h.net('down');
+  await h.page.reload();
+  await h.until(() => document.querySelector('.nav'), { label: 'app open without a connection' });
+  const shown = await h.page.evaluate(async id => (await import('./js/data/state.js')).state.trainings.some(t => t.clientId === id), clientId);
+  assert.ok(shown, 'the training finished before is there');
+});
+
+test('plans made, changed and deleted without a connection', async h => {
+  await h.open();
+  await h.net('down');
+  await newPlan(h, 'Push', ['Bench press', 'Shoulder press']);
+  const id = await h.page.evaluate(async () => (await import('./js/data/state.js')).state.plans.find(p => p.name === 'Push').id);
+  await h.page.goto(`${h.url}#/plans/${id}`);
+  await h.type('[data-field="name"]', 'Push day');
+  await h.tap('[data-act="save"]');
+  await newPlan(h, 'Temp', ['Row']);
+  const temp = await h.page.evaluate(async () => (await import('./js/data/state.js')).state.plans.find(p => p.name === 'Temp').id);
+  await h.page.goto(`${h.url}#/plans/${temp}`);
+  await h.tap('[data-act="delete"]');
+  await h.tap('[data-answer="yes"]');
+  await h.net('online');
+  await h.synced();
+  const names = h.fake.db.plans.map(p => p.name).sort();
+  assert.deepEqual(names, ['Full body', 'Push day']);
+  assert.deepEqual(h.fake.db.plans.find(p => p.name === 'Push day').items.map(i => i.exercise_id), [1, 8]);
+});
+
+test('goals and the weight step without a connection', async h => {
+  await h.open();
+  await h.net('down');
+  await h.page.goto(`${h.url}#/settings`);
+  await h.type('[data-goal="1"]', '12');
+  await h.type('[data-step]', '5');
+  await h.page.locator('[data-step]').blur();
+  await h.net('online');
+  await h.synced();
+  assert.equal(h.fake.db.goals.get(1), 12);
+  assert.equal(h.fake.db.profile.weight_step, 5);
+});
+
+test('a refused change waits aside; the rest goes on', async h => {
+  await h.open();
+  h.fake.refuse = { method: 'POST', path: '/weekly_goals' };
+  await h.page.goto(`${h.url}#/settings`);
+  await h.type('[data-goal="2"]', '7');
+  await h.page.locator('[data-goal="2"]').blur();
+  await h.page.goto(`${h.url}#/exercises/5`);
+  await h.tap('[data-act="favourite"]');
+  await h.until(async () => (await import('./js/data/outbox.js')).failed().length === 1, { label: 'the goal marked as not saved' });
+  await h.synced();
+  assert.ok(h.fake.db.favourites.has(5), 'the favourite after it was saved');
+  await h.page.goto(`${h.url}#/settings`);
+  assert.match(await h.page.textContent('#syncCard'), /Not saved: weekly goal/);
+});
+
+test('the login expires: the app goes on, and syncs after logging in again', async h => {
+  await h.open();
+  await startTraining(h);
+  await addExercise(h, 'Squat');
+  await logSet(h, 0, 0, 5, 80);
+  await h.synced();
+  // The login is gone (e.g. revoked): renewing it fails, and the stored one has expired.
+  h.fake.auth = 'revoked';
+  await h.page.evaluate(key => {
+    const s = JSON.parse(localStorage.getItem(key));
+    s.expires_at = Math.floor(Date.now() / 1000) - 60;
+    localStorage.setItem(key, JSON.stringify(s));
+  }, AUTH_KEY);
+  await h.page.reload();
+  await h.page.waitForSelector('.relogin');
+  await h.page.goto(`${h.url}#/training`);
+  await h.page.waitForSelector('.relogin');
+  await logSet(h, 0, 1, 5, 85);
+  await h.page.waitForTimeout(1500);
+  assert.equal((await h.status()).trainings, 1, 'the new set waits on the phone');
+  await h.tap('[data-relogin]');
+  await h.type('#email', 'tester@example.com');
+  await h.tap('form [type="submit"]');
+  await h.type('#code', '123456');
+  await h.tap('form [type="submit"]');
+  await h.page.waitForSelector('.nav');
+  assert.equal(await h.page.locator('.relogin').count(), 0);
+  await h.synced();
+  assert.equal(serverSets(h.fake.trainings()[0]).length, 2);
+}, { timeout: 60_000 });
+
+test('updating from the version before: its copy on the phone, no connection, a plan changed', async h => {
+  // What the app before this version kept on the phone: the server's rows (plans without client ids).
+  const f = h.fake.db;
+  const rows = [f.profile, f.categories, f.exercises, [...f.favourites].map(exercise_id => ({ exercise_id })), [],
+    f.plans.map(({ client_id, items, ...p }) => ({ ...p, plan_items: items })), [], [], []];
+  await h.page.goto(`${h.url}manifest.webmanifest`);
+  await h.page.evaluate(([userId, rows]) => new Promise((resolve, reject) => {
+    const req = indexedDB.open('reps', 1);
+    req.onupgradeneeded = () => {
+      req.result.createObjectStore('trainings');
+      req.result.createObjectStore('cache');
+    };
+    req.onsuccess = () => {
+      const tx = req.result.transaction('cache', 'readwrite');
+      tx.objectStore('cache').put({ userId, rows }, 'load');
+      tx.oncomplete = () => { req.result.close(); resolve(); };
+      tx.onerror = () => reject(tx.error);
+    };
+  }), [h.fake.user, rows]);
+  await h.net('down');
+  await h.open('#/plans/1');
+  await h.type('[data-field="name"]', 'Full body A');
+  await h.tap('[data-act="save"]');
+  await h.net('online');
+  await h.synced();
+  assert.deepEqual(h.fake.db.plans.map(p => p.name), ['Full body A'], 'the same plan, renamed (not a second one)');
+});
+
+test('a long history stays fast without a connection', async h => {
+  await h.page.addInitScript(() => {
+    window.__long = [];
+    new PerformanceObserver(list => list.getEntries().forEach(e => window.__long.push(Math.round(e.duration)))).observe({ type: 'longtask', buffered: true });
+  });
+  await h.open();
+  await h.net('down');
+  await startTraining(h);
+  await followPlan(h, 1);
+  for (let k = 0; k < 4; k++) {
+    await planAdd(h);
+    for (let i = 0; i < 4; i++) await logSet(h, k, i, 10, 40);
+  }
+  await finish(h);
+  await h.page.waitForTimeout(2000);
+  const long = await h.page.evaluate(() => window.__long.filter(ms => ms > 200));
+  assert.deepEqual(long, [], 'no task blocked the screen for more than 200 ms');
+  assert.ok(h.slowest < 1000, `slowest tap ${h.slowest} ms`);
+}, { fake: { trainings: 150 } });
+
+// ---------------------------------------------------------------------------
+
+(async () => {
+  const filter = process.argv[2] ?? '';
+  let failed = 0;
+  for (const t of tests.filter(x => x.name.includes(filter))) {
+    const h = await start(t.options?.fake);
+    const t0 = Date.now();
+    try {
+      await Promise.race([t.fn(h), new Promise((_, reject) => setTimeout(() => reject(new Error('test timed out')), t.options?.timeout ?? 45_000))]);
+      const errors = h.errors.filter(e => !/WebSocket/.test(e));
+      assert.deepEqual(errors, [], 'no errors in the page');
+      console.log(`PASS ${t.name} (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+    } catch (error) {
+      failed++;
+      console.log(`FAIL ${t.name}\n  ${error.message.split('\n').join('\n  ')}`);
+      await h.page.screenshot({ path: `${__dirname}/fail-${t.name.replace(/\W+/g, '-')}.png` }).catch(() => {});
+    } finally {
+      await h.close();
+    }
+  }
+  console.log(failed ? `${failed} FAILED` : 'ALL OFFLINE TESTS PASSED');
+  process.exit(failed ? 1 : 0);
+})();

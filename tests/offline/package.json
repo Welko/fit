@@ -1,0 +1,7 @@
+{
+  "name": "reps-offline-tests",
+  "private": true,
+  "description": "Offline and bad-connection tests: the app against a fake Supabase in Chromium (Playwright must be installed).",
+  "scripts": { "test": "node run.js" },
+  "dependencies": { "@supabase/supabase-js": "2.119.2" }
+}

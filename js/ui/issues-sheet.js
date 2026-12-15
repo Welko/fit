@@ -5,7 +5,6 @@ import { icon } from '../icons.js';
 import { planById, state } from '../data/state.js';
 import { issueLines, issueReason, setResolved, unresolved } from '../data/issues.js';
 import { openSheet } from './dialog.js';
-import { toastError } from './toast.js';
 
 function planName(issue) {
   const t = state.trainings.find(x => x.clientId === issue.trainingId);
@@ -40,12 +39,8 @@ export function openIssues({ all, onClose }) {
     const box = ev.target.closest('[data-issue]');
     if (!box) return;
     const issue = state.issues.find(i => String(i.id) === box.dataset.issue);
-    setResolved(issue, box.checked).catch(error => {
-      issue.resolved = !box.checked;
-      toastError(error);
-    }).finally(() => {
-      // Settings keeps resolved ones (short form); Home's list keeps them until it closes.
-      if (all) sheet.querySelector('.isslist').outerHTML = `<div class="isslist">${list().map(card).join('')}</div>`;
-    });
+    setResolved(issue, box.checked);
+    // Settings keeps resolved ones (short form); Home's list keeps them until it closes.
+    if (all) sheet.querySelector('.isslist').outerHTML = `<div class="isslist">${list().map(card).join('')}</div>`;
   });
 }

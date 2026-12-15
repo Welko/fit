@@ -73,10 +73,10 @@ export async function change(el) {
 }
 
 export const actions = {
-  async favourite() {
+  favourite() {
     draft.favourite = !draft.favourite;
+    if (draft.id) setFavourite(draft.id, draft.favourite);
     refresh();
-    if (draft.id) await setFavourite(draft.id, draft.favourite);
   },
   category(el) {
     draft.categoryId = Number(el.dataset.id);
@@ -92,7 +92,7 @@ export const actions = {
     const existing = sameName(name, draft.id);
     if (existing) return toast(`“${existing.name}” already exists.`);
     const exercise = await saveExercise({ ...draft, name });
-    if (draft.favourite !== state.favourites.has(exercise.id)) await setFavourite(exercise.id, draft.favourite);
+    if (draft.favourite !== state.favourites.has(exercise.id)) setFavourite(exercise.id, draft.favourite);
     draft = null;
     go('#/exercises');
   },

@@ -1,6 +1,6 @@
 import { db, must } from '../supabase.js';
 
-const BUCKET = 'exercise-images';
+export const BUCKET = 'exercise-images';
 const SIZE = 256;
 const SIGNED_FOR = 7 * 24 * 3600; // seconds
 const KEY = 'reps.imageUrls';
@@ -19,8 +19,14 @@ const fresh = path => stored[path]?.until > Date.now() + 864e5;
 
 export const imageUrl = path => urls.get(path);
 
+/** Shows a photo kept on the phone under `key` (a storage path, or local:… before the upload). Returns the key. */
+export function showLocalImage(key, bytes) {
+  if (!urls.get(key)?.startsWith('blob:')) urls.set(key, URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' })));
+  return key;
+}
+
 export async function signImages(paths) {
-  const missing = paths.filter(path => path && !fresh(path) && !urls.get(path)?.startsWith('blob:'));
+  const missing = paths.filter(path => path && !path.startsWith('local:') && !fresh(path) && !urls.get(path)?.startsWith('blob:'));
   if (!missing.length) return;
   const signed = must(await db.storage.from(BUCKET).createSignedUrls(missing, SIGNED_FOR));
   const until = Date.now() + SIGNED_FOR * 1000;
@@ -52,12 +58,4 @@ export function toThumbnail(file) {
     };
     img.src = URL.createObjectURL(file);
   });
-}
-
-/** Uses a new name for every upload, so old cached photos never show. */
-export async function uploadImage(exerciseId, blob) {
-  const path = `${exerciseId}/${Date.now()}.jpg`;
-  must(await db.storage.from(BUCKET).upload(path, blob, { contentType: 'image/jpeg' }));
-  urls.set(path, URL.createObjectURL(blob));
-  return path;
 }

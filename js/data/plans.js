@@ -1,22 +1,59 @@
 import { fmtSeconds } from '../format.js';
-import { db, must } from '../supabase.js';
+import { call, db } from '../supabase.js';
 import { firstChars } from '../text.js';
-import { state, exerciseById } from './state.js';
-import { PLAN_COLUMNS, toPlan } from './rows.js';
+import { state, exerciseById, planById } from './state.js';
+import { newId, changed } from './sync.js';
+import { defineKind, enqueue, isTemp, mapId, onMapped, realId, tempId } from './outbox.js';
+
+// Plans are saved through the outbox: on the phone at once, on the server when
+// it can be reached, whole (save_plan(), 0020), so another device never sees
+// half a plan. Each plan has a client id made where it was made, so sending
+// it twice cannot make two plans.
 
 const byName = (a, b) => a.name.localeCompare(b.name);
 
-/** Inserts or updates a plan and replaces its items. Returns the saved plan. */
-export async function savePlan({ id, name, abbr, color, note, items }) {
-  const fields = { name, abbr, color, note: note?.trim() || null };
-  const planId = id
-    ? must(await db.from('plans').update(fields).eq('id', id).select('id').single()).id
-    : must(await db.from('plans').insert(fields).select('id').single()).id;
+// { clientId, id (temporary for a new plan), name, abbr, color, note, items: [{ exerciseId, sets, setsMax, min, max, weight, note }] }
+defineKind('plan.save', {
+  apply(p) {
+    const plan = { id: p.id, clientId: p.clientId, name: p.name, abbr: p.abbr, color: p.color, note: p.note, items: p.items.map(i => ({ ...i })) };
+    state.plans = [...state.plans.filter(x => (!p.clientId || x.clientId !== p.clientId) && x.id !== p.id), plan].sort(byName);
+  },
+  refs: p => p.items.map(i => i.exerciseId),
+  creates: p => (isTemp(p.id) ? p.id : null),
+  async send(p) {
+    if (!p.clientId) {
+      // A plan from the copy kept by the app before 0020 (no client id yet): ask for it.
+      p.clientId = (await call(db.from('plans').select('client_id').eq('id', p.id).single())).client_id;
+      const plan = planById(p.id);
+      if (plan) plan.clientId = p.clientId;
+    }
+    const id = await call(db.rpc('save_plan', { doc: planDoc(p) }));
+    if (isTemp(p.id)) await mapId(p.id, id);
+  },
+  mapped(p, from, to) {
+    let used = false;
+    if (p.id === from) {
+      p.id = to;
+      used = true;
+    }
+    for (const i of p.items) {
+      if (i.exerciseId === from) {
+        i.exerciseId = to;
+        used = true;
+      }
+    }
+    return used;
+  },
+  describe: p => `plan “${p.name}”`,
+});
 
-  if (id) must(await db.from('plan_items').delete().eq('plan_id', planId));
-  const rows = items.map((item, i) => ({
-    plan_id: planId,
-    position: i + 1,
+const planDoc = p => ({
+  client_id: p.clientId,
+  name: p.name,
+  abbr: p.abbr,
+  color: p.color,
+  note: p.note?.trim() || null,
+  items: p.items.map(item => ({
     exercise_id: item.exerciseId,
     sets: item.sets,
     sets_max: item.setsMax != null && item.setsMax !== item.sets ? item.setsMax : null,
@@ -24,18 +61,55 @@ export async function savePlan({ id, name, abbr, color, note, items }) {
     value_max: item.max,
     weight_kg: item.weight,
     note: item.note?.trim() || null,
-  }));
-  if (rows.length) must(await db.from('plan_items').insert(rows));
+  })),
+});
 
-  const plan = toPlan(must(await db.from('plans').select(PLAN_COLUMNS).eq('id', planId).single()));
-  state.plans = [...state.plans.filter(p => p.id !== planId), plan].sort(byName);
-  return plan;
+// { clientId, id, name }
+defineKind('plan.delete', {
+  apply(p) {
+    state.plans = state.plans.filter(x => (!p.clientId || x.clientId !== p.clientId) && x.id !== p.id);
+    // Trainings that followed it follow none (the server does the same).
+    for (const training of state.trainings) {
+      if (training.planId !== p.id) continue;
+      training.planId = null;
+      changed(training);
+    }
+  },
+  async send(p) {
+    if (p.clientId) await call(db.from('plans').delete().eq('client_id', p.clientId));
+    else await call(db.from('plans').delete().eq('id', p.id)); // (a plan from before 0020's copy)
+  },
+  describe: p => `deleting plan “${p.name}”`,
+});
+
+// The real id of a plan made without a connection, on screen.
+onMapped((from, to) => {
+  const plan = planById(from);
+  if (plan) plan.id = to;
+});
+
+/** Saves a plan on the phone now and on the server when it can. Returns the plan as shown. */
+export function savePlan({ id, clientId, name, abbr, color, note, items }) {
+  const existing = id ? planById(id) : null;
+  const p = {
+    // A new plan gets its client id here; an old one keeps its own (unknown only in the copy from before 0020).
+    clientId: clientId ?? (existing ? existing.clientId ?? null : newId()),
+    id: existing?.id ?? (id ? realId(id) : tempId()),
+    name,
+    abbr,
+    color,
+    note: note?.trim() || null,
+    items: items.map(i => ({
+      exerciseId: i.exerciseId, sets: i.sets, setsMax: i.setsMax != null && i.setsMax !== i.sets ? i.setsMax : null,
+      min: i.min, max: i.max, weight: i.weight, note: i.note?.trim() || null,
+    })),
+  };
+  enqueue('plan.save', `plan:${p.clientId ?? p.id}`, p);
+  return planById(p.id);
 }
 
-export async function deletePlan(plan) {
-  must(await db.from('plans').delete().eq('id', plan.id));
-  state.plans = state.plans.filter(p => p !== plan);
-  for (const training of state.trainings) if (training.planId === plan.id) training.planId = null;
+export function deletePlan(plan) {
+  enqueue('plan.delete', `plan:${plan.clientId ?? plan.id}`, { clientId: plan.clientId ?? null, id: plan.id, name: plan.name });
 }
 
 // Export / import. Exercises are referred to by name, so a file stays readable.

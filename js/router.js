@@ -26,7 +26,7 @@ export const currentView = () => current;
 
 function resolve() {
   const [name = '', param = null] = location.hash.replace(/^#\/?/, '').split('/');
-  if (!state.user) return [login, null];
+  if (!state.user || state.relogin) return [login, null];
   if (name === 'exercises' && param) return [exerciseEdit, param];
   if (name === 'plans' && param) return [planEdit, param];
   return [ROUTES[name] ?? home, param];
@@ -37,7 +37,12 @@ export function refresh() {
   const [view, param] = resolve();
   current = view;
   if (view === history) homeHash = location.hash || '#/';
-  app.innerHTML = view.render(param) + (state.user ? navBar(location.hash, homeHash) : '');
+  const inApp = state.user && !state.relogin;
+  const banner = state.sessionLost && !state.relogin
+    ? '<div class="relogin"><span>Logged out. Your changes stay on this phone until you log in again.</span><button class="btn ink" data-relogin>Log in</button></div>'
+    : '';
+  const notNow = state.relogin ? '<button class="btn wide" data-norelogin>Not now</button>' : '';
+  app.innerHTML = banner + view.render(param) + notNow + (inApp ? navBar(location.hash, homeHash) : '');
   view.mount?.(app, param);
   fitAll(app);
   tickTimers();

@@ -454,8 +454,34 @@ select pg_temp.as_admin();
 select pg_temp.eq($q$select count(*) from public.trainings where client_id = '22222222-0000-0000-0000-000000000001' and note = 'sync' and archived$q$, 1);
 select pg_temp.eq($q$select count(*) from public.sync_issues where user_id = 'bbbbbbbb-0000-0000-0000-00000000000b' and resolved_at is not null$q$, 2);
 select pg_temp.eq($q$select (weight_step * 100)::bigint from public.profiles where id = 'bbbbbbbb-0000-0000-0000-00000000000b'$q$, 250);
+-- Plans saved whole by their client id (0020): saving twice is saving once; nobody else's.
+select pg_temp.as_user('bbbbbbbb-0000-0000-0000-00000000000b');
+select set_config('rls_test.plan_doc', json_build_object('client_id', '33333333-0000-0000-0000-000000000001',
+  'name', 'RLS test saved plan', 'abbr', 'SP', 'note', ' ', 'items', json_build_array(
+    json_build_object('exercise_id', (select min(id) from public.exercises), 'sets', 3, 'sets_max', 4, 'value_min', 8, 'value_max', 10, 'weight_kg', 22.5),
+    json_build_object('exercise_id', (select min(id) from public.exercises), 'sets', 2, 'note', 'per arm')))::text, true);
+select set_config('rls_test.plan_id', public.save_plan(current_setting('rls_test.plan_doc')::jsonb)::text, true);
+select pg_temp.eq($q$select public.save_plan(current_setting('rls_test.plan_doc')::jsonb)$q$, current_setting('rls_test.plan_id')::bigint);
+select pg_temp.eq($q$select count(*) from public.plans where client_id = '33333333-0000-0000-0000-000000000001' and note is null$q$, 1);
+select pg_temp.eq($q$select count(*) from public.plan_items where plan_id = current_setting('rls_test.plan_id')::bigint$q$, 2);
+select pg_temp.eq($q$select (weight_kg * 10)::bigint from public.plan_items where plan_id = current_setting('rls_test.plan_id')::bigint and position = 1$q$, 225);
+select public.save_plan(jsonb_set(jsonb_set(current_setting('rls_test.plan_doc')::jsonb, '{items}', '[]'), '{name}', '"RLS test renamed"'));
+select pg_temp.eq($q$select count(*) from public.plan_items where plan_id = current_setting('rls_test.plan_id')::bigint$q$, 0);
+select pg_temp.eq($q$select count(*) from public.plans where id = current_setting('rls_test.plan_id')::bigint and name = 'RLS test renamed'$q$, 1);
+select pg_temp.fails($q$select public.save_plan('{"name": "no client id", "abbr": "NO"}')$q$);
+select pg_temp.fails($q$select public.save_plan(jsonb_set(current_setting('rls_test.plan_doc')::jsonb, '{abbr}', '""'))$q$);  -- checks apply
+select pg_temp.as_user('aaaaaaaa-0000-0000-0000-00000000000a');
+select pg_temp.fails($q$select public.save_plan(current_setting('rls_test.plan_doc')::jsonb)$q$);   -- B's client id
+select pg_temp.eq($q$select count(*) from public.plans where client_id = '33333333-0000-0000-0000-000000000001'$q$, 0);
+delete from public.plans where client_id = '33333333-0000-0000-0000-000000000001';                -- not A's: nothing happens
+select pg_temp.as_user('bbbbbbbb-0000-0000-0000-00000000000b');
+select pg_temp.eq($q$select count(*) from public.plans where client_id = '33333333-0000-0000-0000-000000000001' and name = 'RLS test renamed'$q$, 1);
+delete from public.plans where client_id = '33333333-0000-0000-0000-000000000001';
+select pg_temp.eq($q$select count(*) from public.plans where client_id = '33333333-0000-0000-0000-000000000001'$q$, 0);
+select pg_temp.as_admin();
 set local role anon;
 select pg_temp.fails($q$select public.sync_training('{"v": 1}')$q$);
+select pg_temp.fails($q$select public.save_plan('{"client_id": "33333333-0000-0000-0000-000000000002", "name": "anon", "abbr": "AN"}')$q$);
 select pg_temp.as_admin();
 
 rollback;

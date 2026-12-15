@@ -1,9 +1,10 @@
 // Sync issues (0019): changes the server could not save as they were (e.g. the
 // same set changed on the phone and the watch at once). They are kept on the
 // server, listed in the app until the user marks them resolved, never dropped.
-import { db, must } from '../supabase.js';
+import { call, db } from '../supabase.js';
 import { exerciseById, state } from './state.js';
 import { fmtValue, plural } from '../format.js';
+import { applyAll, defineKind, enqueue } from './outbox.js';
 
 export const ISSUE_COLUMNS = 'id, created_at, source, training_client_id, started_at, reason, doc, resolved_at';
 
@@ -19,16 +20,28 @@ export const toIssue = row => ({
 });
 
 export async function loadIssues() {
-  const rows = must(await db.from('sync_issues').select(ISSUE_COLUMNS).order('created_at', { ascending: false }));
+  const rows = await call(db.from('sync_issues').select(ISSUE_COLUMNS).order('created_at', { ascending: false }));
   state.issues = rows.map(toIssue);
+  applyAll(); // marked resolved on this phone, not yet on the server
 }
 
 export const unresolved = () => state.issues.filter(i => !i.resolved);
 
+// { id, resolved, at }
+defineKind('issue.resolve', {
+  apply(p) {
+    const issue = state.issues.find(i => i.id === p.id);
+    if (issue) issue.resolved = p.resolved;
+  },
+  async send(p) {
+    await call(db.from('sync_issues').update({ resolved_at: p.resolved ? new Date(p.at).toISOString() : null }).eq('id', p.id));
+  },
+  describe: () => 'resolved mark of an unsaved change',
+});
+
 /** Marks an issue resolved, or not. */
-export async function setResolved(issue, resolved) {
-  issue.resolved = resolved;
-  must(await db.from('sync_issues').update({ resolved_at: resolved ? new Date().toISOString() : null }).eq('id', issue.id));
+export function setResolved(issue, resolved) {
+  enqueue('issue.resolve', `issue:${issue.id}`, { id: issue.id, resolved, at: Date.now() });
 }
 
 const FROM = { garmin: 'From the watch', ai: 'From an AI app', phone: 'From the app' };

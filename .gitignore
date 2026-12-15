@@ -1,3 +1,5 @@
 _site/
 .DS_Store
 tools/figures/thumbs/
+tests/offline/node_modules/
+tests/offline/fail-*.png

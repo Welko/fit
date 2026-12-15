@@ -10,11 +10,13 @@ module PlanMenu {
         return [view, new PlanListDelegate(view)];
     }
 
-    /** The plan's abbreviation; its initials if the watch cannot draw it (an emoji). */
+    /**
+     * The plan's abbreviation without its emoji (the watch cannot draw them);
+     * if nothing is left, the first letters of the plan's first two words.
+     */
     function abbr(plan as Dictionary) as String {
-        var a = plan["abbr"];
-        if (a instanceof String && !a.equals("") && Ui.drawable(a)) { return a; }
-        return Ui.initials(plan["name"]);
+        var a = plan["abbr"] instanceof String ? Ui.drawablePart(plan["abbr"]) : "";
+        return a.equals("") ? Ui.initials(plan["name"]) : a;
     }
 
     function exercisesText(plan as Dictionary) as String {

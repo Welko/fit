@@ -29,6 +29,8 @@ module Demo {
             { "id" => 15, "name" => "Leg day", "abbr" => "💪", "color" => "#e9c46a", "items" => [
                 { "exerciseId" => 2, "sets" => 3, "setsMax" => null, "min" => 8, "max" => 8, "weightG" => 70000 }
             ] },
+            { "id" => 16, "name" => "Core", "abbr" => "🔥", "color" => "#e76f51", "items" => [] },
+            { "id" => 17, "name" => "Arms", "abbr" => "A💪", "color" => "#457b9d", "items" => [] },
             { "id" => 12, "name" => "Full body B", "abbr" => "B", "color" => "#e76f51", "items" => [
                 { "exerciseId" => 6, "sets" => 3, "setsMax" => null, "min" => 8, "max" => 10, "weightG" => 40000 },
                 { "exerciseId" => 2, "sets" => 3, "setsMax" => null, "min" => 8, "max" => 8, "weightG" => 70000 }
@@ -59,7 +61,7 @@ module Demo {
         if (SCENE == 11 || SCENE == 12) {
             var pm = PlanMenu.create();
             var plv = pm[0] as PlanListView;
-            plv.sel = SCENE == 11 ? 1 : 2;
+            plv.sel = SCENE == 11 ? 1 : 3;
             return pm;
         }
         if (SCENE == 13) {

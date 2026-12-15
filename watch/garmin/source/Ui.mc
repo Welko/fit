@@ -55,26 +55,34 @@ module Ui {
         return t[2];
     }
 
-    /** Up to two first letters: "Bench press" → "BP", as the app shows without a photo. */
-    function initials(name as String) as String {
-        var out = "";
-        var start = true;
-        var chars = name.toCharArray();
-        for (var i = 0; i < chars.size() && out.length() < 2; i++) {
-            var c = chars[i];
-            if (c == ' ' || c == '-') { start = true; continue; }
-            if (start) { out += c.toString().toUpper(); start = false; }
-        }
-        return out.equals("") ? "?" : out;
+    /** True for a character the watch fonts can draw (not an emoji or its joiners and modifiers). */
+    function drawableChar(c as Char) as Boolean {
+        var n = c.toNumber();
+        return n < 0x200B || (n > 0x200F && n < 0x2190 && n != 0x20E3);
     }
 
-    /** False for text the watch fonts cannot draw, such as emoji. */
-    function drawable(s as String) as Boolean {
+    /** The text without what the watch cannot draw: "A💪" → "A", "💪" → "". */
+    function drawablePart(s as String) as String {
+        var out = "";
         var chars = s.toCharArray();
         for (var i = 0; i < chars.size(); i++) {
-            if (chars[i].toNumber() >= 0x2190) { return false; }
+            if (drawableChar(chars[i])) { out += chars[i].toString(); }
         }
-        return true;
+        return out;
+    }
+
+    /** First letters of the first two words: "Leg day" → "LD", "Legs" → "L"; emoji are skipped. */
+    function initials(name as String) as String {
+        var out = "";
+        var words = 0;
+        var start = true;
+        var chars = drawablePart(name).toCharArray();
+        for (var i = 0; i < chars.size() && words < 2; i++) {
+            var c = chars[i];
+            if (c == ' ' || c == '-') { start = true; continue; }
+            if (start) { out += c.toString().toUpper(); words++; start = false; }
+        }
+        return out.equals("") ? "?" : out;
     }
 
     /** "#2a9d8f" → 0x2A9D8F; grey if missing. */

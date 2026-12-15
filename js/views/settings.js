@@ -66,11 +66,15 @@ export function render() {
 
 /** Watch settings: only for people with a watch connected (none can be yet: the watch app comes later). */
 function watchSection() {
-  if (!state.profile.hasWatch) return '';
+  const watch = state.profile.watch; // { name, since } once a watch is connected
+  if (!watch) return '';
   return `<section class="card stepset">
-      <label class="goalrow"><span>Weight step on the watch</span>
+      <div class="name">Watch</div>
+      <div class="small mute">${esc(watch.name)} · connected ${esc(watch.since)}</div>
+      <label class="goalrow"><span>Weight step</span>
         <input inputmode="decimal" data-step value="${fmtKg(state.profile.weightStep)}" aria-label="Weight step in kg">
         <span class="u">kg</span></label>
+      <button class="btn wide" data-act="disconnectWatch">Disconnect watch</button>
     </section>`;
 }
 

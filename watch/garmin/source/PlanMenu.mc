@@ -10,13 +10,11 @@ module PlanMenu {
         return [view, new PlanListDelegate(view)];
     }
 
-    /** "#2a9d8f" → 0x2A9D8F; grey if missing. */
-    function color(hex) as Number {
-        if (hex instanceof String && hex.length() == 7) {
-            var n = hex.substring(1, 7).toNumberWithBase(16);
-            if (n != null) { return n; }
-        }
-        return 0x686A6E;
+    /** The plan's abbreviation; its initials if the watch cannot draw it (an emoji). */
+    function abbr(plan as Dictionary) as String {
+        var a = plan["abbr"];
+        if (a instanceof String && !a.equals("") && Ui.drawable(a)) { return a; }
+        return Ui.initials(plan["name"]);
     }
 
     function exercisesText(plan as Dictionary) as String {
@@ -72,10 +70,7 @@ class PlanListView extends WatchUi.View {
         }
         var size = w * 13 / 100;
         var x = w * 12 / 100;
-        dc.setColor(PlanMenu.color(plan["color"]), Graphics.COLOR_TRANSPARENT);
-        dc.fillRoundedRectangle(x, y - size / 2, size, size, size / 4);
-        var abbr = plan["abbr"] instanceof String ? plan["abbr"] : "";
-        Ui.text(dc, x + size / 2, y, Graphics.FONT_TINY, Graphics.COLOR_WHITE, abbr);
+        Ui.tile(dc, x + size / 2, y, size, Ui.color(plan["color"]), PlanMenu.abbr(plan), null);
         var tx = x + size + w * 4 / 100;
         var maxW = w * 90 / 100 - tx;
         var font = Graphics.FONT_SMALL;

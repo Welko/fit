@@ -58,7 +58,7 @@ class TrainingView extends WatchUi.View {
 
         var clock = Fmt.clock(at - Model.training["start"]);
         var top = index < list.size() ? clock + " · " + (index + 1) + " / " + list.size() : clock;
-        Ui.text(dc, w / 2, h * 15 / 100, Graphics.FONT_XTINY, Ui.MUTE, top);
+        Ui.text(dc, w / 2, h * 12 / 100, Graphics.FONT_XTINY, Ui.MUTE, top);
 
         var arrow = w * 6 / 100;
         if (index > 0) { targets.add(Ui.chevron(dc, :prev, w * 7 / 100, h * 45 / 100, arrow, -1, Graphics.COLOR_WHITE)); }
@@ -92,10 +92,18 @@ class TrainingView extends WatchUi.View {
         var w = dc.getWidth(), h = dc.getHeight();
         var ex = Model.exercise(e["exerciseId"]);
         var timed = "time".equals(ex["measure"]);
-        Ui.wrappedAbove(dc, w / 2, h * 42 / 100, w * 74 / 100, Graphics.FONT_MEDIUM, Graphics.COLOR_WHITE, ex["name"]);
+        // The tile sits between the clock and the name; smaller when the name takes more lines.
+        var nameH = Ui.titleIn(dc, w / 2, h * 48 / 100, w * 74 / 100, Graphics.COLOR_WHITE, ex["name"],
+            [Graphics.FONT_MEDIUM, Graphics.FONT_TINY, Graphics.FONT_XTINY]);
+        var room = h * 48 / 100 - nameH - h * 155 / 1000 - h / 60;
+        var size = room < w * 15 / 100 ? room : w * 15 / 100;
+        if (size >= w / 16) {
+            Ui.tile(dc, w / 2, h * 48 / 100 - nameH - h / 60 - size / 2, size, Model.categoryColor(ex["categoryId"]),
+                Ui.initials(ex["name"]), Images.get(e["exerciseId"]));
+        }
         var target = Model.targetFor(e["exerciseId"]);
         var line = Fmt.target(target, timed);
-        if (!line.equals("")) { Ui.text(dc, w / 2, h * 48 / 100, Graphics.FONT_XTINY, Ui.MUTE, line); }
+        if (!line.equals("")) { Ui.text(dc, w / 2, h * 53 / 100, Graphics.FONT_XTINY, Ui.MUTE, line); }
 
         // Dots: filled = logged, open = planned, dotted = optional (up to sets_max).
         var logged = e["item"] != null ? Model.loggedSets(e["item"]).size() : 0;
@@ -106,7 +114,7 @@ class TrainingView extends WatchUi.View {
         var r = w * 22 / 1000;
         var gap = r * 7 / 2;
         if (n * gap > w * 60 / 100) { gap = w * 60 / 100 / n; r = gap * 2 / 7; }
-        var x0 = w / 2 - (n - 1) * gap / 2, y = h * 59 / 100;
+        var x0 = w / 2 - (n - 1) * gap / 2, y = h * 61 / 100;
         for (var i = 0; i < n; i++) {
             var x = x0 + i * gap;
             if (i < logged) {

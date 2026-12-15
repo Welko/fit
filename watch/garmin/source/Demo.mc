@@ -6,13 +6,14 @@ module Demo {
     const SCENE = 0;
 
     function setup() as Void {
+        Model.categories = { 1 => "#e76f51", 2 => "#2a9d8f", 3 => "#457b9d", 4 => "#e9c46a" };
         Model.exercises = {
-            1 => { "name" => "Bench press", "measure" => "reps" },
-            2 => { "name" => "Back squat", "measure" => "reps" },
-            3 => { "name" => "Bent-over barbell row", "measure" => "reps" },
-            4 => { "name" => "Plank", "measure" => "time" },
-            5 => { "name" => "Pull-up", "measure" => "reps" },
-            6 => { "name" => "Overhead press", "measure" => "reps" }
+            1 => { "name" => "Bench press", "measure" => "reps", "categoryId" => 1 },
+            2 => { "name" => "Back squat", "measure" => "reps", "categoryId" => 2 },
+            3 => { "name" => "Bent-over barbell row", "measure" => "reps", "categoryId" => 3 },
+            4 => { "name" => "Plank", "measure" => "time", "categoryId" => 4 },
+            5 => { "name" => "Pull-up", "measure" => "reps", "categoryId" => 3 },
+            6 => { "name" => "Overhead press", "measure" => "reps", "categoryId" => 1 }
         };
         Model.plans = [
             { "id" => 11, "name" => "Full body A", "abbr" => "A", "color" => "#2a9d8f", "items" => [
@@ -21,6 +22,12 @@ module Demo {
                 { "exerciseId" => 3, "sets" => 3, "setsMax" => null, "min" => 10, "max" => 12, "weightG" => 50000 },
                 { "exerciseId" => 4, "sets" => 3, "setsMax" => null, "min" => 45, "max" => 60, "weightG" => null },
                 { "exerciseId" => 5, "sets" => 3, "setsMax" => 4, "min" => 6, "max" => 10, "weightG" => null }
+            ] },
+            { "id" => 14, "name" => "Push day with extra shoulder accessories", "abbr" => "PD", "color" => "#8d5cf6", "items" => [
+                { "exerciseId" => 6, "sets" => 3, "setsMax" => null, "min" => 8, "max" => 10, "weightG" => 40000 }
+            ] },
+            { "id" => 15, "name" => "Leg day", "abbr" => "💪", "color" => "#e9c46a", "items" => [
+                { "exerciseId" => 2, "sets" => 3, "setsMax" => null, "min" => 8, "max" => 8, "weightG" => 70000 }
             ] },
             { "id" => 12, "name" => "Full body B", "abbr" => "B", "color" => "#e76f51", "items" => [
                 { "exerciseId" => 6, "sets" => 3, "setsMax" => null, "min" => 8, "max" => 10, "weightG" => 40000 },
@@ -49,6 +56,16 @@ module Demo {
     function initialView() as [WatchUi.Views, WatchUi.InputDelegates] or Null {
         if (SCENE == 0) { return null; }
         if (SCENE == 1) { return PlanMenu.create(); }
+        if (SCENE == 11 || SCENE == 12) {
+            var pm = PlanMenu.create();
+            var plv = pm[0] as PlanListView;
+            plv.sel = SCENE == 11 ? 1 : 2;
+            return pm;
+        }
+        if (SCENE == 13) {
+            var cv = new ConfirmView("Push day with extra shoulder accessories", "1 exercise", "Start");
+            return [cv, new ConfirmDelegate(cv, :start, 14)];
+        }
         if (SCENE == 2) {
             var cv = new ConfirmView("Full body A", "5 exercises", "Start");
             return [cv, new ConfirmDelegate(cv, :start, 11)];

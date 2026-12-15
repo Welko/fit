@@ -11,6 +11,8 @@ module Model {
 
     // Exercises by id: { "name" => String, "measure" => "reps" or "time" }.
     var exercises as Dictionary = {};
+    // Category colours by id ("#rrggbb"), for the exercise tiles.
+    var categories as Dictionary = {};
     // Plans: { "id", "name", "items" => [{ "exerciseId", "sets", "setsMax", "min", "max", "weightG" }] }.
     var plans as Array = [];
     // The training in progress, or null.
@@ -51,6 +53,10 @@ module Model {
     function exercise(id) as Dictionary {
         var e = exercises[id];
         return e != null ? e : { "name" => "Exercise", "measure" => "reps" };
+    }
+
+    function categoryColor(id) as Number {
+        return Ui.color(categories[id]);
     }
 
     function isTimed(exerciseId) as Boolean {

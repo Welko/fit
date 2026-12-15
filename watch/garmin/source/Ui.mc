@@ -27,13 +27,77 @@ module Ui {
         text(dc, x, y, font, color, fitted);
     }
 
-    /** Like wrapped(), but the text block ends at y = bottom, whether one or two lines. */
-    function wrappedAbove(dc as Graphics.Dc, x, bottom, w, font, color, s as String) as Void {
-        // A name that needs two lines uses the next smaller font.
-        if (dc.getTextWidthInPixels(s, font) > w && font == Graphics.FONT_MEDIUM) { font = Graphics.FONT_SMALL; }
-        var fitted = Graphics.fitTextToArea(s, font, w, dc.getFontHeight(font) * 5 / 2, true);
-        var size = dc.getTextDimensions(fitted, font);
-        text(dc, x, bottom - size[1] / 2, font, color, fitted);
+    /**
+     * A title fitted into width w: one line in a medium font, else two lines in a
+     * smaller one, else three in a smaller one still (cut with "…"). [text, font, height]
+     */
+    function fitTitle(dc as Graphics.Dc, w, s as String, fonts as Array) as Array {
+        var fitted = s;
+        var font = fonts[0];
+        for (var i = 0; i < fonts.size(); i++) {
+            font = fonts[i];
+            var last = i == fonts.size() - 1;
+            fitted = Graphics.fitTextToArea(s, font, w, dc.getFontHeight(font) * (i + 1) + dc.getFontHeight(font) / 3, last);
+            if (fitted != null && fitted.find("…") == null && fitted.length() > 0) { break; }
+        }
+        if (fitted == null) { fitted = ""; }
+        return [fitted, font, dc.getTextDimensions(fitted, font)[1]];
+    }
+
+    /** A title (see fitTitle) whose block ends at y = bottom. Returns its height. */
+    function title(dc as Graphics.Dc, x, bottom, w, color, s as String) as Number {
+        return titleIn(dc, x, bottom, w, color, s, [Graphics.FONT_MEDIUM, Graphics.FONT_SMALL, Graphics.FONT_TINY]);
+    }
+
+    function titleIn(dc as Graphics.Dc, x, bottom, w, color, s as String, fonts as Array) as Number {
+        var t = fitTitle(dc, w, s, fonts);
+        text(dc, x, bottom - t[2] / 2, t[1], color, t[0]);
+        return t[2];
+    }
+
+    /** Up to two first letters: "Bench press" → "BP", as the app shows without a photo. */
+    function initials(name as String) as String {
+        var out = "";
+        var start = true;
+        var chars = name.toCharArray();
+        for (var i = 0; i < chars.size() && out.length() < 2; i++) {
+            var c = chars[i];
+            if (c == ' ' || c == '-') { start = true; continue; }
+            if (start) { out += c.toString().toUpper(); start = false; }
+        }
+        return out.equals("") ? "?" : out;
+    }
+
+    /** False for text the watch fonts cannot draw, such as emoji. */
+    function drawable(s as String) as Boolean {
+        var chars = s.toCharArray();
+        for (var i = 0; i < chars.size(); i++) {
+            if (chars[i].toNumber() >= 0x2190) { return false; }
+        }
+        return true;
+    }
+
+    /** "#2a9d8f" → 0x2A9D8F; grey if missing. */
+    function color(hex) as Number {
+        if (hex instanceof String && hex.length() == 7) {
+            var n = hex.substring(1, 7).toNumberWithBase(16);
+            if (n != null) { return n; }
+        }
+        return 0x686A6E;
+    }
+
+    /** A rounded tile on a colour, with a picture or text, like the app's thumbnails. */
+    function tile(dc as Graphics.Dc, cx, cy, size, color as Number, label as String, image) as Void {
+        var x = cx - size / 2, y = cy - size / 2;
+        dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(x, y, size, size, size / 4);
+        if (image != null) {
+            var b = size / 14 > 2 ? size / 14 : 2; // the colour shows as a border, as in the app
+            dc.drawScaledBitmap(x + b, y + b, size - 2 * b, size - 2 * b, image);
+            return;
+        }
+        var font = size > dc.getWidth() / 8 ? Graphics.FONT_SMALL : Graphics.FONT_TINY;
+        text(dc, cx, cy, font, Graphics.COLOR_WHITE, label);
     }
 
     /** A pill button; returns its tap target [id, x, y, w, h]. */

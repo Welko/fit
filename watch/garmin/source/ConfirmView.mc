@@ -18,8 +18,8 @@ class ConfirmView extends WatchUi.View {
     function onUpdate(dc as Graphics.Dc) as Void {
         var w = dc.getWidth(), h = dc.getHeight();
         Ui.clear(dc);
-        Ui.wrapped(dc, w / 2, h * 36 / 100, w * 72 / 100, Graphics.FONT_MEDIUM, Graphics.COLOR_WHITE, title);
-        Ui.text(dc, w / 2, h * 53 / 100, Graphics.FONT_SMALL, Ui.MUTE, sub);
+        Ui.title(dc, w / 2, h * 50 / 100, w * 76 / 100, Graphics.COLOR_WHITE, title);
+        Ui.text(dc, w / 2, h * 57 / 100, Graphics.FONT_XTINY, Ui.MUTE, sub);
         var bw = w * 34 / 100, bh = h * 13 / 100, y = h * 72 / 100;
         targets = [
             Ui.pill(dc, :ok, w / 2 - bw / 2 - w / 80, y, bw, bh, Ui.ACCENT, Graphics.COLOR_WHITE, okLabel),

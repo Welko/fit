@@ -1,6 +1,6 @@
 import { $, esc } from '../dom.js';
 import { icon } from '../icons.js';
-import { fmtDay, fmtTime, fmtTimeInput, parseNumber, withTime } from '../format.js';
+import { fmtDay, fmtSeconds, fmtTime, fmtTimeInput, parseDuration, parseNumber, withTime } from '../format.js';
 import { state, currentTraining, exerciseById, keyOf, planById, trainingByKey } from '../data/state.js';
 import { fmtTarget, remainingItems } from '../data/plans.js';
 import { syncLabel } from '../data/sync.js';
@@ -29,8 +29,8 @@ const itemOf = el => shown()?.items[Number(el.dataset.k)];
 
 /** The plan's target for an exercise, if the training follows a plan that has it. */
 const targetFor = (training, exerciseId) => planById(training.planId)?.items.find(i => i.exerciseId === exerciseId) ?? null;
-const range = target => (target.min !== null && target.max !== null && target.max !== target.min
-  ? `${target.min}–${target.max}` : target.min ?? target.max ?? null);
+const range = (target, show = v => v) => (target.min !== null && target.max !== null && target.max !== target.min
+  ? `${show(target.min)}–${show(target.max)}` : show(target.min ?? target.max ?? null));
 
 function noteButton(item, k) {
   return `<button class="ic${item.note !== null ? ' on' : ''}" data-act="note" data-k="${k}" aria-label="Note">${icon('note')}</button>`;
@@ -47,18 +47,20 @@ function setRow(training, item, k, i) {
   if (set?.isBreak) {
     return `<div class="set brow">
     <button class="num i" data-act="cycle" ${field('cycle')} aria-label="Break. Tap to make it a set">${icon('pause', 16)}</button>
-    <input inputmode="numeric" ${field('value')} data-dial="5" value="${set.value ?? ''}" aria-label="Break seconds">
-    <span class="u">s</span>
+    <input inputmode="numeric" ${field('value')} data-duration data-dial="time" value="${set.value === null ? '' : fmtSeconds(set.value)}" aria-label="Break">
+    <span class="u"></span>
   </div>`;
   }
   const exercise = exerciseById(item.exerciseId);
-  const unit = exercise.measure === 'time' ? 's' : 'reps';
+  const timed = exercise.measure === 'time';
+  const unit = timed ? '' : 'reps'; // a time reads 1:30 on its own
+  const show = v => (timed && typeof v === 'number' ? fmtSeconds(v) : v);
   const hints = previousSets(exercise.id, training);
   const n = item.sets.slice(0, i).filter(s => !s.isBreak).length; // breaks don't count
   const last = hints[n] ?? hints.at(-1);
   // The plan's reps range and weight win over last time's numbers.
   const target = targetFor(training, exercise.id);
-  const hint = { value: (target && range(target)) ?? last?.value, weight: target?.weight ?? last?.weight };
+  const hint = { value: (target && range(target, show)) ?? show(last?.value), weight: target?.weight ?? last?.weight };
   // Typing only a weight fills the reps with the hint's number (the lower one of a range).
   const fill = target?.min ?? target?.max ?? last?.value ?? '';
   const number = set ? setNumbers(item.sets)[i] ?? '' : '';
@@ -67,7 +69,7 @@ function setRow(training, item, k, i) {
     : '<span class="num i"></span>';
   return `<div class="set">
     ${numberCell}
-    <input inputmode="numeric" ${field('value')} data-dial="${exercise.measure === 'time' ? 5 : 1}" value="${set?.value ?? ''}" placeholder="${hint?.value ?? ''}" data-fill="${fill}" aria-label="Set ${n + 1} ${unit}">
+    <input inputmode="numeric" ${field('value')}${timed ? ' data-duration data-dial="time"' : ' data-dial="1"'} value="${set?.value == null ? '' : show(set.value)}" placeholder="${hint?.value ?? ''}" data-fill="${fill}" aria-label="Set ${n + 1} ${timed ? 'time' : 'reps'}">
     <span class="u">${unit}</span>
     <input inputmode="decimal" ${field('weight')} data-dial="${state.profile.weightStep}" value="${set?.weight ?? ''}" placeholder="${hint?.weight ?? ''}" aria-label="Set ${n + 1} weight">
     <span class="u">kg</span>
@@ -166,7 +168,7 @@ function pickSwap(exercise) {
 function breakCard(item, k) {
   const duration = isRunningBreak(item)
     ? `<span class="num">${timer(item.breakStartedAt)}</span>`
-    : `<input class="brmin" inputmode="numeric" data-k="${k}" data-field="minutes" value="${Math.round(item.breakSeconds / 60)}" aria-label="Break minutes"><span class="u">min</span>`;
+    : `<input class="brmin" inputmode="numeric" data-duration data-dial="time" data-k="${k}" data-field="breakTime" value="${fmtSeconds(item.breakSeconds)}" aria-label="Break length">`;
   return `<div class="brk">
     <div class="ex-h">${icon('pause')}<div class="meta name">Break</div>${duration}${noteButton(item, k)}</div>
     ${noteInput(item, k)}
@@ -267,14 +269,14 @@ function editSet(item, el) {
     el.closest('.ex').querySelector('[data-act="remove"]')?.remove();
   }
 
-  const n = parseNumber(el.value);
+  const n = 'duration' in el.dataset ? parseDuration(el.value) : parseNumber(el.value);
   if (el.dataset.field === 'value') set.value = n === null ? null : Math.round(n);
   else set.weight = n;
   // A weight without reps would not count as a set: take the reps shown as the hint.
   const reps = row.querySelector('[data-field="value"]');
   if (el.dataset.field === 'weight' && set.weight !== null && set.value === null && reps?.dataset.fill) {
     set.value = Number(reps.dataset.fill);
-    reps.value = reps.dataset.fill;
+    reps.value = 'duration' in reps.dataset ? fmtSeconds(set.value) : reps.dataset.fill;
   }
 
   if (!set.isBreak && set.value === null && set.weight === null && set === item.sets.at(-1)) {
@@ -305,8 +307,8 @@ export function input(el) {
   if (field === 'note') {
     item.note = el.value;
     saveItem(item);
-  } else if (field === 'minutes') {
-    item.breakSeconds = Math.round((parseNumber(el.value) ?? 0) * 60);
+  } else if (field === 'breakTime') {
+    item.breakSeconds = parseDuration(el.value) ?? 0;
     saveItem(item);
   } else if (field === 'value' || field === 'weight') {
     editSet(item, el);
@@ -347,8 +349,8 @@ export function change(el) {
       saveItem(item);
     }
     refresh();
-  } else if (field === 'minutes' && !(parseNumber(el.value) > 0)) {
-    // A break set to 0 minutes (or left empty) is removed.
+  } else if (field === 'breakTime' && !(parseDuration(el.value) > 0)) {
+    // A break set to 0:00 (or left empty) is removed.
     const item = itemOf(el);
     if (item?.kind !== 'break') return; // a stray event from a row that was just re-rendered
     removeItem(training, item);

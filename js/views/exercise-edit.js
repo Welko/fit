@@ -57,7 +57,7 @@ export function render(param) {
       <input data-field="name" value="${esc(d.name)}" placeholder="e.g. Cable fly" autocomplete="off" maxlength="100" ${disabled}>
     </label>
     <div class="field">Category<div class="catpick">${categories.join('')}</div></div>
-    <div class="field">Measured in<div class="seg2">${measure('reps', 'Reps')}${measure('time', 'Seconds')}</div></div>
+    <div class="field">Measured in<div class="seg2">${measure('reps', 'Reps')}${measure('time', 'Time')}</div></div>
     ${editable ? '<button class="btn ink wide" data-act="save">Save</button>' : ''}`;
 }
 

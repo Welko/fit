@@ -85,7 +85,7 @@ export function planFromJson(json) {
 /** "3–4", "3" or "": a range of two numbers that may be missing. */
 export const fmtRange = (a, b) => (a !== null && b !== null && a !== b ? `${a}–${b}` : String(a ?? b ?? ''));
 
-/** "4 × 6–8 · 20 kg", "3–4 sets", "30s–45s", "1m 30s". Empty when there is no target. */
+/** "4 × 6–8 · 20 kg", "3–4 sets", "0:30–0:45", "1:30". Empty when there is no target. */
 export function fmtTarget(item) {
   const time = exerciseById(item.exerciseId)?.measure === 'time';
   const show = n => (time ? fmtSeconds(n) : n);

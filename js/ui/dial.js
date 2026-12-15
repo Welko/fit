@@ -1,96 +1,151 @@
-// Choosing a number by dragging. A drag that starts on a field with
-// data-dial="<step>" and leaves it upwards or downwards opens a rolling dial
-// over the field: numbers above are larger, numbers below smaller, one step
-// per row. Letting go puts the number in the field, as if typed (input and
-// change events), so the screen saves it the usual way. A tap still just
-// focuses the field for typing.
+// Choosing a number by dragging. Touch a field with data-dial and hold it
+// still for a moment: a dial opens over the field. Moving the finger rolls the
+// numbers with it, like the iPhone's own pickers: swipe up for larger numbers
+// (they sit below), down for smaller ones. Letting go puts the number in the
+// field as if typed (input and change events), so the screen saves it the
+// usual way. A quick tap still focuses the field, and a swipe that starts
+// moving before the hold scrolls the page as usual.
+//
+// data-dial is the step ("1", "2.5") or "time": seconds shown as m:ss, in
+// steps of 5 s up to a minute, 15 s up to 5 minutes, then whole minutes.
+import { fmtSeconds, parseDuration } from '../format.js';
 
+export const options = {
+  holdMs: 300, // how long to hold still before the dial opens
+  largerBelow: true, // true: like iPhone pickers (swipe up = more); false: larger numbers on top
+};
 const ROW = 34; // px per step
 const SHOWN = 3; // rows shown above and below the current number
-const SLOP = 6; // px the finger may move before a drag counts
+const SLOP = 8; // px the finger may move during the hold before it counts as a scroll
 
-let drag = null; // { el, step, base, y0, rect, active, dial, value }
+let drag = null; // { el, kind, x0, y0, x, y, timer, active, dial, list, values, value }
 let justDragged = false;
 
-const decimals = step => (String(step).split('.')[1] ?? '').length;
-const fmt = (n, step) => String(Number(n.toFixed(Math.max(decimals(step), 0))));
+// Steps
+
+const timeStep = v => (v < 60 ? 5 : v < 300 ? 15 : 60);
+
+function kindOf(el) {
+  if (el.dataset.dial === 'time') {
+    return {
+      parse: text => parseDuration(text),
+      fmt: v => fmtSeconds(v),
+      up: v => (Math.floor(v / timeStep(v)) + 1) * timeStep(v),
+      down: v => (v <= 0 ? 0 : (Math.ceil(v / timeStep(v - 1)) - 1) * timeStep(v - 1)),
+    };
+  }
+  const step = Number(el.dataset.dial) || 1;
+  const decimals = (String(step).split('.')[1] ?? '').length;
+  const round = v => Number(v.toFixed(decimals));
+  return {
+    parse: text => {
+      const n = parseFloat(String(text ?? '').replace(',', '.'));
+      return Number.isFinite(n) ? n : null;
+    },
+    fmt: v => String(round(v)),
+    up: v => round(v + step),
+    down: v => Math.max(0, round(v - step)),
+  };
+}
 
 /**
  * The number to start from: what is typed, else the hint shown (the lower end
  * of a range), else the same field in the row above, else 0.
  */
-function startValue(el) {
-  const parse = text => {
-    const n = parseFloat(String(text ?? '').replace(',', '.'));
-    return Number.isFinite(n) ? n : null;
-  };
+function startValue(el, kind) {
   const above = el.closest('.set')?.previousElementSibling?.querySelector(`input[data-field="${el.dataset.field}"]`);
-  return parse(el.value) ?? parse(el.dataset.fill) ?? parse(el.placeholder) ?? parse(above?.value) ?? 0;
+  const fill = el.dataset.fill ? Number(el.dataset.fill) : null;
+  const hint = el.placeholder ? kind.parse(el.placeholder.split('–')[0]) : null;
+  return kind.parse(el.value) ?? fill ?? hint ?? kind.parse(above?.value) ?? 0;
 }
 
+/** The value k steps above the start value (negative: below); stops at 0. */
+function valueAt(d, k) {
+  while (!d.values.has(k)) {
+    const near = k > 0 ? d.hi : d.lo;
+    const v = d.values.get(near);
+    if (k > 0) d.values.set(++d.hi, d.kind.up(v));
+    else d.values.set(--d.lo, d.kind.down(v));
+  }
+  return d.values.get(k);
+}
+
+// The dial
+
 function open(d) {
+  d.active = true;
+  d.el.blur(); // no keyboard over the dial
+  d.values = new Map([[0, startValue(d.el, d.kind)]]);
+  d.hi = d.lo = 0;
   const dial = document.createElement('div');
   dial.className = 'dial';
   dial.setAttribute('aria-hidden', 'true');
-  const { left, width, top, height } = d.rect;
+  const { left, width, top, height } = d.el.getBoundingClientRect();
   Object.assign(dial.style, { left: `${left}px`, width: `${width}px`, top: `${top + height / 2 - ROW * (SHOWN + 0.5)}px`, height: `${ROW * (2 * SHOWN + 1)}px` });
   dial.innerHTML = '<div class="dial-list"></div><div class="dial-mark"></div>';
   document.body.append(dial);
   d.dial = dial;
   d.list = dial.firstChild;
+  d.y0 = d.y; // counts from where the finger is now
+  draw(d, 0);
 }
 
-/** Shows the dial at a fractional position: `pos` steps above the start. */
+/** Shows the dial at a fractional position: `pos` steps above the start value. */
 function draw(d, pos) {
+  // Not below 0: the lowest position is the first step that reaches 0.
+  let floor = 0;
+  while (valueAt(d, floor) > 0) floor--;
+  pos = Math.max(pos, floor);
   const centre = Math.round(pos);
+  const sign = options.largerBelow ? -1 : 1; // where larger numbers sit: below (-1) or above (1)
   const rows = [];
-  for (let k = centre + SHOWN + 1; k >= centre - SHOWN - 1; k--) {
-    const value = d.base + k * d.step;
+  for (let r = SHOWN + 1; r >= -SHOWN - 1; r--) {
+    const k = centre + r * sign; // the row r places above the middle shows step k
     const fade = Math.max(0.15, 1 - Math.abs(k - pos) / (SHOWN + 1));
-    rows.push(`<div class="dial-row${k === centre ? ' on' : ''}" style="opacity:${fade.toFixed(2)}">${value < 0 ? '' : fmt(value, d.step)}</div>`);
+    const text = k < floor ? '' : d.kind.fmt(valueAt(d, k));
+    rows.push(`<div class="dial-row${k === centre ? ' on' : ''}" style="opacity:${fade.toFixed(2)}">${text}</div>`);
   }
   d.list.innerHTML = rows.join('');
-  // The list starts one row above the dial; move it so row `pos` sits in the middle.
-  d.list.style.transform = `translateY(${(pos - centre - 1) * ROW}px)`;
+  d.list.style.transform = `translateY(${(sign * (pos - centre) - 1) * ROW}px)`;
+  d.value = valueAt(d, centre);
 }
 
-function onDown(ev) {
-  const el = ev.target.closest?.('input[data-dial]');
-  if (!el || ev.button > 0) return;
-  drag = { el, step: Number(el.dataset.dial) || 1, y0: ev.clientY, rect: el.getBoundingClientRect(), active: false };
+// Gestures: touch on the phone, the mouse elsewhere
+
+function begin(target, x, y) {
+  const el = target.closest?.('input[data-dial]');
+  if (!el) return;
+  cancel();
+  const d = { el, kind: kindOf(el), x0: x, y0: y, x, y, active: false };
+  d.timer = setTimeout(() => open(d), options.holdMs);
+  drag = d;
 }
 
-function onMove(ev) {
-  if (!drag) return;
+function move(x, y, ev) {
   const d = drag;
-  const dy = d.y0 - ev.clientY; // up is positive
+  if (!d) return;
+  d.x = x;
+  d.y = y;
   if (!d.active) {
-    // Opens once the finger leaves the field above or below it.
-    const outside = ev.clientY < d.rect.top - SLOP || ev.clientY > d.rect.bottom + SLOP;
-    if (!outside) return;
-    d.active = true;
-    d.el.blur(); // no keyboard over the dial
-    d.base = startValue(d.el);
-    d.dy0 = dy; // the dial counts from where it opened, so it opens on the current number
-    open(d);
+    if (Math.hypot(x - d.x0, y - d.y0) > SLOP) cancel(); // a scroll, not a hold
+    return;
   }
-  ev.preventDefault();
-  const minPos = -d.base / d.step; // no numbers below 0
-  const pos = Math.max(minPos, (dy - d.dy0) / ROW);
-  d.value = Math.max(0, d.base + Math.round(pos) * d.step);
-  draw(d, pos);
+  if (ev.cancelable) ev.preventDefault(); // the page does not scroll while the dial is open
+  const up = (d.y0 - y) / ROW; // rows the finger moved up
+  draw(d, options.largerBelow ? up : -up);
 }
 
-function onUp(ev) {
-  if (!drag) return;
+function end(ev) {
   const d = drag;
+  if (!d) return;
   drag = null;
+  clearTimeout(d.timer);
   if (!d.active) return;
-  ev.preventDefault();
+  if (ev.cancelable) ev.preventDefault(); // no focus, no keyboard
   justDragged = true;
   setTimeout(() => { justDragged = false; }, 400);
   d.dial.remove();
-  const text = fmt(d.value, d.step);
+  const text = d.kind.fmt(d.value);
   if (text === d.el.value) return;
   d.el.value = text;
   d.el.dispatchEvent(new Event('input', { bubbles: true }));
@@ -98,19 +153,28 @@ function onUp(ev) {
 }
 
 function cancel() {
-  drag?.dial?.remove();
+  if (!drag) return;
+  clearTimeout(drag.timer);
+  drag.dial?.remove();
   drag = null;
 }
 
-document.addEventListener('pointerdown', onDown);
-document.addEventListener('pointermove', onMove, { passive: false });
-document.addEventListener('pointerup', onUp);
-document.addEventListener('pointercancel', cancel);
-// After a drag, the touch that ends it must not focus the field (no keyboard).
-const swallow = ev => {
-  if (justDragged) ev.preventDefault();
-};
-document.addEventListener('touchend', swallow, { passive: false });
+let lastTouch = 0; // phones also send mouse events after a touch: ignore those
+const at = ev => ev.changedTouches[0];
+document.addEventListener('touchstart', ev => {
+  lastTouch = Date.now();
+  if (ev.touches.length === 1) begin(ev.target, at(ev).clientX, at(ev).clientY);
+  else cancel();
+}, { passive: true });
+document.addEventListener('touchmove', ev => move(at(ev).clientX, at(ev).clientY, ev), { passive: false });
+document.addEventListener('touchend', ev => { lastTouch = Date.now(); end(ev); }, { passive: false });
+document.addEventListener('touchcancel', cancel);
+const isMouse = () => Date.now() - lastTouch > 800;
+document.addEventListener('mousedown', ev => { if (ev.button === 0 && isMouse()) begin(ev.target, ev.clientX, ev.clientY); });
+document.addEventListener('mousemove', ev => { if (isMouse()) move(ev.clientX, ev.clientY, ev); });
+document.addEventListener('mouseup', ev => { if (isMouse()) end(ev); });
+// Holding a field must not open the copy/paste menu.
+document.addEventListener('contextmenu', ev => { if (ev.target.closest?.('input[data-dial]')) ev.preventDefault(); });
 document.addEventListener('click', ev => {
   if (justDragged && ev.target.closest?.('input[data-dial]')) ev.preventDefault();
 }, true);

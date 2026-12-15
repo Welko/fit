@@ -7,14 +7,33 @@ export const fmtShortDate = date => date.toLocaleDateString(undefined, { day: 'n
 export const fmtTime = ms => new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false });
 export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-/** Seconds for display: 45 → "45s", 90 → "1m 30s", 600 → "10m". */
+/** Seconds as minutes and seconds: 45 → "0:45", 90 → "1:30", 900 → "15:00". */
 export function fmtSeconds(total) {
-  const m = Math.floor(total / 60);
-  const s = total % 60;
-  return m ? `${m}m${s ? ` ${s}s` : ''}` : `${s}s`;
+  const t = Math.max(0, Math.round(total));
+  return `${Math.floor(t / 60)}:${pad(t % 60)}`;
 }
 
-/** A logged value: seconds as "1m30s" for timed exercises, else the number. */
+// Durations are typed like on a microwave: digits fill from the right, the
+// last two are seconds. 1500 → 15:00, 130 → 1:30, 90 → 0:90 (= 1:30).
+const MAX_DIGITS = 4;
+
+/** The digits typed so far, shown as m:ss ("" when none). */
+export function fmtTyped(text) {
+  const digits = String(text).replace(/\D/g, '').replace(/^0+/, '').slice(0, MAX_DIGITS);
+  if (!digits) return '';
+  const padded = digits.padStart(3, '0');
+  return `${Number(padded.slice(0, -2))}:${padded.slice(-2)}`;
+}
+
+/** Seconds from "m:ss" (or digits typed as above); null for empty input. */
+export function parseDuration(text) {
+  const typed = fmtTyped(text);
+  if (!typed) return null;
+  const [m, s] = typed.split(':').map(Number);
+  return m * 60 + s;
+}
+
+/** A logged value: seconds as "1:30" for timed exercises, else the number. */
 export const fmtValue = (value, measure) => (measure === 'time' ? fmtSeconds(value) : value.toLocaleString());
 
 /** "HH:MM", as time inputs expect. */

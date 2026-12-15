@@ -12,6 +12,7 @@ import { loadIssues } from './data/issues.js';
 import { tickTimers } from './ui/parts.js';
 import { toast, toastError } from './ui/toast.js';
 import { fit } from './ui/grow.js';
+import { fmtSeconds, fmtTyped, parseDuration } from './format.js';
 import './ui/viewer.js';
 import './ui/dial.js';
 
@@ -46,18 +47,24 @@ app.addEventListener('click', ev => {
 });
 app.addEventListener('input', ev => {
   if (ev.target.matches('textarea.grow')) fit(ev.target);
+  if (ev.target.matches('input[data-duration]')) ev.target.value = fmtTyped(ev.target.value); // 130 → 1:30
   run(currentView().input, ev.target, ev);
 });
 // Tapping a number field selects its number, so typing replaces it.
 app.addEventListener('focusin', ev => {
   const el = ev.target;
   if (!el.matches('input[inputmode="numeric"], input[inputmode="decimal"]')) return;
-  // Safari moves the caret after focus; select once it has.
+  // Safari moves the caret after focus: select now and again once it has.
+  el.setSelectionRange(0, el.value.length);
   setTimeout(() => {
     if (document.activeElement === el) el.setSelectionRange(0, el.value.length);
   }, 0);
 });
-app.addEventListener('change', ev => run(currentView().change, ev.target, ev));
+app.addEventListener('change', ev => {
+  const el = ev.target;
+  if (el.matches('input[data-duration]') && el.value) el.value = fmtSeconds(parseDuration(el.value)); // 0:90 → 1:30
+  run(currentView().change, el, ev);
+});
 app.addEventListener('submit', ev => {
   ev.preventDefault();
   run(currentView().submit, ev.target, ev);

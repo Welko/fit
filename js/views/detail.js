@@ -16,13 +16,13 @@ import { backTo, go } from '../router.js';
 const quote = note => (note ? `<div class="small mute quote">“${esc(note)}”</div>` : '');
 
 function breakLine(item) {
-  const length = item.breakSeconds === null ? 'running' : `${Math.round(item.breakSeconds / 60)} min`;
+  const length = item.breakSeconds === null ? 'running' : fmtSeconds(item.breakSeconds);
   return `<div class="detail-ex brk-line mute small">${icon('pause', 14)} Break · ${length}${item.note ? ` · “${esc(item.note)}”` : ''}</div>`;
 }
 
 function exerciseBlock(item) {
   const exercise = exerciseById(item.exerciseId);
-  const unit = exercise.measure === 'time' ? '' : 'reps'; // times read "1m30s" on their own
+  const unit = exercise.measure === 'time' ? '' : 'reps'; // times read "1:30" on their own
   const logged = loggedSets(item);
   const rows = filledRows(item);
   const numbers = setNumbers(rows);

@@ -12,7 +12,7 @@ export function shareDate(ms) {
   return `${DAYS[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()} ${d.getFullYear()}`;
 }
 
-/** "10x 20kg", "45s", "1m 30s 10kg" */
+/** "10x 20kg", "0:45", "1:30 10kg" */
 export function fmtSet(set, measure) {
   const value = measure === 'time' ? fmtSeconds(set.value) : `${set.value}x`;
   return set.weight === null ? value : `${value} ${set.weight}kg`;
@@ -30,7 +30,7 @@ export function setLines(item) {
   return lines;
 }
 
-export const breakText = item => `${Math.round(item.breakSeconds / 60)}min break`;
+export const breakText = item => `${fmtSeconds(item.breakSeconds)} break`;
 
 export function trainingText(training) {
   const blocks = [`Training on ${shareDate(training.start)}`];

@@ -78,8 +78,8 @@
 .viewer img { width: min(100vw, 100dvh); height: auto; max-height: 100dvh; object-fit: contain; transform-origin: center; will-change: transform; -webkit-touch-callout: none; }
 .vclose { position: fixed; top: calc(12px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right)); z-index: 51; display: grid; place-items: center; width: 48px; height: 48px; border: 2px solid rgb(255 255 255 / .9); border-radius: 50%; background: rgb(0 0 0 / .6); color: #fff; box-shadow: 0 0 0 2px rgb(0 0 0 / .35), 0 2px 10px rgb(0 0 0 / .4); }
 
-/* Number dial (ui/dial.js): drag up or down from a field */
-input[data-dial] { touch-action: none; }
+/* Number dial (ui/dial.js): hold a field, then drag up or down */
+input[data-dial] { -webkit-touch-callout: none; }
 .dial { position: fixed; z-index: 45; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--card);
   box-shadow: 0 8px 28px rgb(0 0 0 / .28); pointer-events: none; }
 .dial-list { will-change: transform; }

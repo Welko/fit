@@ -1,7 +1,7 @@
 import { esc } from '../dom.js';
 import { firstChars } from '../text.js';
 import { icon } from '../icons.js';
-import { initials, parseNumber } from '../format.js';
+import { fmtSeconds, initials, parseDuration, parseNumber } from '../format.js';
 import { state, exerciseById, planById } from '../data/state.js';
 import { deletePlan, planToJson, savePlan } from '../data/plans.js';
 import { categoryChip, planThumb, thumb, topBar } from '../ui/parts.js';
@@ -37,12 +37,14 @@ export function enter() {
   draft = null;
 }
 
-const numberField = (k, name, label, value) => `<label>${label}
-  <input inputmode="${name === 'weight' ? 'decimal' : 'numeric'}" data-k="${k}" data-field="${name}" value="${value ?? ''}"></label>`;
+const numberField = (k, name, label, value, time = false) => `<label>${label}
+  <input inputmode="${name === 'weight' ? 'decimal' : 'numeric'}" data-k="${k}" data-field="${name}"${time ? ' data-duration' : ''}
+    value="${value == null ? '' : time ? fmtSeconds(value) : value}"></label>`;
 
 function itemRow(item, k, count) {
   const exercise = exerciseById(item.exerciseId);
-  const unit = exercise.measure === 'time' ? 'Seconds' : 'Reps';
+  const time = exercise.measure === 'time';
+  const unit = time ? 'Time' : 'Reps';
   return `<div class="pitem">
     <div class="ex-h">${thumb(exercise)}<div class="meta"><div class="name">${esc(exercise.name)}</div>${categoryChip(exercise.categoryId)}</div>
       <button class="ic" data-act="move" data-k="${k}" data-by="-1" aria-label="Move up" ${k === 0 ? 'disabled' : ''}>${icon('up')}</button>
@@ -52,8 +54,8 @@ function itemRow(item, k, count) {
     <div class="tgt">
       ${numberField(k, 'sets', 'Sets', item.sets)}
       ${numberField(k, 'setsMax', 'to', item.setsMax)}
-      ${numberField(k, 'min', unit, item.min)}
-      ${numberField(k, 'max', 'to', item.max)}
+      ${numberField(k, 'min', unit, item.min, time)}
+      ${numberField(k, 'max', 'to', item.max, time)}
       ${numberField(k, 'weight', 'kg', item.weight)}
     </div>
     <textarea class="note grow" rows="1" data-k="${k}" data-field="itemNote" placeholder="Note, e.g. per arm, alternate with next" maxlength="200">${esc(item.note ?? '')}</textarea>
@@ -105,7 +107,7 @@ export function input(el) {
   } else if (field === 'itemNote') {
     draft.items[Number(el.dataset.k)].note = el.value;
   } else if (['sets', 'setsMax', 'min', 'max', 'weight'].includes(field)) {
-    const n = parseNumber(el.value);
+    const n = 'duration' in el.dataset ? parseDuration(el.value) : parseNumber(el.value);
     draft.items[Number(el.dataset.k)][field] = n === null ? null : field === 'weight' ? n : Math.round(n);
   }
 }

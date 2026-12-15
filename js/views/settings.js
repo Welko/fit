@@ -53,11 +53,7 @@ export function render() {
         <input inputmode="numeric" data-goal="${c.id}" value="${state.goals[c.id] ?? ''}" placeholder="–" aria-label="${esc(c.name)} sets per week">
         <span class="u">sets</span></label>`).join('')}
     </section>
-    <section class="card stepset">
-      <label class="goalrow"><span>Weight step on the watch</span>
-        <input inputmode="decimal" data-step value="${fmtKg(state.profile.weightStep)}" aria-label="Weight step in kg">
-        <span class="u">kg</span></label>
-    </section>
+    ${watchSection()}
     ${issuesButton()}
     <button class="btn wide reload" data-act="connectAi">Connect an AI app</button>
     ${connectedApps()}
@@ -66,6 +62,16 @@ export function render() {
       <span class="who"><span class="small mute">Logged in as</span><br>${esc(state.user.email)}</span>
       <button class="btn" data-act="logOut">Log out</button>
     </div>`;
+}
+
+/** Watch settings: only for people with a watch connected (none can be yet: the watch app comes later). */
+function watchSection() {
+  if (!state.profile.hasWatch) return '';
+  return `<section class="card stepset">
+      <label class="goalrow"><span>Weight step on the watch</span>
+        <input inputmode="decimal" data-step value="${fmtKg(state.profile.weightStep)}" aria-label="Weight step in kg">
+        <span class="u">kg</span></label>
+    </section>`;
 }
 
 /** Only when there is an issue; a warning while any is unresolved. */

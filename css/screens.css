@@ -262,4 +262,5 @@ textarea.note { display: block; width: 100%; margin-top: 10px; padding: 8px 10px
 .iss .res input { width: 20px; height: 20px; padding: 0; accent-color: var(--ink); }
 .iss.done { opacity: .65; }
 .iss.done .res { margin-top: 4px; }
+.stepset { margin-top: 12px; }
 .stepset .goalrow { border-top: 0; min-height: 40px; }

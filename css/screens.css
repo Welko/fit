@@ -98,7 +98,7 @@ a.hday:hover { background: var(--field); }
 .brk { margin-bottom: 10px; padding: 12px; border: 1.5px dashed var(--line); border-radius: 18px; }
 .brk .ex-h > svg { margin: 0 12px 0 10px; }
 .brk .num { font-size: 28px; }
-.brmin { width: 72px; padding: 6px 10px; font: 600 22px var(--cond); text-align: right; }
+.brmin { width: 96px; padding: 6px 10px; font: 600 22px var(--cond); text-align: right; }
 .dock { position: fixed; bottom: var(--nav); left: 50%; z-index: 4; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; width: 100%; max-width: 480px; padding: 12px 16px; background: linear-gradient(transparent, var(--bg) 30%); transform: translateX(-50%); }
 .dock.two { grid-template-columns: 2fr 1fr; }
 .dock .btn { min-height: 52px; border: 1px solid var(--line); background: var(--card); }

@@ -1,0 +1,217 @@
+import Toybox.Graphics;
+import Toybox.Lang;
+import Toybox.System;
+import Toybox.Timer;
+import Toybox.WatchUi;
+
+// Screens 3, 5 and 6: one exercise at a time, then the end page.
+class TrainingView extends WatchUi.View {
+    var index as Number = 0;  // position in Model.entries(); == size() is the end page
+    var targets as Array = [];
+    var timer as Timer.Timer or Null;
+
+    function initialize() {
+        View.initialize();
+    }
+
+    function onShow() as Void {
+        timer = new Timer.Timer();
+        timer.start(method(:tick), 1000, true);
+    }
+
+    function onHide() as Void {
+        if (timer != null) { timer.stop(); timer = null; }
+    }
+
+    function tick() as Void {
+        WatchUi.requestUpdate();
+    }
+
+    function count() as Number {
+        return Model.entries().size();
+    }
+
+    function move(by as Number) as Void {
+        var n = index + by;
+        if (n < 0 || n > count()) { return; }
+        index = n;
+        WatchUi.requestUpdate();
+    }
+
+    function showEnd() as Void {
+        index = count();
+        WatchUi.requestUpdate();
+    }
+
+    function entry() as Dictionary or Null {
+        var list = Model.entries();
+        return index < list.size() ? list[index] : null;
+    }
+
+    function onUpdate(dc as Graphics.Dc) as Void {
+        var w = dc.getWidth(), h = dc.getHeight();
+        var at = Model.now();
+        var list = Model.entries();
+        if (index > list.size()) { index = list.size(); }
+        Ui.clear(dc);
+        targets = [];
+
+        var clock = Fmt.clock(at - Model.training["start"]);
+        var top = index < list.size() ? clock + " · " + (index + 1) + " / " + list.size() : clock;
+        Ui.text(dc, w / 2, h * 15 / 100, Graphics.FONT_XTINY, Ui.MUTE, top);
+
+        var arrow = w * 6 / 100;
+        if (index > 0) { targets.add(Ui.chevron(dc, :prev, w * 7 / 100, h * 45 / 100, arrow, -1, Graphics.COLOR_WHITE)); }
+        if (index < list.size()) { targets.add(Ui.chevron(dc, :next, w * 93 / 100, h * 45 / 100, arrow, 1, Graphics.COLOR_WHITE)); }
+
+        if (index < list.size()) { drawExercise(dc, list[index]); } else { drawEnd(dc); }
+
+        // Break running: the left button shows its time, the right one ends it.
+        var brk = Model.runningBreak();
+        var bw = w * 34 / 100, bh = h * 13 / 100, y = h * 76 / 100;
+        var lx = w / 2 - bw / 2 - w / 80, rx = w / 2 + bw / 2 + w / 80;
+        if (brk != null) {
+            dc.setColor(Ui.LIVE, Graphics.COLOR_TRANSPARENT);
+            dc.setPenWidth(3);
+            dc.drawRoundedRectangle(lx - bw / 2, y - bh / 2, bw, bh, bh / 2);
+            dc.setPenWidth(1);
+            Ui.text(dc, lx, y, Graphics.FONT_SMALL, Ui.LIVE, Fmt.minutes(at - brk["breakStartedAt"]));
+            targets.add(Ui.pill(dc, :brk, rx, y, bw, bh, Ui.LIVE, Graphics.COLOR_WHITE, "End break"));
+        } else if (index < list.size()) {
+            targets.add(Ui.pill(dc, :main, lx, y, bw, bh, Ui.ACCENT, Graphics.COLOR_WHITE, "Log"));
+            targets.add(Ui.pill(dc, :brk, rx, y, bw, bh, Ui.DARK, Graphics.COLOR_WHITE, "Break"));
+        } else {
+            targets.add(Ui.pill(dc, :main, lx, y, bw, bh, Ui.ACCENT, Graphics.COLOR_WHITE, "Finish"));
+            targets.add(Ui.pill(dc, :brk, rx, y, bw, bh, Ui.DARK, Graphics.COLOR_WHITE, "Break"));
+        }
+    }
+
+    function drawExercise(dc as Graphics.Dc, e as Dictionary) as Void {
+        var w = dc.getWidth(), h = dc.getHeight();
+        var ex = Model.exercise(e["exerciseId"]);
+        var timed = "time".equals(ex["measure"]);
+        Ui.wrappedAbove(dc, w / 2, h * 42 / 100, w * 74 / 100, Graphics.FONT_MEDIUM, Graphics.COLOR_WHITE, ex["name"]);
+        var target = Model.targetFor(e["exerciseId"]);
+        var line = Fmt.target(target, timed);
+        if (!line.equals("")) { Ui.text(dc, w / 2, h * 48 / 100, Graphics.FONT_XTINY, Ui.MUTE, line); }
+
+        // Dots: filled = logged, open = planned, dotted = optional (up to sets_max).
+        var logged = e["item"] != null ? Model.loggedSets(e["item"]).size() : 0;
+        var planned = target != null && target["sets"] != null ? target["sets"] : 0;
+        var most = target != null && target["setsMax"] != null ? target["setsMax"] : planned;
+        var n = logged > most ? logged : most;
+        if (n == 0) { return; }
+        var r = w * 22 / 1000;
+        var gap = r * 7 / 2;
+        if (n * gap > w * 60 / 100) { gap = w * 60 / 100 / n; r = gap * 2 / 7; }
+        var x0 = w / 2 - (n - 1) * gap / 2, y = h * 59 / 100;
+        for (var i = 0; i < n; i++) {
+            var x = x0 + i * gap;
+            if (i < logged) {
+                dc.setColor(Ui.ACCENT, Graphics.COLOR_TRANSPARENT);
+                dc.fillCircle(x, y, r);
+            } else if (i < planned) {
+                dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+                dc.setPenWidth(2);
+                dc.drawCircle(x, y, r);
+                dc.setPenWidth(1);
+            } else {
+                Ui.dottedCircle(dc, x, y, r, Ui.MUTE);
+            }
+        }
+    }
+
+    function drawEnd(dc as Graphics.Dc) as Void {
+        var w = dc.getWidth(), h = dc.getHeight();
+        var s = Model.summary();
+        var ex = s["exercises"], sets = s["sets"];
+        Ui.text(dc, w / 2, h * 31 / 100, Graphics.FONT_MEDIUM, Graphics.COLOR_WHITE, ex + (ex == 1 ? " exercise" : " exercises"));
+        Ui.text(dc, w / 2, h * 44 / 100, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, sets + (sets == 1 ? " set" : " sets"));
+        var kg = (s["volumeG"] as Long) / 1000;
+        Ui.text(dc, w / 2, h * 56 / 100, Graphics.FONT_SMALL, Ui.MUTE, Fmt.thousands(kg) + " kg");
+    }
+}
+
+class TrainingDelegate extends WatchUi.BehaviorDelegate {
+    var view as TrainingView;
+
+    function initialize(view as TrainingView) {
+        BehaviorDelegate.initialize();
+        self.view = view;
+    }
+
+    /** START / Log: log a set, or Finish on the end page. Does nothing while a break runs. */
+    function main() as Void {
+        if (Model.runningBreak() != null) { return; }
+        var e = view.entry();
+        if (e == null) {
+            var cv = new ConfirmView("Finish training?", "", "Finish");
+            WatchUi.pushView(cv, new ConfirmDelegate(cv, :finish, null), WatchUi.SLIDE_LEFT);
+            return;
+        }
+        var lv = new LogView(e);
+        WatchUi.pushView(lv, new LogDelegate(lv), WatchUi.SLIDE_UP);
+    }
+
+    /** BACK: Break, or End break while one runs. */
+    function breakKey() as Void {
+        var at = Model.now();
+        if (Model.runningBreak() != null) { Model.endBreaks(at); } else { Model.takeBreak(at); }
+        WatchUi.requestUpdate();
+    }
+
+    function onKey(evt as WatchUi.KeyEvent) as Boolean {
+        var key = evt.getKey();
+        if (key == WatchUi.KEY_ENTER) { main(); return true; }
+        if (key == WatchUi.KEY_ESC) { breakKey(); return true; }
+        if (key == WatchUi.KEY_UP) { view.move(-1); return true; }
+        if (key == WatchUi.KEY_DOWN) { view.move(1); return true; }
+        return false;
+    }
+
+    function onTap(evt as WatchUi.ClickEvent) as Boolean {
+        var xy = evt.getCoordinates();
+        var id = Ui.hit(view.targets, xy[0], xy[1]);
+        if (id == :main) { main(); }
+        else if (id == :brk) { breakKey(); }
+        else if (id == :prev) { view.move(-1); }
+        else if (id == :next) { view.move(1); }
+        return true;
+    }
+
+    function onSwipe(evt as WatchUi.SwipeEvent) as Boolean {
+        var d = evt.getDirection();
+        if (d == WatchUi.SWIPE_LEFT || d == WatchUi.SWIPE_UP) { view.move(1); return true; }
+        if (d == WatchUi.SWIPE_RIGHT || d == WatchUi.SWIPE_DOWN) { view.move(-1); return true; }
+        return false;
+    }
+
+    function onBack() as Boolean {
+        breakKey();
+        return true;
+    }
+
+    /** Hold UP (hold BACK on two-button watches): Finish, Exit. */
+    function onMenu() as Boolean {
+        var menu = new WatchUi.Menu2({ :title => "Training" });
+        menu.addItem(new WatchUi.MenuItem("Finish", null, :finish, {}));
+        menu.addItem(new WatchUi.MenuItem("Exit", "Keeps running", :exit, {}));
+        WatchUi.pushView(menu, new TrainingMenuDelegate(view), WatchUi.SLIDE_UP);
+        return true;
+    }
+}
+
+class TrainingMenuDelegate extends WatchUi.Menu2InputDelegate {
+    var view as TrainingView;
+
+    function initialize(view as TrainingView) {
+        Menu2InputDelegate.initialize();
+        self.view = view;
+    }
+
+    function onSelect(item as WatchUi.MenuItem) as Void {
+        WatchUi.popView(WatchUi.SLIDE_DOWN);
+        if (item.getId() == :finish) { view.showEnd(); }
+        else { System.exit(); }
+    }
+}

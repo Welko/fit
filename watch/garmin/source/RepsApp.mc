@@ -7,7 +7,19 @@ class RepsApp extends Application.AppBase {
         AppBase.initialize();
     }
 
+    function onStart(state as Dictionary?) as Void {
+        Model.load();
+        Demo.setup();
+    }
+
+    /** The running training if there is one (also after Exit), else the plans. */
     function getInitialView() as [WatchUi.Views] or [WatchUi.Views, WatchUi.InputDelegates] {
-        return [new HelloView()];
+        var scene = Demo.initialView();
+        if (scene != null) { return scene; }
+        if (Model.training != null && Model.training["end"] == null) {
+            var view = new TrainingView();
+            return [view, new TrainingDelegate(view)];
+        }
+        return PlanMenu.create();
     }
 }

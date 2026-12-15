@@ -270,6 +270,8 @@ textarea.note { display: block; width: 100%; margin-top: 10px; padding: 8px 10px
 .stepset { margin-top: 12px; }
 .stepset .small + .goalrow { margin-top: 8px; }
 .stepset .btn.wide { margin-top: 8px; }
+.stepset.oneline { padding-top: 4px; padding-bottom: 4px; }
+.stepset.oneline .goalrow { border-top: 0; }
 
 /* Training: tapping an exercise's photo offers to change the exercise */
 .swap { flex: none; border-radius: 10px; }

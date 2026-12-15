@@ -53,9 +53,7 @@ export function render() {
         <input inputmode="numeric" data-goal="${c.id}" value="${state.goals[c.id] ?? ''}" placeholder="–" aria-label="${esc(c.name)} sets per week">
         <span class="u">sets</span></label>`).join('')}
     </section>
-    <section class="card stepset">
-      <div class="name">Weights</div>
-      <div class="small mute">How much each step of the weight dial adds.</div>
+    <section class="card stepset oneline">
       <label class="goalrow"><span>Weight step</span>
         <input inputmode="decimal" data-step value="${fmtKg(state.profile.weightStep)}" aria-label="Weight step in kg">
         <span class="u">kg</span></label>

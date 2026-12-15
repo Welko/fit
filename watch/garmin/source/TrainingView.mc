@@ -202,29 +202,94 @@ class TrainingDelegate extends WatchUi.BehaviorDelegate {
     }
 }
 
+// Hold UP: Finish (to the end page), Exit (the training keeps running) or Back.
 module TrainingMenu {
-    var trainingView as TrainingView or Null;
-
-    function rows() as Array {
-        return [
-            { "title" => "Finish", "sub" => "Go to the end page", "tileColor" => null },
-            { "title" => "Exit", "sub" => "Training keeps running", "tileColor" => null }
-        ];
-    }
-
     function create(view as TrainingView) as [WatchUi.Views, WatchUi.InputDelegates] {
-        trainingView = view;
-        var lv = new ListView("Training", rows(), new Lang.Method(TrainingMenu, :choose));
-        return [lv, new ListDelegate(lv)];
+        var mv = new TrainingMenuView();
+        return [mv, new TrainingMenuDelegate(mv, view)];
     }
 
     function open(view as TrainingView) as Void {
         var m = create(view);
         WatchUi.pushView(m[0], m[1], WatchUi.SLIDE_UP);
     }
+}
 
-    function choose(i as Number) as Void {
-        WatchUi.popView(WatchUi.SLIDE_DOWN);
-        if (i == 0) { trainingView.showEnd(); } else { System.exit(); }
+class TrainingMenuView extends WatchUi.View {
+    var targets as Array = [];
+    var focus as Number = 2; // 0 Finish, 1 Exit, 2 Back: moved with UP/DOWN, pressed with START
+
+    function initialize() {
+        View.initialize();
+    }
+
+    function onUpdate(dc as Graphics.Dc) as Void {
+        var w = dc.getWidth(), h = dc.getHeight();
+        Ui.clear(dc);
+        var bw = w * 62 / 100, bh = h * 13 / 100;
+        var white = Graphics.COLOR_WHITE;
+        Ui.text(dc, w / 2, h * 17 / 100, Graphics.FONT_SMALL, Ui.MUTE, "Training");
+        targets = [
+            Ui.pill(dc, :finish, w / 2, h * 35 / 100, bw, bh, Ui.ACCENT, white, "Finish"),
+            Ui.pill(dc, :exit, w / 2, h * 52 / 100, bw, bh, Ui.DARK, white, "Exit"),
+            Ui.pill(dc, :back, w / 2, h * 69 / 100, bw, bh, Ui.DARK, white, "Back")
+        ];
+        // On watches with UP/DOWN, an outline shows which button START presses.
+        if ((System.getDeviceSettings().inputButtons & System.BUTTON_INPUT_DOWN) == 0) { return; }
+        var t = targets[focus];
+        var g = w / 70 + 2;
+        dc.setColor(white, Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(3);
+        dc.drawRoundedRectangle(t[1] - g, t[2] - g, t[3] + 2 * g, t[4] + 2 * g, (t[4] + 2 * g) / 2);
+        dc.setPenWidth(1);
+    }
+}
+
+class TrainingMenuDelegate extends WatchUi.BehaviorDelegate {
+    var view as TrainingMenuView;
+    var training as TrainingView;
+
+    function initialize(view as TrainingMenuView, training as TrainingView) {
+        BehaviorDelegate.initialize();
+        self.view = view;
+        self.training = training;
+    }
+
+    function act(id) as Void {
+        if (id == :finish) {
+            WatchUi.popView(WatchUi.SLIDE_DOWN);
+            training.showEnd();
+        } else if (id == :exit) {
+            System.exit();
+        } else if (id == :back) {
+            WatchUi.popView(WatchUi.SLIDE_DOWN);
+        }
+    }
+
+    /** UP/DOWN move the ring, START presses that button, BACK goes back to the training. */
+    function onKey(evt as WatchUi.KeyEvent) as Boolean {
+        var key = evt.getKey();
+        if (key == WatchUi.KEY_ENTER) { act([:finish, :exit, :back][view.focus]); return true; }
+        if (key == WatchUi.KEY_ESC) { act(:back); return true; }
+        if (key == WatchUi.KEY_DOWN) { view.focus = (view.focus + 1) % 3; WatchUi.requestUpdate(); return true; }
+        if (key == WatchUi.KEY_UP) { view.focus = (view.focus + 2) % 3; WatchUi.requestUpdate(); return true; }
+        return true;
+    }
+
+    function onTap(evt as WatchUi.ClickEvent) as Boolean {
+        var xy = evt.getCoordinates();
+        act(Ui.hit(view.targets, xy[0], xy[1]));
+        return true;
+    }
+
+    function onBack() as Boolean {
+        act(:back);
+        return true;
+    }
+
+    /** Holding UP again closes the menu. */
+    function onMenu() as Boolean {
+        act(:back);
+        return true;
     }
 }

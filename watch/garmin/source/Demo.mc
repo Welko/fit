@@ -6,14 +6,13 @@ module Demo {
     const SCENE = 0;
 
     function setup() as Void {
-        Model.categories = { 1 => "#e76f51", 2 => "#2a9d8f", 3 => "#457b9d", 4 => "#e9c46a" };
         Model.exercises = {
-            1 => { "name" => "Bench press", "measure" => "reps", "categoryId" => 1 },
-            2 => { "name" => "Back squat", "measure" => "reps", "categoryId" => 2 },
-            3 => { "name" => "Bent-over barbell row", "measure" => "reps", "categoryId" => 3 },
-            4 => { "name" => "Plank", "measure" => "time", "categoryId" => 4 },
-            5 => { "name" => "Pull-up", "measure" => "reps", "categoryId" => 3 },
-            6 => { "name" => "Overhead press", "measure" => "reps", "categoryId" => 1 }
+            1 => { "name" => "Bench press", "measure" => "reps" },
+            2 => { "name" => "Back squat", "measure" => "reps" },
+            3 => { "name" => "Bent-over barbell row", "measure" => "reps" },
+            4 => { "name" => "Plank", "measure" => "time" },
+            5 => { "name" => "Pull-up", "measure" => "reps" },
+            6 => { "name" => "Overhead press", "measure" => "reps" }
         };
         Model.plans = [
             { "id" => 11, "name" => "Full body A", "abbr" => "A", "color" => "#2a9d8f", "items" => [

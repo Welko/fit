@@ -66,9 +66,14 @@ class TrainingView extends WatchUi.View {
 
         if (index < list.size()) { drawExercise(dc, list[index]); } else { drawEnd(dc); }
 
+        var bw = w * 34 / 100, bh = h * 13 / 100, y = h * 76 / 100;
+        if (index >= list.size()) {
+            // The end page has only Finish.
+            targets.add(Ui.pill(dc, :main, w / 2, y, bw, bh, Ui.ACCENT, Graphics.COLOR_WHITE, "Finish"));
+            return;
+        }
         // Break running: the left button shows its time, the right one ends it.
         var brk = Model.runningBreak();
-        var bw = w * 34 / 100, bh = h * 13 / 100, y = h * 76 / 100;
         var lx = w / 2 - bw / 2 - w / 80, rx = w / 2 + bw / 2 + w / 80;
         if (brk != null) {
             dc.setColor(Ui.LIVE, Graphics.COLOR_TRANSPARENT);
@@ -77,11 +82,8 @@ class TrainingView extends WatchUi.View {
             dc.setPenWidth(1);
             Ui.text(dc, lx, y, Graphics.FONT_SMALL, Ui.LIVE, Fmt.minutes(at - brk["breakStartedAt"]));
             targets.add(Ui.pill(dc, :brk, rx, y, bw, bh, Ui.LIVE, Graphics.COLOR_WHITE, "End break"));
-        } else if (index < list.size()) {
-            targets.add(Ui.pill(dc, :main, lx, y, bw, bh, Ui.ACCENT, Graphics.COLOR_WHITE, "Log"));
-            targets.add(Ui.pill(dc, :brk, rx, y, bw, bh, Ui.DARK, Graphics.COLOR_WHITE, "Break"));
         } else {
-            targets.add(Ui.pill(dc, :main, lx, y, bw, bh, Ui.ACCENT, Graphics.COLOR_WHITE, "Finish"));
+            targets.add(Ui.pill(dc, :main, lx, y, bw, bh, Ui.ACCENT, Graphics.COLOR_WHITE, "Log"));
             targets.add(Ui.pill(dc, :brk, rx, y, bw, bh, Ui.DARK, Graphics.COLOR_WHITE, "Break"));
         }
     }
@@ -142,8 +144,8 @@ class TrainingDelegate extends WatchUi.BehaviorDelegate {
 
     /** START / Log: log a set, or Finish on the end page. Does nothing while a break runs. */
     function main() as Void {
-        if (Model.runningBreak() != null) { return; }
         var e = view.entry();
+        if (e != null && Model.runningBreak() != null) { return; }
         if (e == null) {
             var cv = new ConfirmView("Finish training?", "", "Finish");
             WatchUi.pushView(cv, new ConfirmDelegate(cv, :finish, null), WatchUi.SLIDE_LEFT);
@@ -153,9 +155,10 @@ class TrainingDelegate extends WatchUi.BehaviorDelegate {
         WatchUi.pushView(lv, new LogDelegate(lv), WatchUi.SLIDE_UP);
     }
 
-    /** BACK: Break, or End break while one runs. */
+    /** BACK: Break, or End break while one runs. Finishing ends a running break too. */
     function breakKey() as Void {
         var at = Model.now();
+        if (view.entry() == null && Model.runningBreak() == null) { return; } // no Break on the end page
         if (Model.runningBreak() != null) { Model.endBreaks(at); } else { Model.takeBreak(at); }
         WatchUi.requestUpdate();
     }

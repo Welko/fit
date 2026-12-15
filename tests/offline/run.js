@@ -67,6 +67,18 @@ const sorted = list => [...list].map(x => JSON.stringify(x)).sort();
 // Tests
 // ---------------------------------------------------------------------------
 
+test('every screen opens', async h => {
+  await h.open();
+  const routes = ['#/', '#/progress', '#/exercises', '#/exercises/1', '#/exercises/new', '#/progress/1', '#/plans', '#/plans/1', '#/plans/new',
+    '#/settings', '#/training', `#/trainings/${h.fake.trainings()[0].id}`, `#/training/${h.fake.trainings()[0].id}`];
+  for (const route of routes) {
+    await h.page.goto(h.url + route);
+    await h.page.waitForTimeout(150);
+    const text = await h.page.textContent('#app');
+    assert.ok(text.trim().length > 20 && !/not available|not found|Could not load/i.test(text), `${route} shows something`);
+  }
+}, { fake: { trainings: 3 } });
+
 test('a training with a connection', async h => {
   await h.open();
   await startTraining(h);

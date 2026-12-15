@@ -12,7 +12,7 @@ export function listen(userId) {
   channel = db.channel(`trainings-${userId}`)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'trainings', filter: `user_id=eq.${userId}` },
       ({ new: row }) => {
-        if (row?.client_id) revised(row.client_id, row.revision ?? 0);
+        if (row?.client_id) revised(row.client_id, row.revision ?? 0, row);
       })
     .subscribe(status => {
       if (status === 'SUBSCRIBED') checkRunning(); // catch up on what happened while not listening
@@ -28,7 +28,7 @@ export function stop() {
 export async function checkRunning() {
   try {
     const rows = must(await db.from('trainings').select('client_id, revision').is('ended_at', null).eq('archived', false));
-    for (const row of rows) revised(row.client_id, row.revision);
+    for (const row of rows) revised(row.client_id, row.revision, { ended_at: null });
   } catch (error) {
     console.warn(error); // offline: the next check catches up
   }

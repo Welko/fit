@@ -3,7 +3,7 @@
 export const EXERCISE_COLUMNS = 'id, name, category_id, measure, image_path, archived';
 export const ITEM_COLUMNS = 'id, client_id, position, kind, exercise_id, break_seconds, break_started_at, started_at, ended_at, note';
 export const SET_COLUMNS = 'id, client_id, position, value, weight_kg, continues, is_break';
-export const TRAINING_COLUMNS = `id, client_id, revision, started_at, ended_at, note, plan_id, training_items(${ITEM_COLUMNS}, sets(${SET_COLUMNS}))`;
+export const TRAINING_COLUMNS = `id, client_id, revision, archived, started_at, ended_at, note, plan_id, training_items(${ITEM_COLUMNS}, sets(${SET_COLUMNS}))`;
 export const PLAN_ITEM_COLUMNS = 'id, position, exercise_id, sets, sets_max, value_min, value_max, weight_kg, note';
 export const PLAN_COLUMNS = `id, name, abbr, color, note, plan_items(${PLAN_ITEM_COLUMNS})`;
 
@@ -55,7 +55,7 @@ export const toTraining = row => ({
   id: row.id,
   clientId: row.client_id,
   revision: row.revision ?? 0, // goes up with every save (0019); a newer one means: reload
-  archived: false,
+  archived: Boolean(row.archived),
   start: toMs(row.started_at),
   end: toMs(row.ended_at),
   note: row.note,

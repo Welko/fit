@@ -10,7 +10,7 @@ import { onRemote, syncAll } from './data/sync.js';
 import { checkRunning, listen, stop } from './data/live.js';
 import { loadIssues } from './data/issues.js';
 import { tickTimers } from './ui/parts.js';
-import { toastError } from './ui/toast.js';
+import { toast, toastError } from './ui/toast.js';
 import { fit } from './ui/grow.js';
 import './ui/viewer.js';
 
@@ -95,9 +95,17 @@ function refreshSoon() {
 // Changes made elsewhere (the watch, another phone).
 onRemote(kind => {
   if (!state.user) return;
-  if (kind === 'new') loadAll().then(refreshSoon, console.warn); // e.g. a training started on the watch
-  else if (kind === 'issues') loadIssues().then(refreshSoon, console.warn);
-  else refreshSoon();
+  if (kind === 'new' || kind === 'loaded') {
+    loadAll().then(() => {
+      if (kind === 'new') toast('A training was started on another device.');
+      refreshSoon();
+    }, console.warn);
+  } else if (kind === 'issues') loadIssues().then(refreshSoon, console.warn);
+  else {
+    if (kind === 'discarded') toast('This training was discarded on another device.');
+    if (kind === 'finished') toast('This training was finished on another device.');
+    refreshSoon();
+  }
 });
 
 // Supabase advises not to call it from inside this callback, hence setTimeout.

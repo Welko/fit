@@ -238,22 +238,39 @@ export async function pull(training) {
     if (fresh) m.pull = true;
     return;
   }
+  const wasRunning = training.end === null;
   replace(training, fresh, m);
-  if (training.end === null && !training.archived) save(training);
-  notify('training', training);
+  if (training.archived) {
+    // Discarded on another device: off the screen here too.
+    state.trainings = state.trainings.filter(t => t !== training);
+    pending.delete(training);
+    deleteTraining(training.clientId).catch(console.warn);
+    notify('discarded', training);
+    return;
+  }
+  if (training.end === null) save(training);
+  notify(wasRunning && training.end !== null ? 'finished' : 'training', training);
 }
 
-/** The server says a training is now at `revision`. */
-export function revised(clientId, revision) {
+/**
+ * The server says a training is now at `revision`. `row` (from Realtime) tells
+ * whether it is running or archived, for one this phone does not show yet.
+ */
+export function revised(clientId, revision, row = {}) {
   const training = state.trainings.find(t => t.clientId === clientId);
   if (!training) {
-    notify('new', clientId);
+    if (row.archived) return; // e.g. the one this phone just discarded
+    notify(row.ended_at === null ? 'new' : 'loaded', clientId); // started elsewhere, or logged by an AI app
     return;
   }
   if (revision > metaOf(training).revision) pull(training);
 }
 
-/** Calls fn(kind, detail) when something changed elsewhere: 'training', 'new' (a training not shown yet) or 'issues'. */
+/**
+ * Calls fn(kind, detail) when something changed elsewhere: 'training' (reloaded),
+ * 'finished' or 'discarded' (on another device), 'new' (a training started
+ * elsewhere), 'loaded' (another one to show) or 'issues'.
+ */
 export function onRemote(fn) {
   listeners.add(fn);
 }

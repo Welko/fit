@@ -40,7 +40,7 @@ const trainingOf = item => state.trainings.find(t => t.items.includes(item));
 
 /** Starts a training at once, also without a connection. */
 export function startTraining() {
-  const training = { id: null, clientId: newId(), start: Date.now(), end: null, note: null, planId: null, archived: false, items: [] };
+  const training = { id: null, clientId: newId(), revision: 0, start: Date.now(), end: null, note: null, planId: null, archived: false, items: [] };
   state.trainings = [training, ...state.trainings];
   changed(training);
   return training;
@@ -90,7 +90,7 @@ export function archiveTraining(training) {
 /** Adds an item at the end, or at index `at`. */
 function addItem(training, fields, at = training.items.length) {
   const item = {
-    id: null, position: nextPosition(training.items), kind: 'exercise', exerciseId: null, breakSeconds: null,
+    id: null, clientId: newId(), position: nextPosition(training.items), kind: 'exercise', exerciseId: null, breakSeconds: null,
     breakStartedAt: null, start: null, end: null, note: null, sets: [], ...fields,
   };
   training.items.splice(at, 0, item);
@@ -155,7 +155,7 @@ export function takeBreakAsRest(training, item, set) {
   const brk = training.items[k + 1];
   if (brk?.kind !== 'break' || k + 2 !== training.items.length || brk.note || !loggedSets(item).some(s => s !== set)) return false;
   const seconds = isRunningBreak(brk) ? Math.round((Date.now() - brk.breakStartedAt) / 1000) : brk.breakSeconds;
-  const row = { id: null, position: 0, value: seconds, weight: null, continues: false, isBreak: true };
+  const row = { id: null, clientId: newId(), position: 0, value: seconds, weight: null, continues: false, isBreak: true };
   item.sets.splice(item.sets.indexOf(set), 0, row);
   Object.assign(set, { fromBreak: brk, breakRow: row }); // put back if this new set is emptied again
   training.items.splice(k + 1, 1);
@@ -197,7 +197,7 @@ export function removeItem(training, item) {
 // Sets. Rows without reps or seconds are not sent to the server.
 
 export function addSet(item) {
-  const set = { id: null, position: nextPosition(item.sets), value: null, weight: null, continues: false, isBreak: false };
+  const set = { id: null, clientId: newId(), position: nextPosition(item.sets), value: null, weight: null, continues: false, isBreak: false };
   item.sets.push(set);
   return set;
 }

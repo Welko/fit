@@ -19,6 +19,7 @@ const PATHS = {
   today: '<path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"/><circle cx="12" cy="15" r="1.6" fill="currentColor"/>',
   play: '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>',
   share: '<path d="M12 15V3M7 8l5-5 5 5M5 13v7h14v-7"/>',
+  warn: '<path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4M12 17.3v.01"/>',
 };
 
 export function icon(name, size = 22, className = '') {

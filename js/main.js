@@ -6,7 +6,9 @@ import { flushSaves } from './data/queue.js';
 import { currentView, go, refresh } from './router.js';
 import { currentTraining } from './data/state.js';
 import { startTraining } from './data/trainings.js';
-import { syncAll } from './data/sync.js';
+import { onRemote, syncAll } from './data/sync.js';
+import { checkRunning, listen, stop } from './data/live.js';
+import { loadIssues } from './data/issues.js';
 import { tickTimers } from './ui/parts.js';
 import { toastError } from './ui/toast.js';
 import { fit } from './ui/grow.js';
@@ -76,9 +78,27 @@ async function onSession(session) {
   started = true;
   resetState();
   state.user = user;
-  if (user) await load();
-  else refresh();
+  stop();
+  if (user) {
+    await load();
+    listen(user.id);
+  } else refresh();
 }
+
+/** Re-renders, but not while typing (it would close the keyboard): then once typing ends. */
+function refreshSoon() {
+  const typing = document.activeElement?.matches('input, textarea');
+  if (!typing) refresh();
+  else document.activeElement.addEventListener('blur', () => setTimeout(refreshSoon, 0), { once: true });
+}
+
+// Changes made elsewhere (the watch, another phone).
+onRemote(kind => {
+  if (!state.user) return;
+  if (kind === 'new') loadAll().then(refreshSoon, console.warn); // e.g. a training started on the watch
+  else if (kind === 'issues') loadIssues().then(refreshSoon, console.warn);
+  else refreshSoon();
+});
 
 // Supabase advises not to call it from inside this callback, hence setTimeout.
 db.auth.onAuthStateChange((_event, session) => setTimeout(() => onSession(session), 0));
@@ -93,6 +113,7 @@ document.addEventListener('visibilitychange', async () => {
     return;
   }
   syncAll();
+  if (state.user) checkRunning();
   if (!state.user || Date.now() - hiddenAt < RELOAD_AFTER_MS) return;
   await flushSaves();
   loadAll().then(refresh, console.warn);

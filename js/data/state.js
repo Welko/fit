@@ -4,13 +4,14 @@ export const state = emptyState();
 function emptyState() {
   return {
     user: null,
-    profile: { isAdmin: false },
+    profile: { isAdmin: false, weightStep: 1.25 },
     categories: [],
     exercises: [],
     favourites: new Set(),
     plans: [], // own plans, by name
     goals: {}, // weekly goal in sets, by category id
     trainings: [], // not archived, newest first
+    issues: [], // sync issues (0019): changes the server kept aside, newest first
   };
 }
 

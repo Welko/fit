@@ -242,3 +242,24 @@ textarea.note { display: block; width: 100%; margin-top: 10px; padding: 8px 10px
 .steps li { margin: 6px 0; }
 .sheet .btn.wide + .small, .sheet .small + .btn.wide { margin-top: 12px; }
 .sheet a.btn { display: flex; align-items: center; justify-content: center; text-decoration: none; color: inherit; }
+
+/* Sync issues (0019): warning on Home, button in Settings, the list */
+.wwarn { display: flex; gap: 12px; align-items: center; width: 100%; margin: 4px 0 14px; padding: 12px 14px; border-radius: 14px; text-align: left;
+  color: var(--ink); background: light-dark(#fff4dc, #2e2615); border: 1px solid light-dark(#f0d08c, #5a4718); }
+.wwarn .w, .warnbtn .w { flex: none; color: light-dark(#b97a0c, #e0a53a); }
+.wwarn .t { flex: 1; line-height: 1.25; }
+.wwarn .chv { flex: none; color: var(--mute); }
+.btn.wide.warnbtn { display: flex; align-items: center; justify-content: center; gap: 8px;
+  background: light-dark(#fff4dc, #2e2615); border-color: light-dark(#f0d08c, #5a4718); }
+.cnt { font: 600 14px/20px var(--cond); padding: 0 7px; border-radius: 10px; background: light-dark(#b97a0c, #e0a53a); color: light-dark(#fff, #111); }
+.sheet .intro { margin: -6px 0 12px; }
+.iss { margin-bottom: 10px; padding: 12px 14px; border-radius: 14px; background: var(--card); }
+.iss .h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.iss .why { margin: 2px 0 6px; }
+.iss .rows { font-size: 14px; line-height: 1.5; }
+.iss .rows div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-top: 1px solid var(--line); }
+.iss .res { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 15px; }
+.iss .res input { width: 20px; height: 20px; padding: 0; accent-color: var(--ink); }
+.iss.done { opacity: .65; }
+.iss.done .res { margin-top: 4px; }
+.stepset .goalrow { border-top: 0; min-height: 40px; }

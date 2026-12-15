@@ -280,7 +280,7 @@ function checkTimes(start: Date, end: Date) {
   if (end.getTime() > Date.now() + 15 * 60_000) throw new UserError('ended_at is in the future.');
 }
 
-/** Items as save_training stores them. */
+/** Items to add: { kind, exercise_id, break_seconds, note, sets: [row fields] }. */
 function trainingItems(cat: Catalog, items: ItemArg[]) {
   const out = items.map(item => {
     if (item.exercise === undefined) {
@@ -298,13 +298,36 @@ function trainingItems(cat: Catalog, items: ItemArg[]) {
   return out;
 }
 
-/** A stored training's items, unchanged, as save_training takes them. */
-const storedItems = (t: Row) => [...(t.training_items ?? [])].sort((a, b) => a.position - b.position).map((i: Row) => ({
-  kind: i.kind, exercise_id: i.exercise_id, break_seconds: i.break_seconds, break_started_at: i.break_started_at,
-  started_at: i.started_at, ended_at: i.ended_at, note: i.note,
-  sets: [...(i.sets ?? [])].sort((a, b) => a.position - b.position)
-    .map((s: Row) => ({ value: s.value, weight_kg: s.weight_kg, continues: s.continues, is_break: s.is_break })),
-}));
+/**
+ * A batch for sync_training() (0019): the training fields that change (with
+ * their values before), the stored rows removed (with their values, so a change
+ * made meanwhile in the app is kept as an issue) and the new rows.
+ */
+function syncBatch(clientId: string, set: Row, before: Row | null, removed: Row | null, items: Row[] | null) {
+  const pick = (row: Row, keys: string[]) => Object.fromEntries(keys.map(k => [k, row[k] ?? null]));
+  const was = before ? pick(before, Object.keys(set)) : undefined;
+  const batch: Row = {
+    v: 1, batch_id: crypto.randomUUID(), source: 'ai',
+    training: { client_id: clientId, at: new Date().toISOString(), set, ...(was ? { was } : {}) },
+    items: [] as Row[], sets: [] as Row[], deleted: [] as Row[],
+  };
+  const old = (removed?.training_items ?? []) as Row[];
+  for (const i of old) for (const s of i.sets ?? []) {
+    batch.deleted.push({ client_id: s.client_id, was: pick(s, ['position', 'value', 'weight_kg', 'continues', 'is_break']) });
+  }
+  for (const i of old) {
+    batch.deleted.push({ client_id: i.client_id, was: pick(i, ['position', 'kind', 'exercise_id', 'break_seconds', 'started_at', 'ended_at', 'note']) });
+  }
+  (items ?? []).forEach((item, k) => {
+    const id = crypto.randomUUID();
+    const fields: Row = item.kind === 'break'
+      ? { position: k + 1, kind: 'break', break_seconds: item.break_seconds }
+      : { position: k + 1, kind: 'exercise', exercise_id: item.exercise_id, note: item.note };
+    batch.items.push({ client_id: id, set: fields });
+    (item.sets as Row[]).forEach((s, j) => batch.sets.push({ client_id: crypto.randomUUID(), item: id, set: { position: j + 1, ...s } }));
+  });
+  return batch;
+}
 
 function findPlan(plans: Map<number, string>, name: string): number {
   const id = [...plans].find(([, n]) => norm(n) === norm(name))?.[0];
@@ -323,7 +346,7 @@ function planItems(cat: Catalog, exercises: PlanItemArg[]) {
   });
 }
 
-const TRAINING_SELECT = `id, client_id, started_at, ended_at, note, plan_id, archived, training_items(${ITEM_COLUMNS}, break_started_at, sets(${SET_COLUMNS}))`;
+const TRAINING_SELECT = `id, client_id, started_at, ended_at, note, plan_id, archived, training_items(client_id, ${ITEM_COLUMNS}, break_started_at, sets(client_id, ${SET_COLUMNS}))`;
 
 /** One of the user's trainings that the AI may change: not archived, finished. */
 async function changeableTraining(db: SupabaseClient, id: number): Promise<Row> {
@@ -448,9 +471,12 @@ export function buildServer(db: SupabaseClient) {
   }));
 
   async function save(doc: Row, cat: Catalog) {
-    const id = must(await db.rpc('save_training', { doc }));
-    const [plans, saved] = await Promise.all([planNames(db), db.from('trainings').select(TRAINING_SELECT).eq('id', id).single().then(must)]);
-    return trainingOut(saved as Row, cat, plans);
+    const answer = must(await db.rpc('sync_training', { doc })) as Row;
+    if (answer.status !== 'saved') throw new UserError('It could not be saved. It was kept as an issue in the app (Settings → Watch data issues).');
+    const [plans, saved] = await Promise.all([planNames(db), db.from('trainings').select(TRAINING_SELECT).eq('id', answer.id).single().then(must)]);
+    const out = trainingOut(saved as Row, cat, plans);
+    if (answer.issues) out.warning = 'Part of it was changed in the app at the same time; the app shows the differences as issues.';
+    return out;
   }
 
   server.registerTool('log_training', {
@@ -471,7 +497,8 @@ export function buildServer(db: SupabaseClient) {
     const cat = await catalog(db);
     const planId = args.plan ? findPlan(await planNames(db), args.plan) : null;
     const items = trainingItems(cat, args.items);
-    return { saved: await save({ client_id: crypto.randomUUID(), started_at: start.toISOString(), ended_at: end.toISOString(), note: args.note ?? null, plan_id: planId, items }, cat) };
+    const set = { started_at: start.toISOString(), ended_at: end.toISOString(), note: args.note ?? null, plan_id: planId };
+    return { saved: await save(syncBatch(crypto.randomUUID(), set, null, null, items), cat) };
   }));
 
   server.registerTool('update_training', {
@@ -493,9 +520,15 @@ export function buildServer(db: SupabaseClient) {
     checkTimes(start, end);
     const cat = await catalog(db);
     const planId = args.plan === undefined ? t.plan_id : args.plan === '' ? null : findPlan(await planNames(db), args.plan);
-    const items = args.items ? trainingItems(cat, args.items) : storedItems(t);
+    const items = args.items ? trainingItems(cat, args.items) : null;
     const note = args.note === undefined ? t.note : args.note || null;
-    return { saved: await save({ client_id: t.client_id, started_at: start.toISOString(), ended_at: end.toISOString(), note, plan_id: planId, items }, cat) };
+    // Only what differs is sent; items, if given, replace the stored ones.
+    const set: Row = {};
+    if (start.getTime() !== new Date(t.started_at).getTime()) set.started_at = start.toISOString();
+    if (end.getTime() !== new Date(t.ended_at).getTime()) set.ended_at = end.toISOString();
+    if (note !== t.note) set.note = note;
+    if (planId !== t.plan_id) set.plan_id = planId;
+    return { saved: await save(syncBatch(t.client_id, set, t, items ? t : null, items), cat) };
   }));
 
   server.registerTool('archive_training', {
@@ -505,7 +538,8 @@ export function buildServer(db: SupabaseClient) {
     annotations: { ...WRITE, destructiveHint: true, idempotentHint: true },
   }, tool(async ({ training_id }: { training_id: number }) => {
     const t = await changeableTraining(db, training_id);
-    must(await db.from('trainings').update({ archived: true }).eq('id', t.id));
+    const answer = must(await db.rpc('sync_training', { doc: syncBatch(t.client_id, { archived: true }, t, null, null) })) as Row;
+    if (answer.status !== 'saved') throw new UserError('It could not be archived. It was kept as an issue in the app.');
     return { archived: { id: t.id, started_at: t.started_at } };
   }));
 

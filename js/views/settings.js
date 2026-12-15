@@ -1,6 +1,12 @@
-import { db } from '../supabase.js';
+import { db, must } from '../supabase.js';
 import { esc } from '../dom.js';
 import { parseNumber } from '../format.js';
+import { icon } from '../icons.js';
+import { roundKg } from '../data/changes.js';
+import { unresolved } from '../data/issues.js';
+import { saveLater } from '../data/queue.js';
+import { openIssues } from '../ui/issues-sheet.js';
+import { toast } from '../ui/toast.js';
 import { state } from '../data/state.js';
 import { setGoal } from '../data/goals.js';
 import { flushSaves } from '../data/queue.js';
@@ -47,6 +53,12 @@ export function render() {
         <input inputmode="numeric" data-goal="${c.id}" value="${state.goals[c.id] ?? ''}" placeholder="–" aria-label="${esc(c.name)} sets per week">
         <span class="u">sets</span></label>`).join('')}
     </section>
+    <section class="card stepset">
+      <label class="goalrow"><span>Weight step on the watch</span>
+        <input inputmode="decimal" data-step value="${fmtKg(state.profile.weightStep)}" aria-label="Weight step in kg">
+        <span class="u">kg</span></label>
+    </section>
+    ${issuesButton()}
     <button class="btn wide reload" data-act="connectAi">Connect an AI app</button>
     ${connectedApps()}
     <button class="btn wide reload" data-act="reload">Reload app</button>
@@ -54,6 +66,30 @@ export function render() {
       <span class="who"><span class="small mute">Logged in as</span><br>${esc(state.user.email)}</span>
       <button class="btn" data-act="logOut">Log out</button>
     </div>`;
+}
+
+/** Only when there is an issue; a warning while any is unresolved. */
+function issuesButton() {
+  if (!state.issues.length) return '';
+  const open = unresolved().length;
+  return open
+    ? `<button class="btn wide reload warnbtn" data-act="issues">${icon('warn', 22, 'w')} Watch data issues <span class="cnt">${open}</span></button>`
+    : '<button class="btn wide reload" data-act="issues">Watch data issues</button>';
+}
+
+const fmtKg = kg => String(Number(kg)).replace('.', (1.5).toLocaleString().charAt(1));
+
+export function change(el) {
+  if (!el.matches('[data-step]')) return;
+  const kg = roundKg(parseNumber(el.value));
+  if (!(kg > 0 && kg <= 20)) {
+    el.value = fmtKg(state.profile.weightStep);
+    toast('The step must be more than 0 and at most 20 kg.');
+    return;
+  }
+  el.value = fmtKg(kg);
+  state.profile.weightStep = kg;
+  saveLater(state.profile, () => db.from('profiles').update({ weight_step: kg }).eq('id', state.user.id).then(must));
 }
 
 export function input(el) {
@@ -83,6 +119,9 @@ function connectSheet() {
 }
 
 export const actions = {
+  issues() {
+    openIssues({ all: true, onClose: () => refresh() });
+  },
   connectAi() {
     connectSheet();
   },

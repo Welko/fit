@@ -3,8 +3,10 @@ import { state } from './state.js';
 import { EXERCISE_COLUMNS, PLAN_COLUMNS, TRAINING_COLUMNS, toCategory, toExercise, toPlan, toTraining } from './rows.js';
 import { signImages } from './images.js';
 import { allTrainings, deleteTraining, getCache, putCache, putTraining } from './local.js';
-import { adopt, busy, sendMark, sentSince } from './sync.js';
+import { adopt, busy, sendMark, sentSince, setFetcher, track } from './sync.js';
 import { restsToRows } from './trainings.js';
+import { diff, snapshot } from './changes.js';
+import { ISSUE_COLUMNS, toIssue } from './issues.js';
 
 async function fetchAll() {
   const results = await Promise.all([
@@ -17,6 +19,8 @@ async function fetchAll() {
     db.from('weekly_goals').select('category_id, sets'),
     // the exercises this user added (who added one is private to them)
     db.rpc('my_exercise_ids').then(result => (result.error ? { data: [] } : result)),
+    db.from('sync_issues').select(ISSUE_COLUMNS).order('created_at', { ascending: false })
+      .then(result => (result.error ? { data: [] } : result)),
   ]);
   return results.map(must);
 }
@@ -44,16 +48,19 @@ export async function loadAll() {
     rows = cached.rows;
     offline = true;
   }
-  const [profile, categories, exercises, favourites, trainings, plans, goals, mine = []] = rows;
+  const [profile, categories, exercises, favourites, trainings, plans, goals, mine = [], issues = []] = rows;
   const mineIds = new Set(mine);
 
-  state.profile = { isAdmin: Boolean(profile.is_admin ?? profile.is_editor) };
+  state.profile = { isAdmin: Boolean(profile.is_admin ?? profile.is_editor), weightStep: Number(profile.weight_step ?? 1.25) };
+  state.issues = issues.map(toIssue);
   state.categories = categories.map(toCategory);
   state.exercises = exercises.map(row => ({ ...toExercise(row), mine: mineIds.has(row.id) }));
   state.favourites = new Set(favourites.map(f => f.exercise_id));
   const keep = new Map(before.filter(t => busyBefore.has(t) || busy(t) || sentSince(t, mark)).map(t => [t.clientId, t]));
+  const loaded = trainings.map(toTraining).filter(t => !keep.has(t.clientId));
+  loaded.forEach(track);
   state.trainings = [
-    ...trainings.map(toTraining).filter(t => !keep.has(t.clientId)),
+    ...loaded,
     ...[...keep.values()].filter(t => !t.archived),
   ];
   state.plans = plans.map(toPlan);
@@ -69,23 +76,34 @@ async function mergeLocal(offline, keep) {
     console.error(error);
     return [];
   });
-  for (const { userId, training: stored, version, synced } of records) {
-    const training = restsToRows(stored);
-    if (userId !== state.user.id || keep.has(training.clientId)) continue; // memory has the newest copy
+  for (const rec of records) {
+    const training = restsToRows(rec.training);
+    if (rec.userId !== state.user.id || keep.has(training.clientId)) continue; // memory has the newest copy
     const i = state.trainings.findIndex(t => t.clientId === training.clientId);
-    const dirty = version > synced;
+    // Changes the server does not have yet: batches waiting, or (app before 0019) an unsent version.
+    const dirty = rec.base === undefined ? rec.version > rec.synced : Boolean(rec.queue?.length) || !sameAsBase(training, rec.base);
     if (dirty || offline || i < 0) {
       // The phone's copy is newer (or the server's is out of reach).
       if (i >= 0) state.trainings.splice(i, 1);
       if (!training.archived && (dirty || offline)) state.trainings.push(training);
-      if (dirty) adopt(training, version, synced);
-      else if (!offline) deleteTraining(training.clientId).catch(console.warn);
+      if (dirty || offline) adopt(training, rec);
+      else deleteTraining(training.clientId).catch(console.warn);
     } else if (state.trainings[i].end !== null) {
       deleteTraining(training.clientId).catch(console.warn); // finished and on the server
     } else {
       // Still running: keep the phone's copy up to date with the server's.
-      putTraining({ userId: state.user.id, training: structuredClone(state.trainings[i]), version: 0, synced: 0 }).catch(console.warn);
+      putTraining({ userId: state.user.id, training: structuredClone(state.trainings[i]), base: snapshot(state.trainings[i]), queue: [], gone: [],
+        revision: state.trainings[i].revision }).catch(console.warn);
     }
   }
   state.trainings.sort((a, b) => b.start - a.start);
 }
+
+const sameAsBase = (training, base) => base !== null && diff(base, snapshot(training)) === null;
+
+/** One training as the server has it now, or null. */
+async function fetchTraining(clientId) {
+  const row = must(await db.from('trainings').select(TRAINING_COLUMNS).eq('client_id', clientId).maybeSingle());
+  return row ? toTraining(row) : null;
+}
+setFetcher(fetchTraining);

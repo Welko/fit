@@ -1,25 +1,37 @@
-// Keeps trainings safe without a connection. Every change is written to the
-// phone first (local.js), then the whole training is sent to the server with
-// save_training(). Failed sends are retried: every 15 s, when the connection
-// returns and when the app comes back to the foreground. A training's copy on
-// the phone is removed once the server has its final version.
+// Keeps trainings safe without a connection, and in step with other devices
+// (a watch) logging into the same training. Every change is written to the
+// phone first (local.js). Then only what changed since the server last
+// confirmed the training is sent, as a batch with its own id, to
+// sync_training() (0019). A batch stays on the phone until the server has
+// answered, and is sent again unchanged until then, so a lost answer never
+// saves anything twice. Retries: every 15 s, when the connection returns and
+// when the app comes back to the foreground. What the server could not save
+// as it was is kept there as an issue (see issues.js), never dropped.
 import { db, must } from '../supabase.js';
 import { state } from './state.js';
 import { deleteTraining, putTraining } from './local.js';
-import { toIso } from './rows.js';
+import { diff, roundKg, snapshot, toBatch } from './changes.js';
 import { toast } from '../ui/toast.js';
 
-const meta = new WeakMap(); // training → { version, synced, timer, running, error }
-const pending = new Set(); // trainings with changes the server does not have yet
+// training → { base, queue, gone, version, running, error, revision, timer, sent, legacy }
+//   base:     snapshot the server has (with the queued batches), null for a new training
+//   queue:    batches built but not yet answered, oldest first
+//   gone:     ids of rows removed in a batch; such an id is never sent again
+//   version:  counts changes, to know whether a reload from the server may replace the training
+const meta = new WeakMap();
+const pending = new Set(); // trainings with changes or batches the server does not have yet
 const RETRY_MS = 15_000;
 let sends = 0; // sends started so far; see sentSince
+const listeners = new Set();
 
 function metaOf(training) {
-  if (!meta.has(training)) meta.set(training, { version: 0, synced: 0, timer: null, running: false, error: null });
+  if (!meta.has(training)) {
+    meta.set(training, { base: undefined, queue: [], gone: [], version: 0, running: false, error: null, revision: training.revision ?? 0, timer: null });
+  }
   return meta.get(training);
 }
 
-/** A random id made on the phone, so a training can be created offline. */
+/** A random id made on the phone, so trainings and their rows can be created offline. */
 export function newId() {
   if (crypto.randomUUID) return crypto.randomUUID();
   const b = crypto.getRandomValues(new Uint8Array(16));
@@ -31,29 +43,77 @@ export function newId() {
 
 const record = training => {
   const m = metaOf(training);
-  return { userId: state.user?.id, training: structuredClone(training), version: m.version, synced: m.synced };
+  return { userId: state.user?.id, training: structuredClone(training), base: m.base, queue: m.queue, gone: m.gone, revision: m.revision };
 };
 
-/** Registers a training restored from the phone with changes still to send. */
-export function adopt(training, version, synced) {
-  Object.assign(metaOf(training), { version, synced });
-  if (version > synced) {
+const save = training => putTraining(record(training)).catch(error => {
+  console.error(error);
+  toast('Could not save on this phone. Keep the app open until it syncs.');
+});
+
+/** A training as loaded from the server: what the phone has is what the server has. */
+export function track(training) {
+  const m = metaOf(training);
+  m.base = snapshot(training);
+  m.revision = training.revision ?? 0;
+}
+
+/**
+ * A training restored from the phone. `rec` is what save() stored; records of
+ * the app before 0019 ({ version, synced }, rows without ids) are sent whole
+ * with save_training() once, then reloaded.
+ */
+export function adopt(training, rec) {
+  const m = metaOf(training);
+  if (rec.base === undefined) {
+    m.legacy = rec.version > rec.synced; // base stays unknown: a later change also goes the old way
+  } else {
+    Object.assign(m, { base: rec.base, queue: rec.queue ?? [], gone: rec.gone ?? [], revision: rec.revision ?? 0 });
+  }
+  if (m.legacy || m.queue.length || diff(m.base, snapshot(withIds(training, m))) !== null) {
     pending.add(training);
     schedule(training, 0);
   }
 }
 
+/** True if the phone has changes or batches for this training that the server may not have. */
+export function dirty(training) {
+  const m = metaOf(training);
+  if (m.legacy || m.queue.length || m.running) return true;
+  return m.base === undefined ? false : diff(m.base, snapshot(withIds(training, m))) !== null;
+}
+
 /** Call after every change to a training: saves it on the phone now and on the server soon. */
 export function changed(training) {
   const m = metaOf(training);
+  if (m.base === undefined) {
+    // Not on the server yet: everything is new. On the server but what it has is unknown
+    // (a copy from the app before 0019): saved whole the old way, then reloaded.
+    if (training.id === null) m.base = null;
+    else m.legacy = true;
+  }
   m.version++;
+  withIds(training, m);
   pending.add(training);
-  putTraining(record(training)).catch(error => {
-    console.error(error);
-    toast('Could not save on this phone. Keep the app open until it syncs.');
-  });
+  save(training);
   schedule(training, 800);
   showStatus();
+}
+
+/**
+ * Gives every row an id. A row whose id was removed on the server, or a set
+ * that moved to another exercise, gets a new one (the old one is never reused).
+ */
+function withIds(training, m) {
+  const gone = new Set(m.gone);
+  for (const item of training.items) {
+    if (!item.clientId || gone.has(item.clientId)) item.clientId = newId();
+    for (const set of item.sets) {
+      const before = m.base?.sets[set.clientId];
+      if (!set.clientId || gone.has(set.clientId) || (before && before.item !== item.clientId)) set.clientId = newId();
+    }
+  }
+  return training;
 }
 
 function schedule(training, delay) {
@@ -62,46 +122,42 @@ function schedule(training, delay) {
   m.timer = setTimeout(() => send(training), delay);
 }
 
-/** The training as save_training() expects it. Empty rows (no reps yet) are left out. */
-function toDoc(t) {
-  return {
-    client_id: t.clientId,
-    started_at: toIso(t.start),
-    ended_at: toIso(t.end),
-    note: t.note?.trim() || null,
-    plan_id: t.planId,
-    archived: Boolean(t.archived),
-    items: t.items.map(i => ({
-      kind: i.kind,
-      exercise_id: i.exerciseId,
-      break_seconds: i.kind === 'break' ? i.breakSeconds : null,
-      break_started_at: i.kind === 'break' ? toIso(i.breakStartedAt) : null,
-      started_at: i.kind === 'exercise' ? toIso(i.start) : null,
-      ended_at: i.kind === 'exercise' ? toIso(i.end) : null,
-      note: i.note?.trim() || null,
-      sets: i.sets.filter(s => s.value !== null).map(s => ({ value: s.value, weight_kg: s.weight, continues: s.continues, is_break: Boolean(s.isBreak) })),
-    })),
-  };
-}
-
 const isNetworkError = error => /fetch|network|load failed|offline/i.test(String(error?.message ?? error));
+
+/** Turns the changes since the last batch into a new batch on the queue (and on the phone). */
+function queueChanges(training, m) {
+  const cur = snapshot(withIds(training, m));
+  const changes = diff(m.base, cur);
+  if (!changes) return;
+  m.queue.push(toBatch(changes, training.clientId, newId(), Date.now()));
+  m.gone = [...new Set([...m.gone, ...changes.deleted.map(d => d.client_id)])];
+  m.base = cur;
+}
 
 async function send(training) {
   const m = metaOf(training);
   clearTimeout(m.timer);
-  if (m.running || m.version === m.synced) return;
+  if (m.running) return;
   m.running = true;
   m.sent = ++sends;
-  const version = m.version;
   try {
-    training.id = must(await db.rpc('save_training', { doc: toDoc(training) }));
-    m.synced = version;
+    if (m.legacy) await sendLegacy(training, m);
+    if (m.base !== undefined) queueChanges(training, m);
+    await save(training);
+    while (m.queue.length) {
+      const answer = must(await db.rpc('sync_training', { doc: m.queue[0] }));
+      m.queue.shift();
+      if (answer.status === 'saved') {
+        training.id = answer.id ?? training.id;
+        m.revision = Math.max(m.revision, answer.revision ?? 0);
+      }
+      if (answer.status === 'parked' || answer.issues > 0) {
+        m.pull = true; // the server kept something as an issue: show what it really has
+        notify('issues');
+      }
+      await save(training);
+    }
     m.error = null;
-    if (m.version === version) pending.delete(training);
-    const current = state.trainings.includes(training);
-    // Done with the phone copy once the server has the final state of a finished training.
-    if (m.version === version && (training.end !== null || training.archived)) await deleteTraining(training.clientId);
-    else if (current || training.archived) await putTraining(record(training));
   } catch (error) {
     if (!isNetworkError(error) && m.error?.message !== error.message) {
       console.error(error);
@@ -111,8 +167,98 @@ async function send(training) {
   } finally {
     m.running = false;
     showStatus();
-    if (m.version > m.synced && !m.error) schedule(training, 0);
+    if (!m.error && !m.legacy) {
+      if (diff(m.base, snapshot(withIds(training, m)))) schedule(training, 0);
+      else finished(training, m);
+    }
   }
+}
+
+/** Everything is on the server: forget the phone's copy of a finished training. */
+function finished(training, m) {
+  pending.delete(training);
+  if (training.end !== null || training.archived) deleteTraining(training.clientId).catch(console.warn);
+  if (m.pull) {
+    m.pull = false;
+    pull(training);
+  }
+}
+
+/** A change saved on the phone by the app before 0019: sent whole, the old way, then reloaded. */
+async function sendLegacy(training, m) {
+  let version;
+  do {
+    version = m.version;
+    training.id = must(await db.rpc('save_training', { doc: legacyDoc(training) }));
+  } while (m.version !== version); // changed meanwhile: save the newer version too
+  const fresh = await fetchTraining(training.clientId);
+  if (!fresh || m.version !== version) return; // try again
+  m.legacy = false;
+  replace(training, fresh, m);
+}
+const legacyDoc = t => ({
+  client_id: t.clientId, started_at: iso(t.start), ended_at: iso(t.end), note: t.note?.trim() || null, plan_id: t.planId,
+  archived: Boolean(t.archived),
+  items: t.items.map(i => ({
+    kind: i.kind, exercise_id: i.exerciseId,
+    break_seconds: i.kind === 'break' ? i.breakSeconds : null, break_started_at: i.kind === 'break' ? iso(i.breakStartedAt) : null,
+    started_at: i.kind === 'exercise' ? iso(i.start) : null, ended_at: i.kind === 'exercise' ? iso(i.end) : null,
+    note: i.note?.trim() || null,
+    sets: i.sets.filter(s => s.value !== null).map(s => ({ value: s.value, weight_kg: roundKg(s.weight), continues: s.continues, is_break: Boolean(s.isBreak) })),
+  })),
+});
+const iso = ms => (ms === null ? null : new Date(ms).toISOString());
+
+// Changes made elsewhere (the watch): the server's revision went up.
+
+let fetchTraining = async () => null; // set by load.js (it knows the columns)
+export function setFetcher(fn) {
+  fetchTraining = fn;
+}
+
+/** Puts the server's copy in place of the phone's, keeping the same object (screens hold it). */
+function replace(training, fresh, m) {
+  for (const key of Object.keys(training)) if (!(key in fresh)) delete training[key];
+  Object.assign(training, fresh);
+  m.base = snapshot(training);
+  m.revision = fresh.revision ?? m.revision;
+  m.queue = [];
+}
+
+/** Reloads a training whose revision on the server is newer, once the phone has nothing left to send. */
+export async function pull(training) {
+  const m = metaOf(training);
+  if (dirty(training)) {
+    m.pull = true; // after the phone's own changes are on the server
+    return;
+  }
+  const version = m.version;
+  const fresh = await fetchTraining(training.clientId).catch(() => null);
+  if (!fresh || m.version !== version || dirty(training)) {
+    if (fresh) m.pull = true;
+    return;
+  }
+  replace(training, fresh, m);
+  if (training.end === null && !training.archived) save(training);
+  notify('training', training);
+}
+
+/** The server says a training is now at `revision`. */
+export function revised(clientId, revision) {
+  const training = state.trainings.find(t => t.clientId === clientId);
+  if (!training) {
+    notify('new', clientId);
+    return;
+  }
+  if (revision > metaOf(training).revision) pull(training);
+}
+
+/** Calls fn(kind, detail) when something changed elsewhere: 'training', 'new' (a training not shown yet) or 'issues'. */
+export function onRemote(fn) {
+  listeners.add(fn);
+}
+function notify(kind, detail) {
+  for (const fn of listeners) fn(kind, detail);
 }
 
 /** Sends everything not yet on the server. */
@@ -123,10 +269,8 @@ export function syncAll() {
   }
 }
 
-export const unsynced = training => metaOf(training).version > metaOf(training).synced;
-
 /** True while the phone has changes the server may not have: unsent, or being sent right now. */
-export const busy = training => unsynced(training) || metaOf(training).running;
+export const busy = training => dirty(training);
 
 /** A mark to pass to sentSince later. */
 export const sendMark = () => sends;
@@ -137,7 +281,7 @@ export const sentSince = (training, mark) => (metaOf(training).sent ?? 0) > mark
 /** "Synced" / "Saved on phone", for the training screen. */
 export function syncLabel(training) {
   const m = metaOf(training);
-  if (m.version === m.synced) return { text: 'Synced', cls: 'ok' };
+  if (!dirty(training)) return { text: 'Synced', cls: 'ok' };
   return { text: m.error && !isNetworkError(m.error) ? 'Saved on phone · sync failed' : 'Saved on phone · syncing', cls: 'wait' };
 }
 

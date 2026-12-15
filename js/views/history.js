@@ -1,11 +1,13 @@
 import { esc } from '../dom.js';
 import { icon } from '../icons.js';
-import { fmtDay } from '../format.js';
+import { fmtDay, plural } from '../format.js';
 import { addDays, isoWeek, monthKey, monthStart, sameDay, startOfWeek, weekDays, weekdayLetter } from '../dates.js';
 import { keyOf, state } from '../data/state.js';
 import { setsByCategory, total } from '../stats.js';
 import { colorVar, legend, topBar } from '../ui/parts.js';
-import { go } from '../router.js';
+import { go, refresh } from '../router.js';
+import { issueLines, unresolved } from '../data/issues.js';
+import { openIssues } from '../ui/issues-sheet.js';
 
 // One page per month. A week spanning two months shows in full under both.
 const MIN_SCALE = 20;
@@ -79,6 +81,7 @@ export function render(param) {
   const title = first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
 
   return `${head}
+    ${issueWarning()}
     <div class="mhead">
       ${monthLink(months[index + 1], 'back', 'Earlier month')}
       <h2>${title}</h2>
@@ -89,7 +92,21 @@ export function render(param) {
     <div class="lfix-space"></div>`;
 }
 
+/** The latest unresolved sync issue, as a warning that opens the list. */
+function issueWarning() {
+  const issue = unresolved()[0];
+  if (!issue) return '';
+  const n = issueLines(issue).lines.length;
+  const what = n ? `${plural(n, 'set')} need${n === 1 ? 's' : ''} adding by hand` : 'needs a look';
+  return `<button class="wwarn" data-act="issues">${icon('warn', 24, 'w')}
+    <span class="t"><span class="name">Watch data not saved</span><br><span class="mute small">${fmtDay(issue.start ?? issue.created)} · ${what}</span></span>
+    ${icon('chev', 20, 'chv')}</button>`;
+}
+
 export const actions = {
+  issues() {
+    openIssues({ all: false, onClose: () => refresh() });
+  },
   /** Shows the current month and scrolls to today. */
   today() {
     const key = monthKey(new Date());

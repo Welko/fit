@@ -3,7 +3,7 @@ import { firstChars } from '../text.js';
 import { icon } from '../icons.js';
 import { fmtSeconds, initials, parseDuration, parseNumber } from '../format.js';
 import { state, exerciseById, planById } from '../data/state.js';
-import { deletePlan, planToJson, savePlan } from '../data/plans.js';
+import { deletePlan, planProblem, planToJson, savePlan } from '../data/plans.js';
 import { categoryChip, planThumb, thumb, topBar } from '../ui/parts.js';
 import { pickExercise } from '../ui/exercise-grid.js';
 import { confirmDialog, openSheet } from '../ui/dialog.js';
@@ -151,12 +151,8 @@ export const actions = {
   },
   async save() {
     const name = draft.name.trim();
-    if (!name) return toast('Give the plan a name.');
-    if (!draft.abbr.trim()) return toast('Give the plan an icon text.');
-    const bad = draft.items.find(i => i.min !== null && i.max !== null && i.max < i.min);
-    if (bad) return toast(`${exerciseById(bad.exerciseId).name}: “to” is smaller than “from”.`);
-    const badSets = draft.items.find(i => i.sets !== null && i.setsMax != null && i.setsMax < i.sets);
-    if (badSets) return toast(`${exerciseById(badSets.exerciseId).name}: sets “to” is smaller than sets.`);
+    const problem = planProblem(draft);
+    if (problem) return toast(problem);
     savePlan({ ...draft, name, abbr: draft.abbr.trim() });
     draft = null;
     go('#/plans');

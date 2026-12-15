@@ -2,7 +2,7 @@ import { esc } from '../dom.js';
 import { icon } from '../icons.js';
 import { plural } from '../format.js';
 import { state } from '../data/state.js';
-import { planFromJson, savePlan } from '../data/plans.js';
+import { planFromJson, planProblem, savePlan } from '../data/plans.js';
 import { planThumb, topBar } from '../ui/parts.js';
 import { toast } from '../ui/toast.js';
 import { go } from '../router.js';
@@ -28,6 +28,11 @@ export async function change(el) {
   } catch (error) {
     el.value = '';
     return toast(error instanceof SyntaxError ? 'This is not a Reps plan file.' : error.message);
+  }
+  const problem = planProblem(draft);
+  if (problem) {
+    el.value = '';
+    return toast(problem);
   }
   const plan = savePlan(draft);
   toast(`Imported “${plan.name}”`);

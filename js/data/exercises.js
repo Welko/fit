@@ -55,7 +55,7 @@ defineKind('exercise.save', {
 defineKind('exercise.image', {
   apply(p, op) {
     const exercise = exerciseById(p.exerciseId);
-    if (exercise) exercise.imagePath = showLocalImage(`local:${op.seq}`, p.bytes);
+    if (exercise) exercise.imagePath = showLocalImage(p.uploaded ? p.path : `local:${op.seq}`, p.bytes);
   },
   refs: p => [p.exerciseId],
   async send(p, op) {
@@ -63,6 +63,7 @@ defineKind('exercise.image', {
     const { error } = await db.storage.from(BUCKET).upload(path, new Blob([p.bytes], { type: 'image/jpeg' }), { contentType: 'image/jpeg' });
     if (error && !/exist|duplicate/i.test(error.message) && String(error.statusCode) !== '409') throw error;
     await call(db.from('exercises').update({ image_path: path }).eq('id', p.exerciseId).select('id').single());
+    Object.assign(p, { path, uploaded: true });
     const exercise = exerciseById(p.exerciseId);
     if (exercise) exercise.imagePath = showLocalImage(path, p.bytes); // no need to download what this phone has
   },

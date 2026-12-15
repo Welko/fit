@@ -64,7 +64,13 @@ Supabase that can be offline, hang, lose answers or refuse. It needs Playwright
 cd tests/offline && npm install && node run.js   # or: node run.js "flaky"
 ```
 
-It ends with `ALL OFFLINE TESTS PASSED`.
+It ends with `ALL OFFLINE TESTS PASSED`. Two extra checks:
+
+- `REPLAY=1`: everything each test sent is sent again, as the same user, to a
+  local Postgres with all migrations (RLS, `sync_training()`, `save_plan()`,
+  the checks); the real database must end up like the fake (`replay.js`).
+- `OLD_APP=<checkout of the previous version>`: that version must still open,
+  show and send what this one left on the phone (going back stays possible).
 
 ## Auth
 

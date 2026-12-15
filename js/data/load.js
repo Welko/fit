@@ -7,12 +7,12 @@ import { call, db } from '../supabase.js';
 import { state } from './state.js';
 import { EXERCISE_COLUMNS, PLAN_COLUMNS, TRAINING_COLUMNS, toCategory, toExercise, toPlan, toTraining } from './rows.js';
 import { signImages } from './images.js';
-import { allTrainings, deleteTraining, getCache, putCache, putTraining } from './local.js';
+import { allTrainings, deleteTraining, getCache, putTraining } from './local.js';
 import { adopt, busy, sendMark, sentSince, setFetcher, track } from './sync.js';
 import { restsToRows } from './trainings.js';
 import { diff, snapshot } from './changes.js';
 import { ISSUE_COLUMNS, toIssue } from './issues.js';
-import { applyAll, knownIds, restore } from './outbox.js';
+import { applyAll, knownIds, restore, sentMark } from './outbox.js';
 import { readMirror, saveMirror } from './mirror.js';
 import { log } from './diag.js';
 
@@ -114,15 +114,15 @@ export async function refreshFromServer() {
   const before = state.trainings;
   const was = state.loaded ? fingerprint() : null;
   const mark = sendMark();
+  const outboxMark = sentMark();
   const busyBefore = new Set(before.filter(busy));
   const rows = await fetchAll();
   const keep = new Map(before.filter(t => busyBefore.has(t) || busy(t) || sentSince(t, mark)).map(t => [t.clientId, t]));
   applyRows(rows, keep);
   await mergeLocal(false, keep);
-  applyAll();
+  applyAll(outboxMark);
   state.loaded = true;
-  await saveMirror();
-  putCache('load', null).catch(() => {}); // the old copy is no longer needed
+  await saveMirror(); // (the old copy, 'load', stays: the version before would still use it)
   // Without signed URLs the thumbnails show initials, so don't fail the load.
   await signImages(state.exercises.map(e => e.imagePath)).catch(error => log('load', `images: ${error.message}`));
   const changed = was !== fingerprint();

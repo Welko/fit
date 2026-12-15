@@ -38,6 +38,13 @@ export async function saveMirror() {
   }
 }
 
+/** Log out: no copy of this user's data stays on the phone. */
+export async function forgetMirror(userId) {
+  clearTimeout(timer);
+  timer = null;
+  await putCache(keyOf(userId), null).catch(error => log('idb', `mirror forget: ${error.message}`));
+}
+
 /** The copy for this user, or null. */
 export async function readMirror(userId) {
   try {

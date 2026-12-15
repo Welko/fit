@@ -2,15 +2,16 @@ const { supabaseUrl, supabaseKey } = window.REPS_CONFIG;
 
 // A weak connection can leave a request hanging for minutes, and a hung
 // request holds up everything queued behind it. Every request gives up after
-// a while instead. Logins and token renewals get longer: if a renewal reached
-// the server but its answer was lost, sending it again much later could be
-// refused and log the phone out.
+// a while instead. Reads (GET) may be large on a slow connection and get
+// longer; so do logins and token renewals: if a renewal reached the server but
+// its answer was lost, sending it again much later could be refused.
 const TIMEOUT_MS = 15_000;
-const AUTH_TIMEOUT_MS = 30_000;
+const LONG_TIMEOUT_MS = 40_000;
 
 function fetchWithTimeout(input, init = {}) {
   const url = String(input?.url ?? input);
-  const ms = url.includes('/auth/v1/') ? AUTH_TIMEOUT_MS : TIMEOUT_MS;
+  const method = (init.method ?? input?.method ?? 'GET').toUpperCase();
+  const ms = url.includes('/auth/v1/') || method === 'GET' ? LONG_TIMEOUT_MS : TIMEOUT_MS;
   const ctrl = new AbortController();
   // An AbortError: supabase-js would otherwise retry a timed-out read three more times.
   const timer = setTimeout(() => ctrl.abort(new DOMException('Network request timed out', 'AbortError')), ms);

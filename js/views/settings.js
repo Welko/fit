@@ -12,7 +12,7 @@ import { describe, discardFailed, failed, retryFailed, waiting } from '../data/o
 import { pendingTrainings } from '../data/sync.js';
 import { netStatus, onStatus, retryNow } from '../data/net.js';
 import { logText } from '../data/diag.js';
-import { saveMirror } from '../data/mirror.js';
+import { forgetMirror, saveMirror } from '../data/mirror.js';
 import { backTo, currentView, refresh } from '../router.js';
 import { dot, topBar } from '../ui/parts.js';
 import { openSheet } from '../ui/dialog.js';
@@ -184,7 +184,9 @@ export const actions = {
   async logOut() {
     const left = waiting().length + pendingTrainings();
     if (left) toast(`${plural(left, 'change')} not on the server yet: they stay on this phone and are sent after you log in again.`);
-    await saveMirror();
+    // The copy of the data is forgotten (as before); changes on their way stay until the next login.
+    state.loaded = false; // no more copies written
+    await forgetMirror(state.user.id);
     // Only this device; main.js shows the login screen.
     loggingOut = true;
     await db.auth.signOut({ scope: 'local' });

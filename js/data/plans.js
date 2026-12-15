@@ -88,6 +88,27 @@ onMapped((from, to) => {
   if (plan) plan.id = to;
 });
 
+/**
+ * What the database would refuse in a plan (its checks, 0005/0006/0011), in
+ * words, or null. Checked before saving: a refusal would only show later.
+ */
+export function planProblem({ name, abbr, note, items }) {
+  if (!name?.trim()) return 'Give the plan a name.';
+  if (name.trim().length > 60) return 'The name can be at most 60 characters.';
+  if (!abbr?.trim()) return 'Give the plan an icon text.';
+  if ((note ?? '').length > 1000) return 'The notes can be at most 1000 characters.';
+  for (const i of items) {
+    const what = exerciseById(i.exerciseId)?.name ?? 'An exercise';
+    const bad = n => n != null && !(Number.isInteger(n) && n >= 1 && n <= 20);
+    if (bad(i.sets) || bad(i.setsMax)) return `${what}: sets must be from 1 to 20.`;
+    if (i.sets != null && i.setsMax != null && i.setsMax < i.sets) return `${what}: sets “to” is smaller than sets.`;
+    if (i.min != null && i.max != null && i.max < i.min) return `${what}: “to” is smaller than “from”.`;
+    if (i.weight != null && !(i.weight >= 0 && i.weight < 10000)) return `${what}: the weight must be below 10,000 kg.`;
+    if ((i.note ?? '').length > 200) return `${what}: the note can be at most 200 characters.`;
+  }
+  return null;
+}
+
 /** Saves a plan on the phone now and on the server when it can. Returns the plan as shown. */
 export function savePlan({ id, clientId, name, abbr, color, note, items }) {
   const existing = id ? planById(id) : null;

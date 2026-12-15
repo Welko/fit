@@ -77,6 +77,7 @@ class FakeSupabase {
     this.loseNext = null; // a path part: the next request to it is applied, but its answer is lost
     this.auth = 'ok'; // 'revoked': token renewals are refused (the login is gone)
     this.refuse = null; // { method, path }: such requests get a 400 (a check failed)
+    this.slowReads = 0; // ms: reads are answered with the data as it was when asked, this much later
     this.calls = [];
     this.errors = []; // what the server refused (a test may expect none)
   }
@@ -85,7 +86,7 @@ class FakeSupabase {
   async handle(route) {
     const req = route.request();
     const url = new URL(req.url());
-    const call = { at: Date.now(), method: req.method(), path: url.pathname, mode: this.mode };
+    const call = { at: Date.now(), method: req.method(), path: url.pathname, search: url.search, body: req.postData(), mode: this.mode };
     this.calls.push(call);
     const mode = this.mode;
     if (mode === 'down') return route.abort('internetdisconnected');
@@ -96,13 +97,16 @@ class FakeSupabase {
     let body = null;
     let type = 'application/json';
     try {
+      call.applied = true; // reached the server (the answer may still get lost)
       ({ status = 200, body, type = 'application/json' } = await this.answer(req, url));
+      call.answer = body;
     } catch (error) {
       if (!(error instanceof HttpError)) throw error;
       status = error.status;
       body = error.body;
       this.errors.push(`${req.method()} ${url.pathname}: ${error.message}`);
     }
+    if (this.slowReads && req.method() === 'GET' && url.pathname.startsWith('/rest/')) await new Promise(r => setTimeout(r, this.slowReads));
     const lose = (mode === 'flaky' && Math.random() < this.flaky.lose) || (this.loseNext && url.pathname.includes(this.loseNext));
     if (lose) {
       if (this.loseNext && url.pathname.includes(this.loseNext)) this.loseNext = null;
@@ -123,6 +127,7 @@ class FakeSupabase {
     const db = this.db;
 
     if (this.refuse && method === this.refuse.method && p.endsWith(this.refuse.path)) {
+      this.calls.at(-1).forced = true; // refused by the test, not by a rule the real database has
       throw new HttpError(400, { code: '23514', message: 'new row violates check constraint' });
     }
     if (p.startsWith('/auth/v1/')) return this.authAnswer(p, url, json);

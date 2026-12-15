@@ -5,6 +5,7 @@ function emptyState() {
   return {
     user: null,
     loaded: false, // data on screen (from the phone or the server)
+    authPending: false, // opened from the phone before the login check (it needs the server once the token ran out)
     sessionLost: false, // logged out without asking (e.g. the login expired): the app goes on, sending waits
     relogin: false, // showing the login screen over the app, after sessionLost
     profile: { isAdmin: false, weightStep: 1.25 },

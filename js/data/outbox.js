@@ -20,6 +20,8 @@ const kinds = {}; // kind → { apply(payload, op), send(payload, op), refs(payl
 let ops = []; // { seq, userId, kind, key, payload, at, tries, failed: { message, at } | null }, oldest first
 let nextSeq = 1;
 let idMap = {}; // temp id → real id, kept so nothing made offline can lose its link
+let sentCount = 0; // changes the server confirmed so far (see sentMark)
+let recent = []; // { n, op }: the last ones, for a load that was asked before they were saved
 const mapListeners = new Set();
 
 export const tempId = () => -(Math.floor(Math.random() * 2 ** 40) + 1);
@@ -50,9 +52,17 @@ export async function restore(userId) {
   for (const op of ops) op.inFlight = false;
 }
 
-/** Puts the waiting changes on top of what the server sent (or the copy on the phone). */
-export function applyAll() {
-  for (const op of ops) {
+/** A mark to pass to applyAll later. */
+export const sentMark = () => sentCount;
+
+/**
+ * Puts the waiting changes on top of what the server sent (or the copy on the
+ * phone). With a mark: also those saved since then, because the server's
+ * answer may have been read before they were saved.
+ */
+export function applyAll(mark = sentCount) {
+  const since = recent.filter(r => r.n > mark).map(r => r.op);
+  for (const op of [...since, ...ops]) {
     if (op.failed) continue;
     try {
       kinds[op.kind]?.apply(op.payload, op);
@@ -122,6 +132,7 @@ async function flush() {
       op.inFlight = false;
       await saveMirror(); // the copy on the phone has it before the outbox lets go of it
       remove(op);
+      recent = [...recent.filter(r => r.n > sentCount - 50), { n: ++sentCount, op }];
     } catch (raw) {
       op.inFlight = false;
       const error = classify(raw);

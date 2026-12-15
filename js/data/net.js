@@ -67,11 +67,6 @@ async function round() {
     again = true;
     return;
   }
-  if (navigator.onLine === false) {
-    // The phone knows it is offline (e.g. flight mode): wait for 'online'.
-    setOffline(true, null);
-    return;
-  }
   running = true;
   lastTry = Date.now();
   const had = hasWork();

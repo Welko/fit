@@ -117,7 +117,7 @@ let refreshing = null;
 let refreshMissed = false; // the last try had no answer: try again once the server answers
 
 function refreshInBackground() {
-  if (refreshing || !state.loaded || state.sessionLost) return refreshing;
+  if (refreshing || !state.loaded || state.sessionLost || state.authPending) return refreshing;
   refreshing = refreshFromServer().then(changed => {
     refreshMissed = false;
     if (changed) refreshSoon();
@@ -131,8 +131,10 @@ onStatus(status => {
   if (refreshMissed && !status.offline && !status.sending && status.lastOk) refreshInBackground();
 });
 
-// Who used the app last on this phone, so it can open with their data even if
-// the login is gone when it starts (expired or revoked). Forgotten on Log out.
+// Who used the app last on this phone (forgotten on Log out). The app opens
+// with their data at once, without waiting for the login check: once the
+// token has run out (after an hour), that check needs the server, and without
+// a connection it can take half a minute or more.
 const LAST_USER = 'reps.lastUser';
 const lastUser = () => {
   try {
@@ -146,45 +148,80 @@ function rememberUser(user) {
     if (user) localStorage.setItem(LAST_USER, JSON.stringify({ id: user.id, email: user.email }));
     else localStorage.removeItem(LAST_USER);
   } catch {
-    // private mode: the app simply asks for a login
+    // private mode: the app simply waits for the login check
   }
+}
+/** A login is stored (it may still need renewing). */
+const loginStored = () => {
+  try {
+    return Boolean(localStorage.getItem(db.auth.storageKey));
+  } catch {
+    return false;
+  }
+};
+
+let booting = null; // opening from the phone, before the login check
+
+function bootFromPhone() {
+  const last = lastUser();
+  if (!last) return;
+  state.user = last;
+  if (loginStored()) state.authPending = true; // checked when the server can be reached
+  else {
+    state.sessionLost = true; // the login is gone: the banner asks for a new one
+    setPaused(true);
+  }
+  log('auth', state.authPending ? 'opening before the login check' : 'opening without a login');
+  booting = openLocal().then(ok => {
+    if (ok) refresh();
+    else if (state.authPending) load(); // nothing on the phone: from the server, as at a first login
+    else if (state.sessionLost) {
+      // Nothing on the phone: just the login screen.
+      resetState();
+      rememberUser(null);
+      refresh();
+    }
+    return ok;
+  }, error => {
+    log('load', `phone copy: ${error.message}`);
+    return false;
+  });
+}
+
+/** The login is confirmed (or made again) for the user whose data is on screen. */
+async function confirmed(user) {
+  log('auth', state.sessionLost ? 'logged in again' : 'login checked');
+  started = true;
+  Object.assign(state, { authPending: false, sessionLost: false, relogin: false });
+  setPaused(false);
+  listen(user.id);
+  if (!(await booting) && !state.loaded) return load(); // nothing was on the phone
+  refresh();
+  refreshInBackground();
+}
+
+/** Logged out without asking (the login expired or was revoked): the app goes on; changes wait for the next login. */
+function lost() {
+  log('auth', 'session lost');
+  Object.assign(state, { authPending: false, sessionLost: true });
+  setPaused(true);
+  stop();
+  refresh();
 }
 
 async function onSession(session) {
   const user = session?.user ?? null;
-  if (!started && !user && lastUser()) {
-    // Opened with the login gone: go on with what is on the phone, if there is anything.
-    started = true;
-    state.user = lastUser();
-    state.sessionLost = true;
-    setPaused(true);
-    log('auth', 'opened without a login');
-    if (await openLocal().catch(() => false)) return refresh();
-    resetState();
-    rememberUser(null);
-    return refresh();
-  }
-  if (state.sessionLost && user?.id === state.user?.id) {
-    // Logged in again after the login expired: everything kept on the phone goes now.
-    log('auth', 'logged in again');
-    Object.assign(state, { sessionLost: false, relogin: false });
-    setPaused(false);
-    listen(user.id);
-    refresh();
-    refreshInBackground();
-    return;
+  if (state.authPending || state.sessionLost) {
+    if (user && user.id === state.user.id) return confirmed(user);
+    if (!user && !loggingOut) {
+      if (state.authPending && loginStored()) return log('auth', 'login not checked yet (no connection?)');
+      if (!state.sessionLost) lost();
+      return;
+    }
+    // Someone else logged in, or Log out: start over below.
   }
   if (started && user?.id === state.user?.id) return;
-  if (!user && state.user && !loggingOut) {
-    // Logged out without asking (the login expired or was revoked). The app goes
-    // on with what is on the phone; changes wait until the next login.
-    log('auth', 'session lost');
-    state.sessionLost = true;
-    setPaused(true);
-    stop();
-    refresh();
-    return;
-  }
+  if (!user && state.user && !loggingOut) return lost();
   started = true;
   resetLoggingOut();
   resetState();
@@ -198,6 +235,8 @@ async function onSession(session) {
     listen(user.id);
   } else refresh();
 }
+
+bootFromPhone();
 
 /**
  * Re-renders for news from the server, but not while typing (it would close
@@ -244,7 +283,7 @@ document.addEventListener('visibilitychange', () => {
     hiddenAt = Date.now();
     return;
   }
-  if (!state.user || state.sessionLost) return;
+  if (!state.user || state.sessionLost || state.authPending) return;
   checkRunning();
   if (Date.now() - hiddenAt >= RELOAD_AFTER_MS) refreshInBackground();
 });

@@ -12,13 +12,15 @@ const UMD = fs.readFileSync(require.resolve('@supabase/supabase-js/dist/umd/supa
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/json' };
 const AUTH_KEY = 'sb-tpwvkixdxrsszkrtdnrw-auth-token';
 
+const served = { root: ROOT }; // which copy of the app is served (a test may switch to another version)
+
 function serve() {
   return new Promise(resolve => {
     const server = http.createServer((req, res) => {
       let p = decodeURIComponent(req.url.split('?')[0]);
       if (p.endsWith('/')) p += 'index.html';
-      const file = path.join(ROOT, p);
-      if (!file.startsWith(ROOT) || !fs.existsSync(file)) {
+      const file = path.join(served.root, p);
+      if (!file.startsWith(served.root) || !fs.existsSync(file)) {
         res.writeHead(404);
         return res.end();
       }
@@ -97,7 +99,10 @@ async function start(options = {}) {
     await page.goto(h.url + hash);
     await h.until(() => document.querySelector('.nav'), { label: 'app on screen' });
   };
+  /** Serves another copy of the app from now on (same address, so the same storage). */
+  h.serveFrom = dir => { served.root = path.resolve(dir); };
   h.close = async () => {
+    served.root = ROOT;
     await browser.close();
     server.close();
   };

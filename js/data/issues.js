@@ -4,7 +4,7 @@
 import { call, db } from '../supabase.js';
 import { exerciseById, state } from './state.js';
 import { fmtValue, plural } from '../format.js';
-import { applyAll, defineKind, enqueue } from './outbox.js';
+import { applyAll, defineKind, enqueue, sentMark } from './outbox.js';
 
 export const ISSUE_COLUMNS = 'id, created_at, source, training_client_id, started_at, reason, doc, resolved_at';
 
@@ -20,9 +20,10 @@ export const toIssue = row => ({
 });
 
 export async function loadIssues() {
+  const mark = sentMark();
   const rows = await call(db.from('sync_issues').select(ISSUE_COLUMNS).order('created_at', { ascending: false }));
   state.issues = rows.map(toIssue);
-  applyAll(); // marked resolved on this phone, not yet on the server
+  applyAll(mark); // marked resolved on this phone, maybe not yet on the server
 }
 
 export const unresolved = () => state.issues.filter(i => !i.resolved);

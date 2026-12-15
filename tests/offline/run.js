@@ -3,6 +3,7 @@
 // server ends up with. See README.md ("Offline tests").
 const assert = require('node:assert/strict');
 const { start, AUTH_KEY } = require('./harness');
+const { replay } = process.env.REPLAY ? require('./replay') : {};
 
 const tests = [];
 const test = (name, fn, options) => tests.push({ name, fn, options });
@@ -301,6 +302,76 @@ test('a refused change waits aside; the rest goes on', async h => {
   assert.match(await h.page.textContent('#syncCard'), /Not saved: weekly goal/);
 });
 
+test('opening without a connection after the login token ran out (an hour)', async h => {
+  await h.open();
+  await startTraining(h);
+  await addExercise(h, 'Squat');
+  await logSet(h, 0, 0, 5, 80);
+  await h.synced();
+  // Tokens last an hour; renewing needs the server. The login itself is fine.
+  await h.page.evaluate(key => {
+    const s = JSON.parse(localStorage.getItem(key));
+    s.expires_at = Math.floor(Date.now() / 1000) - 60;
+    localStorage.setItem(key, JSON.stringify(s));
+  }, AUTH_KEY);
+  await h.net('down');
+  await h.page.reload();
+  await h.page.waitForSelector('.nav, .login', { timeout: 20_000 });
+  assert.equal(await h.page.locator('.login').count(), 0, 'not the login screen');
+  assert.equal(await h.page.locator('.relogin').count(), 0, 'no "logged out" banner: the login is fine');
+  await h.page.goto(`${h.url}#/training`);
+  await logSet(h, 0, 1, 5, 85);
+  await h.net('online');
+  await h.synced(40_000);
+  assert.equal(serverSets(h.fake.trainings()[0]).length, 2);
+}, { timeout: 70_000 });
+
+test('a load that was asked before a change was saved does not undo it', async h => {
+  await h.open();
+  h.fake.slowReads = 2500; // the server's answer is read now and arrives late
+  await h.page.evaluate(async () => { window.__load = (await import('./js/data/load.js')).refreshFromServer(); });
+  await h.page.waitForTimeout(300);
+  await h.page.goto(`${h.url}#/plans/1`);
+  await h.type('[data-field="name"]', 'Full body B');
+  await h.tap('[data-act="save"]');
+  await h.synced();
+  assert.equal(h.fake.db.plans[0].name, 'Full body B');
+  await h.page.evaluate(() => window.__load);
+  const shown = await h.page.evaluate(async () => (await import('./js/data/state.js')).state.plans[0].name);
+  assert.equal(shown, 'Full body B', 'the old answer did not bring the old name back');
+});
+
+test('a plan the database would refuse is not saved', async h => {
+  await h.open();
+  await h.page.goto(`${h.url}#/plans/1`);
+  await h.type('input[data-k="0"][data-field="sets"]', '25');
+  await h.tap('[data-act="save"]');
+  assert.match(await h.page.textContent('.toast'), /sets must be from 1 to 20/);
+  assert.equal((await h.status()).waiting, 0, 'nothing waits to be sent');
+});
+
+test('log out with changes not sent yet: they go after the next login', async h => {
+  await h.open();
+  await h.net('down');
+  await startTraining(h);
+  await addExercise(h, 'Row');
+  await logSet(h, 0, 0, 10, 50);
+  await finish(h);
+  await h.page.goto(`${h.url}#/settings`);
+  await h.tap('[data-act="logOut"]');
+  await h.page.waitForSelector('.login');
+  const copy = await h.page.evaluate(async () => (await import('./js/data/local.js')).getCache('mirror:69eaa5a4-0000-4000-8000-000000000001'));
+  assert.equal(copy, null, 'no copy of the data stays on the phone');
+  await h.net('online');
+  await h.type('#email', 'tester@example.com');
+  await h.tap('form [type="submit"]');
+  await h.type('#code', '123456');
+  await h.tap('form [type="submit"]');
+  await h.page.waitForSelector('.nav');
+  await h.synced();
+  assert.equal(serverSets(h.fake.trainings()[0]).length, 1, 'the training logged before is on the server');
+});
+
 test('the login expires: the app goes on, and syncs after logging in again', async h => {
   await h.open();
   await startTraining(h);
@@ -360,6 +431,29 @@ test('updating from the version before: its copy on the phone, no connection, a 
   assert.deepEqual(h.fake.db.plans.map(p => p.name), ['Full body A'], 'the same plan, renamed (not a second one)');
 });
 
+// Set OLD_APP to a checkout of the version before (e.g. git worktree add ../old origin/main).
+if (process.env.OLD_APP) test('going back to the version before still works with what this one kept', async h => {
+  await h.open();
+  await h.net('down');
+  await startTraining(h);
+  await addExercise(h, 'Row');
+  await logSet(h, 0, 0, 10, 50);
+  await h.page.waitForTimeout(1500);
+  const { clientId } = await appTraining(h);
+  h.serveFrom(process.env.OLD_APP);
+  await h.net('online', { tell: false });
+  await h.page.goto(`${h.url}#/training`);
+  await h.page.reload();
+  await h.page.waitForSelector('.nav');
+  assert.equal(await h.page.evaluate(() => import('./js/data/outbox.js').then(() => 'new', () => 'old')), 'old', 'the version before runs');
+  assert.equal(await h.page.inputValue(set(0, 0, 'weight')), '50', 'the old version shows the training kept on the phone');
+  await logSet(h, 0, 1, 9, 50);
+  await h.page.waitForTimeout(2500);
+  const t = serverTraining(h, clientId);
+  assert.equal(serverSets(t).length, 2, 'and sends it');
+  h.errors = h.errors.filter(e => !/outbox|op:/.test(e));
+}, { replay: false });
+
 test('a long history stays fast without a connection', async h => {
   await h.page.addInitScript(() => {
     window.__long = [];
@@ -392,7 +486,9 @@ test('a long history stays fast without a connection', async h => {
       await Promise.race([t.fn(h), new Promise((_, reject) => setTimeout(() => reject(new Error('test timed out')), t.options?.timeout ?? 45_000))]);
       const errors = h.errors.filter(e => !/WebSocket/.test(e));
       assert.deepEqual(errors, [], 'no errors in the page');
-      console.log(`PASS ${t.name} (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+      // The same requests through the real database must give the same result.
+      const replayed = replay && !t.options?.fake?.trainings && t.options?.replay !== false ? ` · real database: ${replay(h.fake, t.name)} changes, same result` : '';
+      console.log(`PASS ${t.name} (${((Date.now() - t0) / 1000).toFixed(1)} s)${replayed}`);
     } catch (error) {
       failed++;
       console.log(`FAIL ${t.name}\n  ${error.message.split('\n').join('\n  ')}`);

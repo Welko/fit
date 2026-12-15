@@ -83,8 +83,8 @@ function issuesButton() {
   if (!state.issues.length) return '';
   const open = unresolved().length;
   return open
-    ? `<button class="btn wide reload warnbtn" data-act="issues">${icon('warn', 22, 'w')} Watch data issues <span class="cnt">${open}</span></button>`
-    : '<button class="btn wide reload" data-act="issues">Watch data issues</button>';
+    ? `<button class="btn wide reload warnbtn" data-act="issues">${icon('warn', 22, 'w')} Unsaved changes <span class="cnt">${open}</span></button>`
+    : '<button class="btn wide reload" data-act="issues">Unsaved changes</button>';
 }
 
 const fmtKg = kg => String(Number(kg)).replace('.', (1.5).toLocaleString().charAt(1));

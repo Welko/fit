@@ -472,7 +472,7 @@ export function buildServer(db: SupabaseClient) {
 
   async function save(doc: Row, cat: Catalog) {
     const answer = must(await db.rpc('sync_training', { doc })) as Row;
-    if (answer.status !== 'saved') throw new UserError('It could not be saved. It was kept as an issue in the app (Settings → Watch data issues).');
+    if (answer.status !== 'saved') throw new UserError('It could not be saved. It was kept as an issue in the app (Settings → Unsaved changes).');
     const [plans, saved] = await Promise.all([planNames(db), db.from('trainings').select(TRAINING_SELECT).eq('id', answer.id).single().then(must)]);
     const out = trainingOut(saved as Row, cat, plans);
     if (answer.issues) out.warning = 'Part of it was changed in the app at the same time; the app shows the differences as issues.';

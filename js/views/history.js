@@ -99,7 +99,7 @@ function issueWarning() {
   const n = issueLines(issue).lines.length;
   const what = n ? `${plural(n, 'set')} need${n === 1 ? 's' : ''} adding by hand` : 'needs a look';
   return `<button class="wwarn" data-act="issues">${icon('warn', 24, 'w')}
-    <span class="t"><span class="name">Watch data not saved</span><br><span class="mute small">${fmtDay(issue.start ?? issue.created)} · ${what}</span></span>
+    <span class="t"><span class="name">Some changes weren’t saved</span><br><span class="mute small">${fmtDay(issue.start ?? issue.created)} · ${what}</span></span>
     ${icon('chev', 20, 'chv')}</button>`;
 }
 

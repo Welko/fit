@@ -3,7 +3,7 @@ import { esc } from '../dom.js';
 import { fmtDay, fmtTime } from '../format.js';
 import { icon } from '../icons.js';
 import { planById, state } from '../data/state.js';
-import { issueLines, setResolved, unresolved } from '../data/issues.js';
+import { issueLines, issueReason, setResolved, unresolved } from '../data/issues.js';
 import { openSheet } from './dialog.js';
 import { toastError } from './toast.js';
 
@@ -21,7 +21,7 @@ function card(issue) {
     return `<div class="iss done"><div class="h"><span class="name">${esc(day)}</span><span class="mute small">${esc(summary)}</span></div>${box}</div>`;
   }
   return `<div class="iss"><div class="h"><span class="name">${esc(day)}</span><span class="mute small">${esc(planName(issue))}</span></div>
-    <div class="mute small why">${esc(issue.reason)}</div>
+    <div class="mute small why">${esc(issueReason(issue))}</div>
     ${lines.length ? `<div class="rows">${lines.map(([what, value]) => `<div><span>${esc(what)}</span><span class="num">${esc(value)}</span></div>`).join('')}</div>` : ''}
     ${box}</div>`;
 }
@@ -29,9 +29,9 @@ function card(issue) {
 /** Opens the list; onClose runs after it closes (to update the screen below). */
 export function openIssues({ all, onClose }) {
   const list = () => (all ? state.issues : unresolved());
-  const body = () => `<p class="small mute intro">Sets the watch logged that couldn’t be saved. Add them to the training by hand, then mark them resolved.</p>
+  const body = () => `<p class="small mute intro">Changes that couldn’t be saved as they were, for example when two devices changed the same set. Add them by hand, then mark them resolved.</p>
     <div class="isslist">${list().map(card).join('') || `<p class="mute">${icon('check', 18)} Nothing left to resolve.</p>`}</div>`;
-  openSheet('Watch data issues', body(), {
+  openSheet('Unsaved changes', body(), {
     onClick() {},
     onClose,
   });

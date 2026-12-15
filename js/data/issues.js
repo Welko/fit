@@ -12,6 +12,7 @@ export const toIssue = row => ({
   created: Date.parse(row.created_at),
   start: row.started_at ? Date.parse(row.started_at) : null,
   trainingId: row.training_client_id,
+  source: row.source,
   reason: row.reason,
   doc: row.doc,
   resolved: row.resolved_at !== null,
@@ -28,6 +29,23 @@ export const unresolved = () => state.issues.filter(i => !i.resolved);
 export async function setResolved(issue, resolved) {
   issue.resolved = resolved;
   must(await db.from('sync_issues').update({ resolved_at: resolved ? new Date().toISOString() : null }).eq('id', issue.id));
+}
+
+const FROM = { garmin: 'From the watch', ai: 'From an AI app', phone: 'From the app' };
+
+/** Why it was not saved, in words that fit any device; and where it came from. */
+export function issueReason(issue) {
+  const d = issue.doc ?? {};
+  const why = {
+    conflict: 'It was changed on two devices at the same time.',
+    removed_changed: 'It was removed on one device after being changed on another.',
+    removed_with_sets: 'The exercise was removed on one device while sets were logged on another.',
+    discarded: 'The training was discarded on another device.',
+    removed: /exercise was removed/i.test(issue.reason)
+      ? 'The exercise was removed on another device.'
+      : 'It was changed on one device after being removed on another.',
+  }[d.kind] ?? (/^This version/.test(issue.reason) ? 'The app that sent it does not match this version of Reps.' : issue.reason);
+  return `${FROM[issue.source] ?? 'From another device'} · ${why}`;
 }
 
 // What an issue holds, as lines for the list: [what, value].

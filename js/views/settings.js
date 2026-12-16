@@ -1,17 +1,16 @@
 import { db } from '../supabase.js';
 import { esc } from '../dom.js';
-import { fmtTime, parseNumber, plural } from '../format.js';
+import { parseNumber, plural } from '../format.js';
 import { icon } from '../icons.js';
 import { roundKg } from '../data/changes.js';
-import { unresolved } from '../data/issues.js';
+import { needsLook } from '../data/issues.js';
 import { openIssues } from '../ui/issues-sheet.js';
 import { toast } from '../ui/toast.js';
 import { state } from '../data/state.js';
 import { setGoal, setWeightStep } from '../data/goals.js';
-import { describe, discardFailed, failed, retryFailed, waiting } from '../data/outbox.js';
+import { failed, waiting } from '../data/outbox.js';
 import { pendingTrainings } from '../data/sync.js';
-import { netStatus, onStatus, retryNow } from '../data/net.js';
-import { logText } from '../data/diag.js';
+import { netStatus, onStatus } from '../data/net.js';
 import { forgetMirror, saveMirror } from '../data/mirror.js';
 import { backTo, currentView, refresh } from '../router.js';
 import { dot, topBar } from '../ui/parts.js';
@@ -61,8 +60,8 @@ export function render() {
         <span class="u">kg</span></label>
     </section>
     ${watchSection()}
-    <section class="card syncset" id="syncCard">${syncCard()}</section>
-    ${issuesButton()}
+    <p class="small mute notsaved" id="notSaved">${esc(notSavedLine())}</p>
+    <div id="issuesButton">${issuesButton()}</div>
     <button class="btn wide reload" data-act="connectAi">Connect an AI app</button>
     ${connectedApps()}
     <button class="btn wide reload" data-act="reload">Reload app</button>
@@ -83,10 +82,10 @@ function watchSection() {
     </section>`;
 }
 
-/** Only when there is an issue; a warning while any is unresolved. */
+/** Only when there is something in the list; a warning while anything in it is open. */
 function issuesButton() {
-  if (!state.issues.length) return '';
-  const open = unresolved().length;
+  if (!state.issues.length && !failed().length) return '';
+  const open = needsLook();
   return open
     ? `<button class="btn wide reload warnbtn" data-act="issues">${icon('warn', 22, 'w')} Unsaved changes <span class="cnt">${open}</span></button>`
     : '<button class="btn wide reload" data-act="issues">Unsaved changes</button>';
@@ -96,29 +95,22 @@ function issuesButton() {
 export let loggingOut = false;
 export const resetLoggingOut = () => { loggingOut = false; };
 
-/** What is waiting to be sent, what failed, and when the server last answered. */
-function syncCard() {
-  const s = netStatus();
+/** Only while changes wait for a connection: they are kept on the phone and saved by themselves. */
+function notSavedLine() {
   const left = waiting().length + pendingTrainings();
-  const last = s.lastOk ? `Last contact with the server at ${fmtTime(s.lastOk)}.` : '';
-  const line = state.sessionLost ? 'Logged out: changes stay on this phone until you log in again.'
-    : !left ? 'Everything is saved on the server.'
-    : `${plural(left, 'change')} saved on this phone${s.offline ? ', waiting for a connection' : s.sending ? ', sending…' : ''}.`;
-  const bad = failed().map(op => `<div class="failrow"><div><b>Not saved: ${esc(describe(op))}</b><br><span class="small mute">${esc(op.failed.message)}</span></div>
-      <div class="row"><button class="btn" data-act="retryOp" data-seq="${op.seq}">Try again</button>
-      <button class="btn" data-act="discardOp" data-seq="${op.seq}">Discard</button></div></div>`).join('');
-  return `<div class="name">Sync</div>
-    <div class="small mute">${esc(line)} ${esc(last)}</div>
-    ${bad}
-    <div class="row"><button class="btn" data-act="syncNow">Sync now</button><button class="btn" data-act="showLog">Show log</button></div>`;
+  if (!left || state.sessionLost || !netStatus().offline) return '';
+  return `${plural(left, 'change')} not saved yet. ${left === 1 ? 'It' : 'They'}’ll save when you’re online.`;
 }
 
-function updateSyncCard() {
-  const card = document.getElementById('syncCard');
-  if (card) card.innerHTML = syncCard();
+/** Both change while Settings is open (a change saved or refused): updated in place, keeping the keyboard open. */
+function updateNotSaved() {
+  const el = document.getElementById('notSaved');
+  if (el) el.textContent = notSavedLine();
+  const button = document.getElementById('issuesButton');
+  if (button) button.innerHTML = issuesButton();
 }
 onStatus(() => {
-  if (currentView().render === render) updateSyncCard();
+  if (currentView().render === render) updateNotSaved();
 });
 
 const fmtKg = kg => String(Number(kg)).replace('.', (1.5).toLocaleString().charAt(1));
@@ -183,38 +175,12 @@ export const actions = {
   },
   async logOut() {
     const left = waiting().length + pendingTrainings();
-    if (left) toast(`${plural(left, 'change')} not on the server yet: they stay on this phone and are sent after you log in again.`);
+    if (left) toast(`${plural(left, 'change')} not saved yet. They stay on this phone and save after you log in again.`);
     // The copy of the data is forgotten (as before); changes on their way stay until the next login.
     state.loaded = false; // no more copies written
     await forgetMirror(state.user.id);
     // Only this device; main.js shows the login screen.
     loggingOut = true;
     await db.auth.signOut({ scope: 'local' });
-  },
-  syncNow() {
-    for (const op of failed()) retryFailed(op);
-    retryNow();
-  },
-  retryOp(el) {
-    const op = failed().find(o => String(o.seq) === el.dataset.seq);
-    if (op) retryFailed(op);
-    updateSyncCard();
-  },
-  discardOp(el) {
-    const op = failed().find(o => String(o.seq) === el.dataset.seq);
-    if (op) discardFailed(op);
-    updateSyncCard();
-  },
-  showLog() {
-    openSheet('Sync log', `<p class="small mute intro">What the app did with the connection, newest last. Copy it to show someone what happened.</p>
-      <button class="btn ink wide" data-copy>Copy log</button><pre class="synclog">${esc(logText())}</pre>`, {
-      onClick(ev) {
-        const copy = ev.target.closest('[data-copy]');
-        if (copy) navigator.clipboard.writeText(logText()).then(() => { copy.textContent = 'Copied ✓'; }, () => { copy.textContent = 'Select the text to copy it'; });
-      },
-      onClose() {},
-    });
-    const pre = document.querySelector('.synclog');
-    if (pre) pre.scrollTop = pre.scrollHeight;
   },
 };

@@ -47,12 +47,13 @@ for the network.
 - **Made offline**: new exercises and plans get a temporary id (below 0) until
   the server makes the real one; trainings and plans that use them wait for it.
   Plans have a client id (0020) and are saved whole by `save_plan()`.
-- **Refused** changes (a check failed) are set aside in Settings → Sync (try
-  again or discard); the rest goes on.
+- **Refused** changes (a check failed) are set aside in Settings → Unsaved
+  changes (try again or discard), with a warning on Home; the rest goes on.
 - **Login gone** (expired or revoked): the app goes on with what is on the
   phone and keeps the changes until you log in again (banner at the top).
-- Settings → Sync shows what waits, and a log (`diag.js`) of connection
-  problems and freezes, to copy when something went wrong.
+- Settings says "N changes not saved yet" only while changes wait without a
+  connection. The Admin page has a log (`diag.js`) of connection problems and
+  freezes on that phone, to copy when something went wrong.
 
 ### Offline tests
 

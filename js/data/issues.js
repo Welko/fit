@@ -4,7 +4,7 @@
 import { call, db } from '../supabase.js';
 import { exerciseById, state } from './state.js';
 import { fmtValue, plural } from '../format.js';
-import { applyAll, defineKind, enqueue, sentMark } from './outbox.js';
+import { applyAll, defineKind, enqueue, failed, sentMark } from './outbox.js';
 
 export const ISSUE_COLUMNS = 'id, created_at, source, training_client_id, started_at, reason, doc, resolved_at';
 
@@ -27,6 +27,8 @@ export async function loadIssues() {
 }
 
 export const unresolved = () => state.issues.filter(i => !i.resolved);
+/** Open things in the Unsaved changes list: conflicts not resolved yet, and changes this phone could not save. */
+export const needsLook = () => unresolved().length + failed().length;
 
 // { id, resolved, at }
 defineKind('issue.resolve', {

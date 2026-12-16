@@ -1,11 +1,11 @@
-// Screenshots of the sync screens (not a test): node shots.js <folder>
-const { start, AUTH_KEY } = require('./harness');
+// Screenshots of the screens about saving (not a test): node shots.js <folder>
+const { start } = require('./harness');
 const out = process.argv[2] ?? '.';
 (async () => {
   const h = await start();
   const { page } = h;
-  await page.setViewportSize({ width: 390, height: 844 });
   const shot = async name => page.screenshot({ path: `${out}/${name}.png` });
+  h.fake.db.profile.is_admin = true;
   await h.open();
   await h.net('down');
   await page.click('[data-start]');
@@ -25,23 +25,19 @@ const out = process.argv[2] ?? '.';
   await h.net('down');
   await page.fill('[data-goal="3"]', '9');
   await page.locator('[data-goal="3"]').blur();
-  await page.waitForTimeout(2500);
-  await page.locator('#syncCard').scrollIntoViewIfNeeded();
-  await shot('2-settings-sync');
-  await page.click('[data-act="showLog"]');
+  await page.waitForTimeout(6000);
+  await page.locator('#notSaved').scrollIntoViewIfNeeded();
+  await shot('2-settings');
+  await page.click('[data-act="issues"]');
   await page.waitForTimeout(300);
-  await shot('3-sync-log');
+  await shot('3-unsaved-changes');
   await page.evaluate(() => document.querySelector('.scrim').remove());
-  h.fake.auth = 'revoked';
-  await h.net('online');
-  await page.evaluate(key => {
-    const s = JSON.parse(localStorage.getItem(key));
-    s.expires_at = Math.floor(Date.now() / 1000) - 60;
-    localStorage.setItem(key, JSON.stringify(s));
-  }, AUTH_KEY);
   await page.goto(`${h.url}#/`);
-  await page.reload();
-  await page.waitForSelector('.relogin');
-  await shot('4-logged-out');
+  await page.waitForTimeout(300);
+  await shot('4-home');
+  await page.goto(`${h.url}#/admin`);
+  await page.click('.synclogbox summary');
+  await page.locator('.synclogbox').scrollIntoViewIfNeeded();
+  await shot('5-admin-log');
   await h.close();
 })();

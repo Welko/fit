@@ -111,7 +111,7 @@ for (const mode of ['down', 'hang']) {
     await logSet(h, 2, 0, 12, 30);
     await logSet(h, 2, 1, 11, 30);
     await h.page.waitForTimeout(2500);
-    assert.match(await label(h), /Saved on phone/);
+    assert.match(await label(h), /Not saved yet|Saving…/); // (still trying while a request hangs)
     await finish(h);
     const mine = await appTraining(h);
     assert.equal(h.fake.trainings().length, 0, 'nothing reached the server');
@@ -299,7 +299,13 @@ test('a refused change waits aside; the rest goes on', async h => {
   await h.synced();
   assert.ok(h.fake.db.favourites.has(5), 'the favourite after it was saved');
   await h.page.goto(`${h.url}#/settings`);
-  assert.match(await h.page.textContent('#syncCard'), /Not saved: weekly goal/);
+  await h.tap('[data-act="issues"]');
+  assert.match(await h.page.textContent('.sheet'), /Not saved: weekly goal/);
+  await h.tap('.sheet [data-retry]');
+  await h.page.waitForSelector('.sheet [data-discard]', { timeout: 10_000 }); // refused again: back in the list
+  await h.tap('.sheet [data-discard]');
+  assert.equal((await h.status()).failed, 0, 'discarded');
+  assert.match(await h.page.textContent('.sheet'), /Nothing left to resolve/);
 });
 
 test('opening without a connection after the login token ran out (an hour)', async h => {

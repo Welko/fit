@@ -4,6 +4,9 @@ import { fmtDay, fmtTime } from '../format.js';
 import { icon } from '../icons.js';
 import { planById, state } from '../data/state.js';
 import { issueLines, issueReason, setResolved, unresolved } from '../data/issues.js';
+import { describe, discardFailed, failed, retryFailed } from '../data/outbox.js';
+import { refreshFromServer } from '../data/load.js';
+import { offStatus, onStatus } from '../data/net.js';
 import { openSheet } from './dialog.js';
 
 function planName(issue) {
@@ -25,14 +28,42 @@ function card(issue) {
     ${box}</div>`;
 }
 
+/** A change this phone could not save (refused): try again, or let it go. */
+const failedCard = op => `<div class="iss"><div class="h"><span class="name">Not saved: ${esc(describe(op))}</span></div>
+  <div class="mute small why">This change couldn’t be saved. Try again, or discard it.</div>
+  <div class="row"><button class="btn" data-retry="${op.seq}">Try again</button><button class="btn" data-discard="${op.seq}">Discard</button></div></div>`;
+
 /** Opens the list; onClose runs after it closes (to update the screen below). */
 export function openIssues({ all, onClose }) {
   const list = () => (all ? state.issues : unresolved());
+  const items = () => failed().map(failedCard).join('') + list().map(card).join('');
+  const empty = `<p class="mute">${icon('check', 18)} Nothing left to resolve.</p>`;
+  const redraw = () => {
+    const box = sheet.querySelector('.isslist');
+    if (box) box.outerHTML = `<div class="isslist">${items() || empty}</div>`;
+  };
+  // A change tried again may be refused again (or saved): the list follows while open.
+  const onNet = () => redraw();
+  onStatus(onNet);
   const body = () => `<p class="small mute intro">Changes that couldn’t be saved as they were, for example when two devices changed the same set. Add them by hand, then mark them resolved.</p>
-    <div class="isslist">${list().map(card).join('') || `<p class="mute">${icon('check', 18)} Nothing left to resolve.</p>`}</div>`;
+    <div class="isslist">${items() || `<p class="mute">${icon('check', 18)} Nothing left to resolve.</p>`}</div>`;
   openSheet('Unsaved changes', body(), {
-    onClick() {},
-    onClose,
+    onClick(ev) {
+      const retry = ev.target.closest('[data-retry]');
+      const discard = ev.target.closest('[data-discard]');
+      const op = failed().find(o => String(o.seq) === (retry ?? discard)?.dataset[retry ? 'retry' : 'discard']);
+      if (!op) return;
+      if (retry) retryFailed(op);
+      else {
+        discardFailed(op);
+        refreshFromServer().catch(() => {}); // what the account has, without the discarded change
+      }
+      redraw();
+    },
+    onClose(value) {
+      offStatus(onNet);
+      onClose(value);
+    },
   });
   const sheet = document.querySelector('.sheet:last-of-type');
   sheet.addEventListener('change', ev => {
@@ -41,6 +72,6 @@ export function openIssues({ all, onClose }) {
     const issue = state.issues.find(i => String(i.id) === box.dataset.issue);
     setResolved(issue, box.checked);
     // Settings keeps resolved ones (short form); Home's list keeps them until it closes.
-    if (all) sheet.querySelector('.isslist').outerHTML = `<div class="isslist">${list().map(card).join('')}</div>`;
+    if (all) sheet.querySelector('.isslist').outerHTML = `<div class="isslist">${items()}</div>`;
   });
 }

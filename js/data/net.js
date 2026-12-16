@@ -34,6 +34,7 @@ export const netStatus = () => status;
 export function onStatus(fn) {
   listeners.add(fn);
 }
+export const offStatus = fn => listeners.delete(fn);
 const notify = () => listeners.forEach(fn => fn(status));
 
 /** Starts a round after `delay` ms (sooner if one is already due sooner). */

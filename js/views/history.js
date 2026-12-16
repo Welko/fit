@@ -7,6 +7,7 @@ import { setsByCategory, total } from '../stats.js';
 import { colorVar, legend, topBar } from '../ui/parts.js';
 import { go, refresh } from '../router.js';
 import { issueLines, unresolved } from '../data/issues.js';
+import { describe, failed } from '../data/outbox.js';
 import { openIssues } from '../ui/issues-sheet.js';
 
 // One page per month. A week spanning two months shows in full under both.
@@ -95,6 +96,12 @@ export function render(param) {
 /** The latest unresolved sync issue, as a warning that opens the list. */
 function issueWarning() {
   const issue = unresolved()[0];
+  const refused = failed()[0];
+  if (!issue && refused) {
+    return `<button class="wwarn" data-act="issues">${icon('warn', 24, 'w')}
+    <span class="t"><span class="name">Some changes weren’t saved</span><br><span class="mute small">${esc(describe(refused).replace(/^./, c => c.toUpperCase()))}</span></span>
+    ${icon('chev', 20, 'chv')}</button>`;
+  }
   if (!issue) return '';
   const n = issueLines(issue).lines.length;
   const what = n ? `${plural(n, 'set')} need${n === 1 ? 's' : ''} adding by hand` : 'needs a look';

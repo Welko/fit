@@ -167,7 +167,7 @@ async function send(training) {
     if (m.error?.message !== m.shown) {
       m.shown = error.message;
       log('sync', `refused: ${error.message}`);
-      toast(`Saved on this phone, but the server refused it: ${error.message}`);
+      toast('A change to this training couldn’t be saved. It stays on this phone.');
     }
   } finally {
     m.running = false;
@@ -324,13 +324,13 @@ export const sendMark = () => sends;
 /** True if a send of this training started after `mark`. */
 export const sentSince = (training, mark) => (metaOf(training).sent ?? 0) > mark;
 
-/** "Synced" / "Saved on phone", for the training screen. */
+/** "Saved" / "Not saved yet", for the training screen. */
 export function syncLabel(training) {
   const m = metaOf(training);
-  if (!dirty(training) && !waitsForIds(training)) return { text: 'Synced', cls: 'ok' };
-  if (m.error?.kind === 'refused') return { text: 'Saved on phone · sync failed', cls: 'wait' };
-  if (m.error?.kind === 'network' || waitsForIds(training)) return { text: 'Saved on phone · offline', cls: 'wait' };
-  return { text: 'Saved on phone · syncing', cls: 'wait' };
+  if (!dirty(training) && !waitsForIds(training)) return { text: 'Saved', cls: 'ok' };
+  if (m.error?.kind === 'refused') return { text: 'Couldn’t save', cls: 'wait' };
+  if (m.error?.kind === 'network' || waitsForIds(training)) return { text: 'Not saved yet', cls: 'wait' };
+  return { text: 'Saving…', cls: 'wait' };
 }
 
 /** Updates the sync labels on screen without re-rendering (keeps the keyboard open). */

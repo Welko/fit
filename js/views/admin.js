@@ -5,6 +5,7 @@ import { esc } from '../dom.js';
 import { state } from '../data/state.js';
 import { backTo, refresh } from '../router.js';
 import { topBar } from '../ui/parts.js';
+import { logText } from '../data/diag.js';
 
 // Free plan quotas (supabase.com/pricing).
 const MB = 1024 ** 2;
@@ -85,8 +86,20 @@ export function render() {
       </div>
       ${invited ? `<div class="small mute sent">✓ Invitation sent to ${esc(invited)}</div>` : ''}
     </form>
-    ${usageHtml()}`;
+    ${usageHtml()}
+    <details class="card synclogbox">
+      <summary class="name">Connection log on this phone</summary>
+      <div class="small mute">What the app did with the connection and the phone’s storage, newest last. Copy it when something went wrong.</div>
+      <button class="btn" data-act="copyLog">Copy log</button>
+      <pre class="synclog">${esc(logText())}</pre>
+    </details>`;
 }
+
+export const actions = {
+  copyLog(el) {
+    navigator.clipboard.writeText(logText()).then(() => { el.textContent = 'Copied ✓'; }, () => { el.textContent = 'Select the text to copy it'; });
+  },
+};
 
 export async function submit(form) {
   const email = form.email.value.trim();

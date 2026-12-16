@@ -1,6 +1,6 @@
 // A short log of what the app did with the connection and the phone's storage,
 // kept on the phone, so a problem can be looked at after it happened
-// (Settings → Sync → Show log). Nothing here is sent anywhere.
+// (Admin page → Connection log). Nothing here is sent anywhere.
 const KEY = 'reps.log';
 const MAX = 300;
 const STALL_MS = 1000; // the screen did not respond for this long

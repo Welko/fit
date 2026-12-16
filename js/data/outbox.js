@@ -142,7 +142,7 @@ async function flush() {
       op.failed = { message: error.message, at: Date.now() };
       log('outbox', `refused ${op.kind}: ${error.message}`);
       putOp(stored(op)).catch(() => {});
-      toast(`Not saved: ${describe(op)}. ${error.message}`);
+      toast(`Not saved: ${describe(op)}. See Settings → Unsaved changes.`);
     }
   }
   // Changes that need something that can no longer be made (it failed): failed too.

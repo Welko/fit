@@ -55,8 +55,8 @@ export function render() {
         <input inputmode="numeric" data-goal="${c.id}" value="${state.goals[c.id] ?? ''}" placeholder="–" aria-label="${esc(c.name)} sets per week">
         <span class="u">sets</span></label>`).join('')}
     </section>
-    <section class="card stepset">
-      <label class="goalrow"><span>Weight step<br><span class="small mute">For dragging a weight up or down</span></span>
+    <section class="card stepset oneline">
+      <label class="goalrow"><span>Weight step</span>
         <input inputmode="decimal" data-step value="${fmtKg(state.profile.weightStep)}" aria-label="Weight step in kg">
         <span class="u">kg</span></label>
     </section>
@@ -72,7 +72,7 @@ export function render() {
     </div>`;
 }
 
-/** Watch settings: only for people with a watch connected (none can be yet: the watch app comes later). */
+/** Watch settings: only for people with a watch connected (none can be yet: the watch app comes later). The weight step above applies to the watch too. */
 function watchSection() {
   const watch = state.profile.watch; // { name, since } once a watch is connected
   if (!watch) return '';

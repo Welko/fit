@@ -478,6 +478,71 @@ select pg_temp.as_user('bbbbbbbb-0000-0000-0000-00000000000b');
 select pg_temp.eq($q$select count(*) from public.plans where client_id = '33333333-0000-0000-0000-000000000001' and name = 'RLS test renamed'$q$, 1);
 delete from public.plans where client_id = '33333333-0000-0000-0000-000000000001';
 select pg_temp.eq($q$select count(*) from public.plans where client_id = '33333333-0000-0000-0000-000000000001'$q$, 0);
+-- The watch (0021): reads its own data only; its OAuth client is not limited like AI apps.
+create function pg_temp.as_client(uid text, client text) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', uid, 'role', 'authenticated', 'client_id', client)::text, true);
+  perform set_config('request.jwt.claim.sub', uid, true);
+  execute 'set local role authenticated';
+end $$;
+select pg_temp.as_admin();
+select set_config('rls_test.watch', (select client_id from private.app_clients where name = 'Reps watch'), true);
+select pg_temp.as_client('bbbbbbbb-0000-0000-0000-00000000000b', current_setting('rls_test.watch'));
+select pg_temp.eq($q$select (not private.from_ai_app())::int$q$, 1);
+insert into public.plans (name, abbr) values ('RLS test watch plan', 'WP');
+select set_config('rls_test.wb', format($j${"v": 1, "batch_id": "%s", "source": "garmin",
+  "training": {"client_id": "44444444-0000-0000-0000-000000000001", "at": "%s", "set": {"started_at": "%s", "plan_id": %s}},
+  "items": [{"client_id": "44444444-0000-0000-0000-0000000000a1", "set": {"position": 1, "kind": "exercise", "exercise_id": %s, "started_at": "%s"}}],
+  "sets": [{"client_id": "44444444-0000-0000-0000-0000000000b1", "item": "44444444-0000-0000-0000-0000000000a1", "set": {"position": 1, "value": 10, "weight_kg": 61.25}}]}$j$,
+  gen_random_uuid(), now(), now() - interval '10 minutes', (select id from public.plans where name = 'RLS test watch plan'),
+  current_setting('rls_test.ex'), now() - interval '9 minutes'), true);
+select pg_temp.eq($q$select (pg_temp.sync(current_setting('rls_test.wb'))->>'status' = 'saved')::int$q$, 1);
+-- 25 more changes from the watch: all saved (an AI app stops at 20 a day).
+do $$ begin
+  for n in 1..25 loop
+    if public.sync_training(format('{"v": 1, "batch_id": "%s", "source": "garmin", "training": {"client_id": "44444444-0000-0000-0000-000000000001"},
+        "sets": [{"client_id": "%s", "item": "44444444-0000-0000-0000-0000000000a1", "set": {"position": %s, "value": 8}}]}',
+        gen_random_uuid(), gen_random_uuid(), n + 1)::jsonb)->>'status' <> 'saved' then
+      raise exception 'watch change % was not saved', n;
+    end if;
+  end loop;
+end $$;
+select pg_temp.eq($q$select revision from public.trainings where client_id = '44444444-0000-0000-0000-000000000001'$q$, 26);
+-- What the watch reads: own data, the training as the app loads it.
+select pg_temp.eq($q$select (public.watch_data()->>'weight_step')::numeric * 100$q$, 250);
+select pg_temp.eq($q$select jsonb_array_length(public.watch_data()->'plans')$q$, (select count(*) from public.plans));
+select pg_temp.eq($q$select count(*) from jsonb_array_elements(public.watch_data()->'plans') p where p->>'name' = 'RLS test watch plan' and p->>'abbr' = 'WP'$q$, 1);
+select pg_temp.eq($q$select jsonb_array_length(public.watch_data()->'exercises')$q$, (select count(*) from public.exercises));
+select pg_temp.eq($q$select (public.watch_training()->'training'->>'client_id' = '44444444-0000-0000-0000-000000000001')::int$q$, 1);
+select pg_temp.eq($q$select jsonb_array_length(public.watch_training()->'training'->'items'->0->'sets')$q$, 26);
+select pg_temp.eq($q$select ((public.watch_training()->'training'->'items'->0->'sets'->0->>'weight_kg')::numeric * 100)::bigint$q$, 6125);
+select pg_temp.eq($q$select (public.watch_poll('44444444-0000-0000-0000-000000000001')->'running'->>'revision')::bigint$q$, 26);
+select pg_temp.eq($q$select (public.watch_poll('44444444-0000-0000-0000-000000000001')->'training'->>'ended')::boolean::int$q$, 0);
+select pg_temp.eq($q$select (public.watch_training('22222222-0000-0000-0000-000000000001')->'training'->>'archived')::boolean::int$q$, 1);
+-- An AI app with the same user is still limited (its changes are kept as issues, not lost).
+select pg_temp.as_client('bbbbbbbb-0000-0000-0000-00000000000b', 'some-ai-app');
+select pg_temp.eq($q$select private.from_ai_app()::int$q$, 1);
+do $$ declare parked int := 0; begin
+  for n in 1..25 loop
+    if public.sync_training(format('{"v": 1, "batch_id": "%s", "source": "ai", "training": {"client_id": "44444444-0000-0000-0000-000000000001"},
+        "sets": [{"client_id": "%s", "item": "44444444-0000-0000-0000-0000000000a1", "set": {"position": %s, "value": 7}}]}',
+        gen_random_uuid(), gen_random_uuid(), n + 30)::jsonb)->>'status' = 'parked' then
+      parked := parked + 1;
+    end if;
+  end loop;
+  if parked = 0 then raise exception 'the AI app limit did not apply'; end if;
+end $$;
+-- Someone else sees none of it.
+select pg_temp.as_client('aaaaaaaa-0000-0000-0000-00000000000a', current_setting('rls_test.watch'));
+select pg_temp.eq($q$select (public.watch_training('44444444-0000-0000-0000-000000000001')->'training' = 'null'::jsonb)::int$q$, 1);
+select pg_temp.eq($q$select (public.watch_poll('44444444-0000-0000-0000-000000000001')->'training' = 'null'::jsonb)::int$q$, 1);
+select pg_temp.eq($q$select count(*) from jsonb_array_elements(public.watch_data()->'plans') p where p->>'name' = 'RLS test watch plan'$q$, 0);
+select pg_temp.fails($q$select count(*) from private.app_clients$q$);
+select pg_temp.as_admin();
+set local role anon;
+select pg_temp.fails($q$select public.watch_data()$q$);
+select pg_temp.fails($q$select public.watch_poll(null)$q$);
 select pg_temp.as_admin();
 set local role anon;
 select pg_temp.fails($q$select public.sync_training('{"v": 1}')$q$);

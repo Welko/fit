@@ -69,8 +69,11 @@ class LogView extends WatchUi.View {
     }
 
     function save() as Void {
-        Model.logSet(entry, value, weightG > 0 ? weightG : null, Model.now());
-        WatchUi.popView(WatchUi.SLIDE_DOWN);
+        if (Model.running()) {
+            var item = Model.logSet(entry, value, weightG > 0 ? weightG : null, Model.now());
+            if (Nav.trainingView != null) { Nav.trainingView.follow(item["clientId"]); }
+        }
+        Nav.pop(WatchUi.SLIDE_DOWN);
     }
 }
 
@@ -86,7 +89,7 @@ class LogDelegate extends WatchUi.BehaviorDelegate {
         var key = evt.getKey();
         if (key == WatchUi.KEY_UP) { view.step(1); return true; }
         if (key == WatchUi.KEY_DOWN) { view.step(-1); return true; }
-        if (key == WatchUi.KEY_ESC) { WatchUi.popView(WatchUi.SLIDE_DOWN); return true; }
+        if (key == WatchUi.KEY_ESC) { Nav.pop(WatchUi.SLIDE_DOWN); return true; }
         if (key == WatchUi.KEY_ENTER) {
             // START moves from reps to kg, then saves.
             if (view.focus == 0) { view.focus = 1; WatchUi.requestUpdate(); } else { view.save(); }
@@ -99,7 +102,7 @@ class LogDelegate extends WatchUi.BehaviorDelegate {
         var xy = evt.getCoordinates();
         var id = Ui.hit(view.targets, xy[0], xy[1]);
         if (id == :save) { view.save(); }
-        else if (id == :cancel) { WatchUi.popView(WatchUi.SLIDE_DOWN); }
+        else if (id == :cancel) { Nav.pop(WatchUi.SLIDE_DOWN); }
         else if (id == :minus0 || id == :plus0 || id == :field0) { view.focus = 0; if (id != :field0) { view.step(id == :plus0 ? 1 : -1); } }
         else if (id == :minus1 || id == :plus1 || id == :field1) { view.focus = 1; if (id != :field1) { view.step(id == :plus1 ? 1 : -1); } }
         WatchUi.requestUpdate();
@@ -111,7 +114,7 @@ class LogDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onBack() as Boolean {
-        WatchUi.popView(WatchUi.SLIDE_DOWN);
+        Nav.pop(WatchUi.SLIDE_DOWN);
         return true;
     }
 

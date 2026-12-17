@@ -4,20 +4,26 @@ import Toybox.WatchUi;
 // Screen 1: pick a plan. Only shown when no training is running.
 module PlanMenu {
     function create() as [WatchUi.Views, WatchUi.InputDelegates] {
+        var view = new ListView("Plans", new Lang.Method(PlanMenu, :rows), new Lang.Method(PlanMenu, :choose));
+        view.empty = "No plans yet. Make them in the Reps app.";
+        return [view, new ListDelegate(view)];
+    }
+
+    /** The rows, made again on every redraw: plans can change on the phone. */
+    function rows() as Array {
         var rows = [];
         for (var i = 0; i < Model.plans.size(); i++) {
             var plan = Model.plans[i];
             rows.add({ "title" => plan["name"], "sub" => exercisesText(plan), "tileColor" => Ui.color(plan["color"]), "tileText" => abbr(plan) });
         }
-        var view = new ListView("Plans", rows, new Lang.Method(PlanMenu, :choose));
-        view.empty = "No plans yet. Make them in the Reps app.";
-        return [view, new ListDelegate(view)];
+        return rows;
     }
 
     function choose(i as Number) as Void {
+        if (i >= Model.plans.size()) { return; }
         var plan = Model.plans[i];
         var view = new ConfirmView(plan["name"], exercisesText(plan), "Start");
-        WatchUi.pushView(view, new ConfirmDelegate(view, :start, plan["id"]), WatchUi.SLIDE_LEFT);
+        Nav.push(view, new ConfirmDelegate(view, :start, plan["id"]), WatchUi.SLIDE_LEFT);
     }
 
     /**

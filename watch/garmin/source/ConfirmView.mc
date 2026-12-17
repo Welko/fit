@@ -43,23 +43,19 @@ class ConfirmDelegate extends WatchUi.BehaviorDelegate {
     function ok() as Void {
         var at = Model.now();
         if (kind == :start) {
-            Model.startTraining(data, at);
-            var tv = new TrainingView();
-            WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
-            WatchUi.switchToView(tv, new TrainingDelegate(tv), WatchUi.SLIDE_LEFT);
-        } else {
+            // A training started on the phone meanwhile: show that one instead.
+            if (!Model.running()) { Model.startTraining(data, at); }
+        } else if (Model.running()) {
             Model.finishTraining(at);
-            Model.closeFinished();
-            WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
-            var menu = PlanMenu.create();
-            WatchUi.switchToView(menu[0], menu[1], WatchUi.SLIDE_LEFT);
+            Sync.closeTraining();
         }
+        Nav.update();
     }
 
     function onKey(evt as WatchUi.KeyEvent) as Boolean {
         var key = evt.getKey();
         if (key == WatchUi.KEY_ENTER) { ok(); return true; }
-        if (key == WatchUi.KEY_ESC) { WatchUi.popView(WatchUi.SLIDE_RIGHT); return true; }
+        if (key == WatchUi.KEY_ESC) { Nav.pop(WatchUi.SLIDE_RIGHT); return true; }
         return false;
     }
 
@@ -67,12 +63,12 @@ class ConfirmDelegate extends WatchUi.BehaviorDelegate {
         var xy = evt.getCoordinates();
         var id = Ui.hit(view.targets, xy[0], xy[1]);
         if (id == :ok) { ok(); }
-        else if (id == :back) { WatchUi.popView(WatchUi.SLIDE_RIGHT); }
+        else if (id == :back) { Nav.pop(WatchUi.SLIDE_RIGHT); }
         return true;
     }
 
     function onBack() as Boolean {
-        WatchUi.popView(WatchUi.SLIDE_RIGHT);
+        Nav.pop(WatchUi.SLIDE_RIGHT);
         return true;
     }
 }

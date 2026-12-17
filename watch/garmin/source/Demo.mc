@@ -1,11 +1,13 @@
 import Toybox.Lang;
 import Toybox.WatchUi;
 
-// Fake data until login and sync exist. SCENE > 0 opens a given screen for screenshots.
+// Fake data for screenshots: SCENE > 0 opens a given screen with it (no login,
+// nothing sent). SCENE 0 is the real app.
 module Demo {
     const SCENE = 0;
 
     function setup() as Void {
+        if (SCENE == 0) { return; }
         Model.exercises = {
             1 => { "name" => "Bench press", "measure" => "reps" },
             2 => { "name" => "Back squat", "measure" => "reps" },
@@ -45,13 +47,13 @@ module Demo {
     /** 12 minutes in: bench press with two sets, then squats with one. */
     function fakeTraining() as Void {
         var at = Model.now();
-        Model.startTraining(11, at - 754);
+        Model.startTraining(11, at - 754000l);
         var list = Model.entries();
-        Model.logSet(list[0], 10, 60000, at - 700);
-        Model.logSet(list[0], 9, 60000, at - 560);
+        Model.logSet(list[0], 10, 60000, at - 700000l);
+        Model.logSet(list[0], 9, 60000, at - 560000l);
         list = Model.entries();
-        Model.logSet(list[1], 8, 80000, at - 300);
-        if (SCENE == 6) { Model.startBreak(at - 83); }
+        Model.logSet(list[1], 8, 80000, at - 300000l);
+        if (SCENE == 6) { Model.startBreak(at - 83000l); }
     }
 
     function initialView() as [WatchUi.Views, WatchUi.InputDelegates] or Null {

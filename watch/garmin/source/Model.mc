@@ -4,9 +4,10 @@ import Toybox.Lang;
 import Toybox.Time;
 
 // The training on the watch, kept as plain Dictionaries so it can be written to
-// Application.Storage after every change and sent to the server as it is.
-// It mirrors js/data/trainings.js. Times are seconds since 1970 (UTC);
-// weights are whole grams.
+// Application.Storage after every change. It mirrors js/data/trainings.js.
+// Times are milliseconds since 1970 (UTC, Long), as on the phone, so they go
+// back to the server exactly as they came; weights are whole grams.
+// Every change is written to the watch first (save), then handed to Sync.
 module Model {
 
     // Exercises by id: { "name" => String, "measure" => "reps" or "time" }.
@@ -20,8 +21,8 @@ module Model {
 
     const STORAGE_KEY = "training";
 
-    function now() as Number {
-        return Time.now().value();
+    function now() as Long {
+        return Time.now().value().toLong() * 1000l;
     }
 
     /** A random UUID v4 for a new row. */
@@ -38,14 +39,38 @@ module Model {
         return s;
     }
 
-    /** Everything is written to the watch first, so nothing is lost. */
+    /** After every change: written to the watch first, so nothing is lost, then sent. */
     function save() as Void {
+        saveLocal();
+        Sync.changed();
+    }
+
+    function saveLocal() as Void {
         Application.Storage.setValue(STORAGE_KEY, training as Application.PropertyValueType);
     }
 
+    /** The training and the data last loaded from the server, kept for when there is no connection. */
     function load() as Void {
         var t = Application.Storage.getValue(STORAGE_KEY);
         training = t instanceof Dictionary ? t : null;
+        var d = Application.Storage.getValue("data");
+        if (d instanceof Dictionary) {
+            exercises = d["exercises"];
+            plans = d["plans"];
+            weightStepG = d["weightStepG"];
+        }
+    }
+
+    /** Exercises, plans and the weight step from the server. */
+    function setData(ex as Dictionary, pl as Array, stepG as Number) as Void {
+        exercises = ex;
+        plans = pl;
+        weightStepG = stepG;
+        Application.Storage.setValue("data", { "exercises" => ex, "plans" => pl, "weightStepG" => stepG } as Application.PropertyValueType);
+    }
+
+    function running() as Boolean {
+        return training != null && training["end"] == null && training["archived"] != true;
     }
 
     function exercise(id) as Dictionary {
@@ -66,8 +91,9 @@ module Model {
 
     // Trainings
 
-    function startTraining(planId, at as Number) as Dictionary {
-        training = { "clientId" => newId(), "start" => at, "end" => null, "planId" => planId, "items" => [] };
+    function startTraining(planId, at as Long) as Dictionary {
+        training = { "id" => null, "clientId" => newId(), "revision" => 0, "start" => at, "end" => null, "planId" => planId,
+            "note" => null, "archived" => false, "items" => [] };
         save();
         return training;
     }
@@ -158,7 +184,7 @@ module Model {
     function addItem(fields as Dictionary) as Dictionary {
         var item = {
             "clientId" => newId(), "position" => nextPosition(items()), "kind" => "exercise", "exerciseId" => null,
-            "breakSeconds" => null, "breakStartedAt" => null, "start" => null, "end" => null, "sets" => []
+            "breakSeconds" => null, "breakStartedAt" => null, "start" => null, "end" => null, "note" => null, "sets" => []
         };
         var keys = fields.keys();
         for (var i = 0; i < keys.size(); i++) { item[keys[i]] = fields[keys[i]]; }
@@ -166,7 +192,7 @@ module Model {
         return item;
     }
 
-    function endExercises(at as Number) as Void {
+    function endExercises(at as Long) as Void {
         var list = items();
         for (var i = 0; i < list.size(); i++) {
             if (isRunningExercise(list[i])) { list[i]["end"] = at > list[i]["start"] ? at : list[i]["start"]; }
@@ -174,7 +200,7 @@ module Model {
     }
 
     /** A new exercise starts now and ends the one before. */
-    function addExercise(exerciseId, at as Number) as Dictionary {
+    function addExercise(exerciseId, at as Long) as Dictionary {
         endBreaks(at);
         endExercises(at);
         var item = addItem({ "exerciseId" => exerciseId, "start" => at });
@@ -191,18 +217,24 @@ module Model {
     }
 
     /** A break also ends the running exercise. */
-    function startBreak(at as Number) as Void {
+    function startBreak(at as Long) as Void {
         endExercises(at);
         addItem({ "kind" => "break", "breakStartedAt" => at });
         save();
     }
 
-    function endBreaks(at as Number) as Void {
+    function endBreaks(at as Long) as Void {
         var list = items();
         for (var i = 0; i < list.size(); i++) {
-            if (isRunningBreak(list[i])) { list[i]["breakSeconds"] = at - list[i]["breakStartedAt"]; }
+            if (isRunningBreak(list[i])) { list[i]["breakSeconds"] = seconds(at - list[i]["breakStartedAt"]); }
         }
         save();
+    }
+
+    /** Whole seconds of a length in milliseconds (never below 0). */
+    function seconds(ms) as Number {
+        var s = (ms / 1000).toNumber();
+        return s < 0 ? 0 : s;
     }
 
     /** The ended break at the end of the training, which can be resumed. */
@@ -214,13 +246,13 @@ module Model {
     }
 
     /** Break: resumes the last break if no set was logged since, else starts a new one. */
-    function takeBreak(at as Number) as Void {
+    function takeBreak(at as Long) as Void {
         var last = lastEndedBreak();
         if (last == null) {
             startBreak(at);
             return;
         }
-        if (last["breakStartedAt"] == null) { last["breakStartedAt"] = at - last["breakSeconds"]; }
+        if (last["breakStartedAt"] == null) { last["breakStartedAt"] = at - last["breakSeconds"].toLong() * 1000l; }
         last["breakSeconds"] = null;
         save();
     }
@@ -229,7 +261,7 @@ module Model {
      * A new set in the exercise just before the training's last break takes that
      * break with it: the break becomes a row in between the sets.
      */
-    function takeBreakAsRest(item as Dictionary, set as Dictionary, at as Number) as Boolean {
+    function takeBreakAsRest(item as Dictionary, set as Dictionary, at as Long) as Boolean {
         var list = items();
         var k = list.indexOf(item);
         if (k < 0 || k + 2 != list.size()) { return false; }
@@ -237,9 +269,9 @@ module Model {
         if (!"break".equals(brk["kind"])) { return false; }
         var others = loggedSets(item);
         if (others.size() == 0 || (others.size() == 1 && others[0] == set)) { return false; }
-        var seconds = isRunningBreak(brk) ? at - brk["breakStartedAt"] : brk["breakSeconds"];
+        var length = isRunningBreak(brk) ? seconds(at - brk["breakStartedAt"]) : brk["breakSeconds"];
         var sets = item["sets"] as Array;
-        var row = { "clientId" => newId(), "position" => 0, "value" => seconds, "weightG" => null, "continues" => false, "isBreak" => true };
+        var row = { "clientId" => newId(), "position" => 0, "value" => length, "weightG" => null, "continues" => false, "isBreak" => true };
         var j = sets.indexOf(set);
         var before = sets.slice(0, j);
         before.add(row);
@@ -249,9 +281,23 @@ module Model {
         return true;
     }
 
-    /** Logs a set; a planned exercise not yet in the training is added first. Returns the item. */
-    function logSet(entry as Dictionary, value as Number, weightG as Number or Null, at as Number) as Dictionary {
+    /** The training's item with this row id, or null (e.g. removed on the phone meanwhile). */
+    function itemByClientId(id) as Dictionary or Null {
+        var list = items();
+        for (var i = 0; i < list.size(); i++) {
+            if (id != null && id.equals(list[i]["clientId"])) { return list[i]; }
+        }
+        return null;
+    }
+
+    /**
+     * Logs a set; a planned exercise not yet in the training is added first. Returns the item.
+     * The training may have been reloaded from the server while the set was typed in,
+     * so the exercise is looked up again by its id.
+     */
+    function logSet(entry as Dictionary, value as Number, weightG as Number or Null, at as Long) as Dictionary {
         var item = entry["item"];
+        if (item != null) { item = itemByClientId(item["clientId"]); }
         if (item == null) {
             item = addExercise(entry["exerciseId"], at);
             entry["item"] = item;
@@ -265,7 +311,7 @@ module Model {
     }
 
     /** Ends breaks and exercises, drops exercises without sets and stores the end time. */
-    function finishTraining(at as Number) as Void {
+    function finishTraining(at as Long) as Void {
         endBreaks(at);
         endExercises(at);
         training["end"] = at;
@@ -275,16 +321,6 @@ module Model {
             if (!"exercise".equals(list[i]["kind"]) || loggedSets(list[i]).size() > 0) { kept.add(list[i]); }
         }
         training["items"] = kept;
-        save();
-    }
-
-    /** A finished training waits in the outbox until the server has it; then a new one can start. */
-    function closeFinished() as Void {
-        var outbox = Application.Storage.getValue("outbox");
-        if (!(outbox instanceof Array)) { outbox = []; }
-        outbox.add(training);
-        Application.Storage.setValue("outbox", outbox as Application.PropertyValueType);
-        training = null;
         save();
     }
 

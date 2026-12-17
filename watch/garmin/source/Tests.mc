@@ -63,7 +63,7 @@ function setUpTraining() as Void {
         { "exerciseId" => 2, "sets" => 3, "setsMax" => null, "min" => 5, "max" => 5, "weightG" => 80000 },
         { "exerciseId" => 3, "sets" => 2, "setsMax" => null, "min" => 45, "max" => null, "weightG" => null }
     ] }];
-    Model.startTraining(7, 1000);
+    Model.startTraining(7, 1000000l);
 }
 
 (:test)
@@ -73,7 +73,7 @@ function testEntriesOrder(logger as Test.Logger) as Boolean {
     Test.assertEqual(list.size(), 3);
     Test.assert(list[0]["item"] == null);
     // Logging the second planned exercise puts it first: exercises in the training, then Up next.
-    Model.logSet(list[1], 5, 80000, 1100);
+    Model.logSet(list[1], 5, 80000, 1100000l);
     list = Model.entries();
     Test.assertEqual(list.size(), 3);
     Test.assertEqual(list[0]["exerciseId"], 2);
@@ -90,7 +90,7 @@ function testPrefill(logger as Test.Logger) as Boolean {
     var p = Model.prefill(list[0]);
     Test.assertEqual(p[0], 8);       // the plan's lower number
     Test.assertEqual(p[1], 60000);
-    Model.logSet(list[0], 10, 62500, 1100);
+    Model.logSet(list[0], 10, 62500, 1100000l);
     p = Model.prefill(Model.entries()[0]);
     Test.assertEqual(p[0], 10);      // the last set
     Test.assertEqual(p[1], 62500);
@@ -101,16 +101,16 @@ function testPrefill(logger as Test.Logger) as Boolean {
 function testBreakResumesUntilASetIsLogged(logger as Test.Logger) as Boolean {
     setUpTraining();
     var e = Model.entries()[0];
-    Model.logSet(e, 8, 60000, 1100);
-    Model.takeBreak(1200);
+    Model.logSet(e, 8, 60000, 1100000l);
+    Model.takeBreak(1200000l);
     Test.assert(Model.runningBreak() != null);
-    Test.assert(Model.items()[0]["end"] == 1200); // a break ends the exercise
-    Model.endBreaks(1260);
+    Test.assert(Model.items()[0]["end"] == 1200000l); // a break ends the exercise
+    Model.endBreaks(1260000l);
     Test.assert(Model.runningBreak() == null);
-    Model.takeBreak(1300);                        // no set since: the same break goes on
+    Model.takeBreak(1300000l);                        // no set since: the same break goes on
     Test.assertEqual(Model.items().size(), 2);
-    Test.assertEqual(Model.runningBreak()["breakStartedAt"], 1200);
-    Model.endBreaks(1320);
+    Test.assertEqual(Model.runningBreak()["breakStartedAt"], 1200000l);
+    Model.endBreaks(1320000l);
     Test.assertEqual(Model.items()[1]["breakSeconds"], 120);
     return true;
 }
@@ -119,10 +119,10 @@ function testBreakResumesUntilASetIsLogged(logger as Test.Logger) as Boolean {
 function testSetAfterBreakTakesItAsRest(logger as Test.Logger) as Boolean {
     setUpTraining();
     var e = Model.entries()[0];
-    Model.logSet(e, 8, 60000, 1100);
-    Model.takeBreak(1200);
-    Model.endBreaks(1290);
-    Model.logSet(Model.entries()[0], 8, 60000, 1300);
+    Model.logSet(e, 8, 60000, 1100000l);
+    Model.takeBreak(1200000l);
+    Model.endBreaks(1290000l);
+    Model.logSet(Model.entries()[0], 8, 60000, 1300000l);
     var item = Model.items()[0];
     Test.assertEqual(Model.items().size(), 1);    // the break became a row between the sets
     var sets = item["sets"] as Array;
@@ -132,39 +132,39 @@ function testSetAfterBreakTakesItAsRest(logger as Test.Logger) as Boolean {
     Test.assert(item["end"] == null);             // the exercise goes on
     Test.assertEqual(Model.loggedSets(item).size(), 2);
     // A new break after that set is a new break, not the old one resumed.
-    Model.takeBreak(1400);
-    Test.assertEqual(Model.runningBreak()["breakStartedAt"], 1400);
+    Model.takeBreak(1400000l);
+    Test.assertEqual(Model.runningBreak()["breakStartedAt"], 1400000l);
     return true;
 }
 
 (:test)
 function testSetInAnotherExerciseKeepsTheBreak(logger as Test.Logger) as Boolean {
     setUpTraining();
-    Model.logSet(Model.entries()[0], 8, 60000, 1100);
-    Model.takeBreak(1200);
-    Model.endBreaks(1290);
-    Model.logSet(Model.entries()[1], 5, 80000, 1300); // squat: a new exercise after the break
+    Model.logSet(Model.entries()[0], 8, 60000, 1100000l);
+    Model.takeBreak(1200000l);
+    Model.endBreaks(1290000l);
+    Model.logSet(Model.entries()[1], 5, 80000, 1300000l); // squat: a new exercise after the break
     var list = Model.items();
     Test.assertEqual(list.size(), 3);
     Test.assert("break".equals(list[1]["kind"]));
     Test.assertEqual(list[1]["breakSeconds"], 90);
-    Test.assertEqual(list[2]["start"], 1300);
+    Test.assertEqual(list[2]["start"], 1300000l);
     return true;
 }
 
 (:test)
 function testFinishDropsEmptyExercisesAndSums(logger as Test.Logger) as Boolean {
     setUpTraining();
-    Model.logSet(Model.entries()[0], 10, 60000, 1100);
-    Model.logSet(Model.entries()[0], 8, 62500, 1200);
-    Model.addExercise(2, 1300); // started, nothing logged
-    Model.logSet(Model.entries()[2], 45, null, 1400); // plank: timed, no volume
+    Model.logSet(Model.entries()[0], 10, 60000, 1100000l);
+    Model.logSet(Model.entries()[0], 8, 62500, 1200000l);
+    Model.addExercise(2, 1300000l); // started, nothing logged
+    Model.logSet(Model.entries()[2], 45, null, 1400000l); // plank: timed, no volume
     var s = Model.summary();
     Test.assertEqual(s["exercises"], 2);
     Test.assertEqual(s["sets"], 3);
     Test.assertEqual(s["volumeG"], 1100000l); // 10 × 60 + 8 × 62.5 = 1100 kg
-    Model.finishTraining(1500);
-    Test.assertEqual(Model.training["end"], 1500);
+    Model.finishTraining(1500000l);
+    Test.assertEqual(Model.training["end"], 1500000l);
     Test.assertEqual(Model.items().size(), 2);
     return true;
 }

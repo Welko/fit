@@ -7,17 +7,19 @@ import Toybox.WatchUi;
 // Rows: { "title", "sub", "tileColor" (Number or null), "tileText" }.
 class ListView extends WatchUi.View {
     var heading as String;
-    var rows as Array;
+    var rows as Array = [];
+    var rowsOf as Method;
     var onChoose as Method;
     var sel as Number = 0;
     var targets as Array = [];
     var empty as String = "";
 
-    function initialize(heading as String, rows as Array, onChoose as Method) {
+    function initialize(heading as String, rowsOf as Method, onChoose as Method) {
         View.initialize();
         self.heading = heading;
-        self.rows = rows;
+        self.rowsOf = rowsOf;
         self.onChoose = onChoose;
+        rows = rowsOf.invoke() as Array;
     }
 
     function move(by as Number) as Void {
@@ -36,6 +38,8 @@ class ListView extends WatchUi.View {
         var w = dc.getWidth(), h = dc.getHeight();
         Ui.clear(dc);
         targets = [];
+        rows = rowsOf.invoke() as Array;
+        if (sel >= rows.size()) { sel = rows.size() > 0 ? rows.size() - 1 : 0; }
         if (rows.size() == 0) {
             Ui.wrapped(dc, w / 2, h / 2, w * 70 / 100, Graphics.FONT_SMALL, Ui.MUTE, empty);
             return;

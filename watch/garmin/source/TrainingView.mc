@@ -7,6 +7,8 @@ import Toybox.WatchUi;
 // Screens 3, 5 and 6: one exercise at a time, then the end page.
 class TrainingView extends WatchUi.View {
     var index as Number = 0;  // position in Model.entries(); == size() is the end page
+    // What is on screen, so it stays there when the list changes (an exercise added on the phone).
+    var key as String or Null = null;
     var targets as Array = [];
     var timer as Timer.Timer or Null;
 
@@ -32,15 +34,37 @@ class TrainingView extends WatchUi.View {
     }
 
     function move(by as Number) as Void {
+        var list = Model.entries();
         var n = index + by;
-        if (n < 0 || n > count()) { return; }
+        if (n < 0 || n > list.size()) { return; }
         index = n;
+        key = n < list.size() ? keyOf(list[n]) : "end";
         WatchUi.requestUpdate();
     }
 
     function showEnd() as Void {
         index = count();
+        key = "end";
         WatchUi.requestUpdate();
+    }
+
+    /** An exercise in the training by its row id, a planned one by its exercise. */
+    function keyOf(e as Dictionary) as String {
+        return e["item"] != null ? e["item"]["clientId"] : "plan:" + e["exerciseId"];
+    }
+
+    /** Stays on this exercise of the training (e.g. a planned one that just got its first set). */
+    function follow(clientId as String) as Void {
+        key = clientId;
+    }
+
+    /** Finds what was on screen again after the list changed. */
+    function place(list as Array) as Void {
+        if (key == null) { return; }
+        if (key.equals("end")) { index = list.size(); return; }
+        for (var i = 0; i < list.size(); i++) {
+            if (key.equals(keyOf(list[i]))) { index = i; return; }
+        }
     }
 
     function entry() as Dictionary or Null {
@@ -51,12 +75,14 @@ class TrainingView extends WatchUi.View {
     function onUpdate(dc as Graphics.Dc) as Void {
         var w = dc.getWidth(), h = dc.getHeight();
         var at = Model.now();
-        var list = Model.entries();
-        if (index > list.size()) { index = list.size(); }
         Ui.clear(dc);
         targets = [];
+        if (!Model.running()) { return; } // finished on the phone: the plans come next
+        var list = Model.entries();
+        place(list);
+        if (index > list.size()) { index = list.size(); }
 
-        var clock = Fmt.clock(at - Model.training["start"]);
+        var clock = Fmt.clock(Model.seconds(at - Model.training["start"]));
         var top = index < list.size() ? clock + " · " + (index + 1) + " / " + list.size() : clock;
         Ui.text(dc, w / 2, h * 15 / 100, Graphics.FONT_XTINY, Ui.MUTE, top);
 
@@ -80,7 +106,7 @@ class TrainingView extends WatchUi.View {
             dc.setPenWidth(3);
             dc.drawRoundedRectangle(lx - bw / 2, y - bh / 2, bw, bh, bh / 2);
             dc.setPenWidth(1);
-            Ui.text(dc, lx, y, Graphics.FONT_SMALL, Ui.LIVE, Fmt.minutes(at - brk["breakStartedAt"]));
+            Ui.text(dc, lx, y, Graphics.FONT_SMALL, Ui.LIVE, Fmt.minutes(Model.seconds(at - brk["breakStartedAt"])));
             targets.add(Ui.pill(dc, :brk, rx, y, bw, bh, Ui.LIVE, Graphics.COLOR_WHITE, "Resume"));
         } else {
             targets.add(Ui.pill(dc, :main, lx, y, bw, bh, Ui.ACCENT, Graphics.COLOR_WHITE, "Log"));
@@ -145,19 +171,21 @@ class TrainingDelegate extends WatchUi.BehaviorDelegate {
 
     /** START / Log: log a set, or Finish on the end page. Does nothing while a break runs. */
     function main() as Void {
+        if (!Model.running()) { return; }
         var e = view.entry();
         if (e != null && Model.runningBreak() != null) { return; }
         if (e == null) {
             var cv = new ConfirmView("Finish training?", "", "Finish");
-            WatchUi.pushView(cv, new ConfirmDelegate(cv, :finish, null), WatchUi.SLIDE_LEFT);
+            Nav.push(cv, new ConfirmDelegate(cv, :finish, null), WatchUi.SLIDE_LEFT);
             return;
         }
         var lv = new LogView(e);
-        WatchUi.pushView(lv, new LogDelegate(lv), WatchUi.SLIDE_UP);
+        Nav.push(lv, new LogDelegate(lv), WatchUi.SLIDE_UP);
     }
 
     /** BACK: Break, or Resume (ends the break) while one runs. Finishing ends a running break too. */
     function breakKey() as Void {
+        if (!Model.running()) { return; }
         var at = Model.now();
         if (view.entry() == null && Model.runningBreak() == null) { return; } // no Break on the end page
         if (Model.runningBreak() != null) { Model.endBreaks(at); } else { Model.takeBreak(at); }
@@ -211,7 +239,7 @@ module TrainingMenu {
 
     function open(view as TrainingView) as Void {
         var m = create(view);
-        WatchUi.pushView(m[0], m[1], WatchUi.SLIDE_UP);
+        Nav.push(m[0], m[1], WatchUi.SLIDE_UP);
     }
 }
 
@@ -257,12 +285,12 @@ class TrainingMenuDelegate extends WatchUi.BehaviorDelegate {
 
     function act(id) as Void {
         if (id == :finish) {
-            WatchUi.popView(WatchUi.SLIDE_DOWN);
+            Nav.pop(WatchUi.SLIDE_DOWN);
             training.showEnd();
         } else if (id == :exit) {
             System.exit();
         } else if (id == :back) {
-            WatchUi.popView(WatchUi.SLIDE_DOWN);
+            Nav.pop(WatchUi.SLIDE_DOWN);
         }
     }
 

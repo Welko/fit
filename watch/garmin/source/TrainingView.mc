@@ -81,7 +81,7 @@ class TrainingView extends WatchUi.View {
             dc.drawRoundedRectangle(lx - bw / 2, y - bh / 2, bw, bh, bh / 2);
             dc.setPenWidth(1);
             Ui.text(dc, lx, y, Graphics.FONT_SMALL, Ui.LIVE, Fmt.minutes(at - brk["breakStartedAt"]));
-            targets.add(Ui.pill(dc, :brk, rx, y, bw, bh, Ui.LIVE, Graphics.COLOR_WHITE, "End break"));
+            targets.add(Ui.pill(dc, :brk, rx, y, bw, bh, Ui.LIVE, Graphics.COLOR_WHITE, "Resume"));
         } else {
             targets.add(Ui.pill(dc, :main, lx, y, bw, bh, Ui.ACCENT, Graphics.COLOR_WHITE, "Log"));
             targets.add(Ui.pill(dc, :brk, rx, y, bw, bh, Ui.DARK, Graphics.COLOR_WHITE, "Break"));
@@ -156,7 +156,7 @@ class TrainingDelegate extends WatchUi.BehaviorDelegate {
         WatchUi.pushView(lv, new LogDelegate(lv), WatchUi.SLIDE_UP);
     }
 
-    /** BACK: Break, or End break while one runs. Finishing ends a running break too. */
+    /** BACK: Break, or Resume (ends the break) while one runs. Finishing ends a running break too. */
     function breakKey() as Void {
         var at = Model.now();
         if (view.entry() == null && Model.runningBreak() == null) { return; } // no Break on the end page

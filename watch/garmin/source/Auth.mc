@@ -148,7 +148,7 @@ module Auth {
             // Nothing logged is lost: it stays on the watch and is sent after the next login.
             tokens = null;
             Application.Storage.deleteValue("auth");
-            status = "Logged out. Log in again to keep saving.";
+            status = "Logged out. Log in again.";
             Nav.update();
         }
         var w = waiters;

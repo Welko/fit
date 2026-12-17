@@ -295,7 +295,8 @@ class FakeSupabase {
       return { body: session(this.user) };
     }
     if (p === '/auth/v1/user') return { body: session(this.user).user };
-    if (p.startsWith('/auth/v1/user/oauth/grants')) return { body: [] };
+    if (p.startsWith('/auth/v1/user/oauth/grants')) return { body: this.grants ?? [] };
+    if (p.startsWith('/auth/v1/oauth/authorizations/') && this.authorization) return { body: this.authorization };
     if (p === '/auth/v1/logout') return { status: 204, body: null };
     throw new HttpError(404, { message: `fake: no auth route ${p}` });
   }

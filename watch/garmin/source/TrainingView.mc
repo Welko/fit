@@ -91,6 +91,10 @@ class TrainingView extends WatchUi.View {
         if (index < list.size()) { targets.add(Ui.chevron(dc, :next, w * 93 / 100, h * 45 / 100, arrow, 1, Graphics.COLOR_WHITE)); }
 
         if (index < list.size()) { drawExercise(dc, list[index]); } else { drawEnd(dc); }
+        if (!Auth.loggedIn() && Demo.SCENE == 0) {
+            // Kept on the watch; sent after the next login (offered once the training is finished).
+            Ui.text(dc, w / 2, h * 89 / 100, Graphics.FONT_XTINY, Ui.LIVE, "Logged out");
+        }
 
         var bw = w * 34 / 100, bh = h * 13 / 100, y = h * 76 / 100;
         if (index >= list.size()) {

@@ -18,8 +18,9 @@ import { openSheet } from '../ui/dialog.js';
 
 const MCP_URL = `${window.REPS_CONFIG.supabaseUrl}/functions/v1/mcp`;
 
-// AI apps connected through the MCP server (OAuth). Empty while the OAuth server is off.
+// AI apps connected through the MCP server, and the watch (OAuth). Empty while the OAuth server is off.
 let grants = [];
+const isWatch = g => g.client?.id === window.REPS_CONFIG.watchClientId;
 let asked = false;
 
 export function enter() {
@@ -36,11 +37,12 @@ export function mount() {
   }, console.warn);
 }
 
-const connectedApps = () => (grants.length
+const aiGrants = () => grants.filter(g => !isWatch(g));
+const connectedApps = () => (aiGrants().length
   ? `<section class="card apps">
       <div class="name">Connected apps</div>
       <div class="small mute">AI apps that can read and log your trainings.</div>
-      ${grants.map(g => `<div class="approw"><span>${esc(g.client?.name || 'App')}</span>
+      ${aiGrants().map(g => `<div class="approw"><span>${esc(g.client?.name || 'App')}</span>
         <button class="btn" data-act="disconnect" data-client="${esc(g.client?.id)}">Disconnect</button></div>`).join('')}
     </section>`
   : '');
@@ -71,14 +73,15 @@ export function render() {
     </div>`;
 }
 
-/** Watch settings: only for people with a watch connected (none can be yet: the watch app comes later). The weight step above applies to the watch too. */
+/** Only for people who connected the Garmin watch app (its OAuth grant). The weight step above applies to the watch too. */
 function watchSection() {
-  const watch = state.profile.watch; // { name, since } once a watch is connected
+  const watch = grants.find(isWatch);
   if (!watch) return '';
+  const since = watch.granted_at ? ` · connected ${esc(new Date(watch.granted_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }))}` : '';
   return `<section class="card stepset">
       <div class="name">Watch</div>
-      <div class="small mute">${esc(watch.name)} · connected ${esc(watch.since)}</div>
-      <button class="btn wide" data-act="disconnectWatch">Disconnect watch</button>
+      <div class="small mute">Reps on your Garmin watch${since}. It uses the weight step above.</div>
+      <button class="btn wide" data-act="disconnect" data-client="${esc(watch.client.id)}">Disconnect watch</button>
     </section>`;
 }
 

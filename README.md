@@ -21,7 +21,8 @@ Live site: https://welko.github.io/fit/
 | `supabase/migrations/` | Database schema, RLS, storage bucket, seed data |
 | `supabase/tests/rls_test.sql` | RLS tests (runs in the SQL editor, rolls back) |
 | `supabase/functions/mcp/` | MCP server (Edge Function) for AI apps |
-| `oauth.html`, `js/oauth.js` | Consent page where a user connects an AI app |
+| `oauth.html`, `js/oauth.js` | Consent page where a user connects an AI app or the watch |
+| `watch/garmin/` | Garmin watch app (Connect IQ, Monkey C); `watch.html` ends its login |
 | `.github/workflows/pages.yml` | Deploys the site on push to `main` |
 | `.github/workflows/keepalive.yml` | Daily ping so the free project is not paused |
 | `tests/offline/` | Offline and bad-connection tests: the app against a fake Supabase |
@@ -111,6 +112,7 @@ psql -d reps_test -v ON_ERROR_STOP=1 -f supabase/tests/local_stub.sql \
   -f supabase/migrations/0011_plan_sets_range.sql -f supabase/migrations/0012_set_rest.sql -f supabase/migrations/0013_anyone_adds_exercises.sql -f supabase/migrations/0014_break_rows.sql -f supabase/migrations/0015_drop_rest_seconds.sql \
   -f supabase/migrations/0016_private_creator.sql -f supabase/migrations/0017_ai_app_limits.sql \
   -f supabase/migrations/0018_admin.sql -f supabase/migrations/0019_row_sync.sql -f supabase/migrations/0020_plan_client_id.sql \
+  -f supabase/migrations/0021_watch.sql \
   -f supabase/tests/rls_test.sql
 ```
 
@@ -159,6 +161,24 @@ Login is Supabase Auth's OAuth 2.1 server (beta). Setup, once:
 Connect: in Claude, Settings → Connectors → Add custom connector, URL
 `https://tpwvkixdxrsszkrtdnrw.supabase.co/functions/v1/mcp`. Log in on the consent
 page and Allow. Settings in the app lists connected apps, with Disconnect.
+
+## Garmin watch
+
+`watch/garmin` is a Connect IQ app (Forerunner 970 and 165, vívoactive 5 and 6). It logs in
+through the same OAuth server as AI apps: Garmin Connect on the phone opens the Reps login
+and consent page, then hands a code to the watch (PKCE), which keeps and refreshes the
+tokens. It saves with `sync_training()` in the phone's batch format (source `garmin`),
+reads through `watch_data()`, `watch_training()` and `watch_poll()` (0021: the watch can
+only receive JSON objects, not lists) and asks for changes every 8 s.
+
+Setup, once: create the watch's OAuth client (public, redirect URI
+`https://welko.github.io/fit/watch.html`), put its id in `watch/garmin/source/Config.mc`,
+`config.js` and the `insert` in 0021, then run 0021. Clients listed in
+`private.app_clients` are ours, not AI apps, so the AI limits of 0017 don't apply to them.
+
+Build with the Connect IQ SDK: `monkeyc -f watch/garmin/monkey.jungle -d fr970 -o reps.prg -y
+developer_key.der` (the developer key is never committed). Unit tests run in the simulator:
+build with `--unit-test`, then `monkeydo reps.prg fr970 -t`.
 
 ## Keep-alive
 

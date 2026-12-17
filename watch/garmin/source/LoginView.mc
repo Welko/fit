@@ -14,7 +14,7 @@ class LoginView extends WatchUi.View {
         var w = dc.getWidth(), h = dc.getHeight();
         Ui.clear(dc);
         Ui.text(dc, w / 2, h * 30 / 100, Graphics.FONT_MEDIUM, Ui.ACCENT, "Reps");
-        Ui.wrapped(dc, w / 2, h * 45 / 100, w * 70 / 100, Graphics.FONT_XTINY, Ui.MUTE, "Log in with your Reps account on your phone.");
+        Ui.text(dc, w / 2, h * 45 / 100, Graphics.FONT_XTINY, Ui.MUTE, "Log in on your phone");
         targets = [Ui.pill(dc, :login, w / 2, h * 64 / 100, w * 50 / 100, h * 13 / 100, Ui.ACCENT, Graphics.COLOR_WHITE, "Log in")];
         if (!Auth.status.equals("")) {
             Ui.wrapped(dc, w / 2, h * 80 / 100, w * 60 / 100, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, Auth.status);

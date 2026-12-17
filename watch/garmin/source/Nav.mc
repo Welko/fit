@@ -9,9 +9,13 @@ module Nav {
     var depth as Number = 0;   // screens opened on top of the root
     var trainingView as TrainingView or Null = null;
 
+    /**
+     * A running training always stays on screen, also when logged out: what is
+     * logged is kept on the watch and sent after the next login.
+     */
     function wanted() as Symbol {
-        if (!Auth.loggedIn() && Demo.SCENE == 0) { return :login; }
-        return Model.running() ? :training : :plans;
+        if (Model.running()) { return :training; }
+        return Auth.loggedIn() || Demo.SCENE > 0 ? :plans : :login;
     }
 
     function make(which as Symbol) as [WatchUi.Views, WatchUi.InputDelegates] {

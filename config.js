@@ -4,4 +4,6 @@
 window.REPS_CONFIG = {
   supabaseUrl: 'https://tpwvkixdxrsszkrtdnrw.supabase.co',
   supabaseKey: 'sb_publishable_jeZLYGlAocmvKA7D9awecg_JVJokwF7',
+  // The Garmin watch app's OAuth client (listed in private.app_clients, 0021).
+  watchClientId: 'WATCH_CLIENT_ID',
 };

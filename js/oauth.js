@@ -1,6 +1,7 @@
-// Consent page for the Reps MCP server (oauth.html). An AI app (e.g. Claude)
-// sends the user here through Supabase Auth's OAuth 2.1 server with
-// ?authorization_id=…; after Allow or Deny, Supabase gives the URL to return to.
+// Consent page (oauth.html) for the Reps MCP server and the Garmin watch app.
+// An AI app or the watch (through Garmin Connect on the phone) sends the user
+// here through Supabase Auth's OAuth 2.1 server with ?authorization_id=…;
+// after Allow or Deny, Supabase gives the URL to return to.
 import { db } from './supabase.js';
 import { esc } from './dom.js';
 import * as login from './views/login.js';
@@ -21,21 +22,28 @@ const host = url => {
   }
 };
 
+const isWatch = () => (details.client?.id ?? details.client?.client_id) === window.REPS_CONFIG.watchClientId;
+
 function consent() {
-  const name = details.client?.name || 'An app';
+  const watch = isWatch();
+  const name = watch ? 'Reps on your Garmin watch' : details.client?.name || 'An app';
+  const can = watch
+    ? `<li>read your plans, exercises and trainings</li>
+        <li>log trainings from your watch</li>`
+    : `<li>read your trainings, plans and weekly goals</li>
+        <li>log, change and archive trainings</li>
+        <li>create, change and delete plans</li>`;
   return `<div class="login consent">
     <h1>Reps</h1>
-    <p class="mute">Connect an AI app</p>
+    <p class="mute">${watch ? 'Connect your watch' : 'Connect an AI app'}</p>
     <section class="card">
       <p class="ask"><strong>${esc(name)}</strong> wants to use your Reps account.</p>
       <p class="small mute">It will be able to:</p>
       <ul>
-        <li>read your trainings, plans and weekly goals</li>
-        <li>log, change and archive trainings</li>
-        <li>create, change and delete plans</li>
+        ${can}
       </ul>
       <p class="small mute">It cannot see anyone else's trainings. You can disconnect it in Settings.</p>
-      <p class="small mute">Returns to ${esc(host(details.redirect_uri))}</p>
+      ${watch ? '' : `<p class="small mute">Returns to ${esc(host(details.redirect_uri))}</p>`}
     </section>
     <div class="choice">
       <button class="btn" data-act="deny"${busy ? ' disabled' : ''}>Deny</button>
@@ -56,8 +64,8 @@ function message(text, error = false) {
 
 function draw() {
   if (!ready) app.innerHTML = message('Loading…');
-  else if (!authorizationId) app.innerHTML = message('This page is opened by an AI app when you connect it to Reps.', true);
-  else if (!session) app.innerHTML = login.render(null, 'Log in to connect an AI app.');
+  else if (!authorizationId) app.innerHTML = message('This page is opened by an AI app or your watch when you connect it to Reps.', true);
+  else if (!session) app.innerHTML = login.render(null, 'Log in to connect an AI app or your watch.');
   else if (!details) app.innerHTML = message(status.text || 'Loading…', status.error);
   else app.innerHTML = consent();
 }

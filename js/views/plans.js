@@ -14,7 +14,8 @@ function setsPerGroup(plan) {
     const cat = exerciseById(item.exerciseId)?.categoryId;
     if (cat == null) continue;
     const [lo, hi] = sets[cat] ?? [0, 0];
-    sets[cat] = [lo + (item.sets ?? 0), hi + (item.setsMax ?? item.sets ?? 0)];
+    const fewest = item.sets || 1; // an exercise without a number of sets counts as one
+    sets[cat] = [lo + fewest, hi + Math.max(fewest, item.setsMax ?? fewest)];
   }
   return sets;
 }

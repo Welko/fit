@@ -1,7 +1,7 @@
 // Choosing a number by dragging. Touch a field with data-dial and hold it
 // still for a moment: a dial opens over the field. Moving the finger rolls the
-// numbers with it: larger numbers sit above, so swipe down for more, up for less. Letting go puts the number in the
-// field as if typed (input and change events), so the screen saves it the
+// numbers with it: smaller numbers sit above, larger below, so swipe up for more,
+// down for less. Letting go puts the number in the field as if typed (input and change events), so the screen saves it the
 // usual way. A quick tap still focuses the field, and a swipe that starts
 // moving before the hold scrolls the page as usual.
 //
@@ -10,8 +10,8 @@
 import { fmtSeconds, parseDuration } from '../format.js';
 
 export const options = {
-  holdMs: 200, // how long to hold still before the dial opens
-  largerBelow: false, // false: larger numbers on top (swipe down = more); true: like iPhone pickers
+  holdMs: 300, // how long to hold still before the dial opens
+  largerBelow: true, // true: smaller numbers on top (swipe up = more), like iPhone pickers; false: larger on top
 };
 const ROW = 34; // px per step
 const SHOWN = 3; // rows shown above and below the current number
@@ -88,6 +88,29 @@ function unlock(el) {
   }, 400);
 }
 
+/**
+ * Where the field sits on the page, from the layout alone. Screen positions
+ * (getBoundingClientRect, position: fixed) are off on the iPhone while the
+ * keyboard is up, as the visible part of the page then moves on its own.
+ */
+function pagePosition(el) {
+  let left = 0;
+  let top = 0;
+  let last = el;
+  for (let e = el; e; e = e.offsetParent) {
+    const inner = e !== el;
+    left += e.offsetLeft + (inner ? e.clientLeft - e.scrollLeft : 0);
+    top += e.offsetTop + (inner ? e.clientTop - e.scrollTop : 0);
+    last = e;
+  }
+  // Inside something fixed (a sheet): that moves with the screen, not the page.
+  if (getComputedStyle(last).position === 'fixed') {
+    left += scrollX;
+    top += scrollY;
+  }
+  return { left, top };
+}
+
 function open(d) {
   d.active = true;
   lock(d.el);
@@ -96,7 +119,9 @@ function open(d) {
   const dial = document.createElement('div');
   dial.className = 'dial';
   dial.setAttribute('aria-hidden', 'true');
-  const { left, width, top, height } = d.el.getBoundingClientRect();
+  const { left, top } = pagePosition(d.el);
+  const width = d.el.offsetWidth;
+  const height = d.el.offsetHeight;
   Object.assign(dial.style, { left: `${left}px`, width: `${width}px`, top: `${top + height / 2 - ROW * (SHOWN + 0.5)}px`, height: `${ROW * (2 * SHOWN + 1)}px` });
   dial.innerHTML = '<div class="dial-list"></div><div class="dial-mark"></div>';
   document.body.append(dial);

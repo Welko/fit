@@ -119,6 +119,8 @@ a.hday:hover { background: var(--field); }
 .prow { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
 .prow .meta { flex: 1; min-width: 0; }
 .psets { margin-top: 6px; }
+.psets .box { flex: 0 1 auto; min-width: max-content; padding: 0 5px; container-type: normal; white-space: nowrap; }
+.psets .box span { font-size: 17px; }
 .prow .th, .opt .th { width: 48px; height: 48px; font-size: 20px; }
 .import { margin-top: 12px; cursor: pointer; }
 .phead { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 14px; align-items: start; }

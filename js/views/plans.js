@@ -19,14 +19,15 @@ function setsPerGroup(plan) {
   return sets;
 }
 
-const fewest = sets => Object.values(sets).reduce((sum, [lo]) => sum + lo, 0);
+const mid = ([lo, hi]) => (lo + hi) / 2; // a range of sets counts as its middle
+const size = sets => Object.values(sets).reduce((sum, range) => sum + mid(range), 0);
 
-/** One bar per plan, as in History: a box per muscle group, as wide as its sets (the lower number of a range); the plan with the most sets fills the width. */
+/** One bar per plan, as in History: a box per muscle group, as wide as its sets (the middle of a range); the plan with the most sets fills the width. A box is never too narrow for its number: the others give way. */
 function bar(sets, max) {
-  const boxes = state.categories.filter(c => sets[c.id]?.[0]).map(c => {
+  const boxes = state.categories.filter(c => sets[c.id] && mid(sets[c.id])).map(c => {
     const [lo, hi] = sets[c.id];
     const label = lo === hi ? hi : `${lo}–${hi}`;
-    return `<span class="box" style="${colorVar(c.id)};width:calc(${(lo / max) * 100}% - 2px)" title="${esc(c.name)} ${label}"><span>${label}</span></span>`;
+    return `<span class="box" style="${colorVar(c.id)};flex-basis:calc(${(mid(sets[c.id]) / max) * 100}% - 2px)" title="${esc(c.name)} ${label}"><span>${label}</span></span>`;
   });
   return `<span class="track psets">${boxes.join('')}</span>`;
 }
@@ -34,10 +35,10 @@ function bar(sets, max) {
 // Own training plans. Import reads a file made with Export on the plan screen.
 export function render() {
   const sets = new Map(state.plans.map(plan => [plan, setsPerGroup(plan)]));
-  const max = Math.max(1, ...[...sets.values()].map(fewest));
+  const max = Math.max(1, ...[...sets.values()].map(size));
   const rows = state.plans.map(plan => `<a class="prow" href="#/plans/${plan.id}">
       ${planThumb(plan)}
-      <span class="meta"><span class="name">${esc(plan.name)}</span>${fewest(sets.get(plan)) ? bar(sets.get(plan), max) : `<br><span class="mute small">${plural(plan.items.length, 'exercise')}</span>`}</span>
+      <span class="meta"><span class="name">${esc(plan.name)}</span>${size(sets.get(plan)) ? bar(sets.get(plan), max) : `<br><span class="mute small">${plural(plan.items.length, 'exercise')}</span>`}</span>
       ${icon('chev')}
     </a>`);
   return `${topBar('Training plans', null, `<a class="btn ink" href="#/plans/new">${icon('plus', 18)} New</a>`)}

@@ -3,29 +3,41 @@ import { icon } from '../icons.js';
 import { plural } from '../format.js';
 import { exerciseById, state } from '../data/state.js';
 import { planFromJson, planProblem, savePlan } from '../data/plans.js';
-import { dot, planThumb, topBar } from '../ui/parts.js';
+import { colorVar, planThumb, topBar } from '../ui/parts.js';
 import { toast } from '../ui/toast.js';
 import { go } from '../router.js';
 
-/** Sets per muscle group, in the usual group order: "Chest 6 · Back 8–10". */
+/** Sets per muscle group: { categoryId: [fewest, most] } (most differs when the plan gives a range of sets). */
 function setsPerGroup(plan) {
-  const lo = {};
-  const hi = {};
+  const sets = {};
   for (const item of plan.items) {
     const cat = exerciseById(item.exerciseId)?.categoryId;
     if (cat == null) continue;
-    lo[cat] = (lo[cat] ?? 0) + (item.sets ?? 0);
-    hi[cat] = (hi[cat] ?? 0) + (item.setsMax ?? item.sets ?? 0);
+    const [lo, hi] = sets[cat] ?? [0, 0];
+    sets[cat] = [lo + (item.sets ?? 0), hi + (item.setsMax ?? item.sets ?? 0)];
   }
-  const groups = state.categories.filter(c => hi[c.id]).map(c => `<span class="pgroup">${dot(c.id)}${esc(c.name)} <b>${lo[c.id] === hi[c.id] ? hi[c.id] : `${lo[c.id]}–${hi[c.id]}`}</b></span>`);
-  return groups.length ? `<span class="pgroups">${groups.join('')}</span>` : `<span class="mute small">${plural(plan.items.length, 'exercise')}</span>`;
+  return sets;
+}
+
+const most = sets => Object.values(sets).reduce((sum, [, hi]) => sum + hi, 0);
+
+/** One bar per plan, as in History: a box per muscle group, as wide as its sets; the plan with the most sets fills the width. */
+function bar(sets, max) {
+  const boxes = state.categories.filter(c => sets[c.id]?.[1]).map(c => {
+    const [lo, hi] = sets[c.id];
+    const label = lo === hi ? hi : `${lo}–${hi}`;
+    return `<span class="box" style="${colorVar(c.id)};width:calc(${(hi / max) * 100}% - 2px)" title="${esc(c.name)} ${label}"><span>${label}</span></span>`;
+  });
+  return `<span class="track psets">${boxes.join('')}</span>`;
 }
 
 // Own training plans. Import reads a file made with Export on the plan screen.
 export function render() {
+  const sets = new Map(state.plans.map(plan => [plan, setsPerGroup(plan)]));
+  const max = Math.max(1, ...[...sets.values()].map(most));
   const rows = state.plans.map(plan => `<a class="prow" href="#/plans/${plan.id}">
       ${planThumb(plan)}
-      <span class="meta"><span class="name">${esc(plan.name)}</span>${setsPerGroup(plan)}</span>
+      <span class="meta"><span class="name">${esc(plan.name)}</span>${most(sets.get(plan)) ? bar(sets.get(plan), max) : `<br><span class="mute small">${plural(plan.items.length, 'exercise')}</span>`}</span>
       ${icon('chev')}
     </a>`);
   return `${topBar('Training plans', null, `<a class="btn ink" href="#/plans/new">${icon('plus', 18)} New</a>`)}

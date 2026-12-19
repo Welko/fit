@@ -19,14 +19,14 @@ function setsPerGroup(plan) {
   return sets;
 }
 
-const most = sets => Object.values(sets).reduce((sum, [, hi]) => sum + hi, 0);
+const fewest = sets => Object.values(sets).reduce((sum, [lo]) => sum + lo, 0);
 
-/** One bar per plan, as in History: a box per muscle group, as wide as its sets; the plan with the most sets fills the width. */
+/** One bar per plan, as in History: a box per muscle group, as wide as its sets (the lower number of a range); the plan with the most sets fills the width. */
 function bar(sets, max) {
-  const boxes = state.categories.filter(c => sets[c.id]?.[1]).map(c => {
+  const boxes = state.categories.filter(c => sets[c.id]?.[0]).map(c => {
     const [lo, hi] = sets[c.id];
     const label = lo === hi ? hi : `${lo}–${hi}`;
-    return `<span class="box" style="${colorVar(c.id)};width:calc(${(hi / max) * 100}% - 2px)" title="${esc(c.name)} ${label}"><span>${label}</span></span>`;
+    return `<span class="box" style="${colorVar(c.id)};width:calc(${(lo / max) * 100}% - 2px)" title="${esc(c.name)} ${label}"><span>${label}</span></span>`;
   });
   return `<span class="track psets">${boxes.join('')}</span>`;
 }
@@ -34,10 +34,10 @@ function bar(sets, max) {
 // Own training plans. Import reads a file made with Export on the plan screen.
 export function render() {
   const sets = new Map(state.plans.map(plan => [plan, setsPerGroup(plan)]));
-  const max = Math.max(1, ...[...sets.values()].map(most));
+  const max = Math.max(1, ...[...sets.values()].map(fewest));
   const rows = state.plans.map(plan => `<a class="prow" href="#/plans/${plan.id}">
       ${planThumb(plan)}
-      <span class="meta"><span class="name">${esc(plan.name)}</span>${most(sets.get(plan)) ? bar(sets.get(plan), max) : `<br><span class="mute small">${plural(plan.items.length, 'exercise')}</span>`}</span>
+      <span class="meta"><span class="name">${esc(plan.name)}</span>${fewest(sets.get(plan)) ? bar(sets.get(plan), max) : `<br><span class="mute small">${plural(plan.items.length, 'exercise')}</span>`}</span>
       ${icon('chev')}
     </a>`);
   return `${topBar('Training plans', null, `<a class="btn ink" href="#/plans/new">${icon('plus', 18)} New</a>`)}

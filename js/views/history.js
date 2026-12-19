@@ -4,7 +4,7 @@ import { fmtDay, plural } from '../format.js';
 import { addDays, isoWeek, monthKey, monthStart, sameDay, startOfWeek, weekDays, weekdayLetter } from '../dates.js';
 import { keyOf, state } from '../data/state.js';
 import { setsByCategory, total } from '../stats.js';
-import { colorVar, legend, topBar } from '../ui/parts.js';
+import { colorVar, goalRings, legend, topBar } from '../ui/parts.js';
 import { go, refresh } from '../router.js';
 import { issueLines, unresolved } from '../data/issues.js';
 import { describe, failed } from '../data/outbox.js';
@@ -20,18 +20,6 @@ function boxes(counts, max) {
     .filter(c => counts[c.id])
     .map(c => `<span class="box" style="${colorVar(c.id)};width:calc(${(counts[c.id] / max) * 100}% - 2px)" title="${esc(c.name)} ${counts[c.id]}"><span>${counts[c.id]}</span></span>`);
   return `<span class="track">${items.join('')}</span>`;
-}
-
-/** One ring per category with a goal: sets done this week out of the goal. */
-function goalRings(trainings) {
-  const done = setsByCategory(trainings);
-  const rings = state.categories.filter(c => state.goals[c.id]).map(c => {
-    const goal = state.goals[c.id];
-    const n = done[c.id] ?? 0;
-    return `<span class="goal${n >= goal ? ' met' : ''}" style="${colorVar(c.id)};--p:${Math.min(100, (100 * n) / goal)}" title="${esc(c.name)} ${n} of ${goal} sets">
-      <span>${n}</span><span>${goal}</span></span>`;
-  });
-  return rings.length ? `<span class="goals">${rings.join('')}</span>` : '';
 }
 
 function dayRows(day, trainings, max) {

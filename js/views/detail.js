@@ -1,6 +1,6 @@
 import { esc } from '../dom.js';
 import { icon } from '../icons.js';
-import { fmtDay, fmtSeconds, fmtTime, fmtValue } from '../format.js';
+import { fmtDay, fmtHoursMinutes, fmtSeconds, fmtTime, fmtValue } from '../format.js';
 import { monthKey } from '../dates.js';
 import { state, currentTraining, exerciseById, keyOf, planById, trainingByKey } from '../data/state.js';
 import { archiveTraining, filledRows, loggedSets, resumeTraining, setNumbers } from '../data/trainings.js';
@@ -37,7 +37,7 @@ function exerciseBlock(item) {
       <b>${set.weight ?? ''}</b><span class="mute">${set.weight === null ? '' : 'kg'}</span>
     </div>`));
   const times = item.start === null ? ''
-    : `<span class="small mute">${fmtTime(item.start)}${item.end === null ? '' : ` – ${fmtTime(item.end)} · ${Math.round((item.end - item.start) / 6e4)} min`}</span>`;
+    : `<span class="small mute">${fmtTime(item.start)}${item.end === null ? '' : ` – ${fmtTime(item.end)} · ${fmtHoursMinutes(item.end - item.start)}`}</span>`;
   return `<div class="detail-ex">
     <div class="head">${thumb(exercise)}<div class="meta"><div class="name">${esc(exercise.name)}</div>${categoryChip(exercise.categoryId)}</div>${times}</div>
     <div class="sl">${sets.join('')}</div>
@@ -70,8 +70,7 @@ export function render(param) {
 
 /** The training as the page shows it, without the buttons (also used for the shared image). */
 function content(training) {
-  const minutes = training.end && Math.round((training.end - training.start) / 6e4);
-  const times = training.end ? `${fmtTime(training.start)} – ${fmtTime(training.end)} · ${minutes} min` : `${fmtTime(training.start)} – in progress`;
+  const times = training.end ? `${fmtTime(training.start)} – ${fmtTime(training.end)} · ${fmtHoursMinutes(training.end - training.start)}` : `${fmtTime(training.start)} – in progress`;
   const body = training.items.map(item => (item.kind === 'break' ? breakLine(item) : exerciseBlock(item)));
   return `<div class="dhead">
       <div class="mute small">${times}${planById(training.planId) ? ` · ${esc(planById(training.planId).name)}` : ''}</div>

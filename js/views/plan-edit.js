@@ -4,7 +4,8 @@ import { icon } from '../icons.js';
 import { fmtSeconds, initials, parseDuration, parseNumber } from '../format.js';
 import { state, exerciseById, planById } from '../data/state.js';
 import { deletePlan, planProblem, planToJson, savePlan } from '../data/plans.js';
-import { categoryChip, planThumb, thumb, topBar } from '../ui/parts.js';
+import { categoryChip, goalRings, legend, planThumb, thumb, topBar } from '../ui/parts.js';
+import { startOfWeek } from '../dates.js';
 import { pickExercise } from '../ui/exercise-grid.js';
 import { confirmDialog, openSheet } from '../ui/dialog.js';
 import { planSheet } from '../ui/plan-sheet.js';
@@ -83,7 +84,18 @@ export function render(param) {
     ${d.items.map((item, k) => itemRow(item, k, d.items.length)).join('')}
     <button class="btn wide" data-act="addItem">${icon('plus', 18)} Add exercise</button>
     <button class="btn ink wide save" data-act="save">Save</button>
-    ${d.id ? '<button class="btn wide danger" data-act="delete">Delete plan</button>' : ''}`;
+    ${d.id ? '<button class="btn wide danger" data-act="delete">Delete plan</button>' : ''}
+    ${weekGoals()}`;
+}
+
+/** This week's goals at the bottom of the screen, while planning: only with a goal set. */
+function weekGoals() {
+  const withGoals = state.categories.filter(c => state.goals[c.id]);
+  if (!withGoals.length) return '';
+  const monday = startOfWeek(new Date()).getTime();
+  const thisWeek = state.trainings.filter(t => !t.archived && t.start >= monday);
+  return `<div class="lfix wgoals"><div class="small mute">This week</div>${goalRings(thisWeek)}${legend('', withGoals)}</div>
+    <div class="lfix-space wgoals-space"></div>`;
 }
 
 export function input(el) {

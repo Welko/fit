@@ -41,6 +41,10 @@ a.hday:hover { background: var(--field); }
 .box span { font-size: min(17px, 120cqi); } /* smaller digits in a narrow box (one set) */
 .lfix { position: fixed; bottom: var(--nav); left: 50%; z-index: 4; justify-content: center; width: 100%; max-width: 480px; margin: 0; padding: 10px 16px; border-top: 1px solid var(--line); background: var(--bg); transform: translateX(-50%); }
 .lfix-space { height: 80px; }
+.wgoals { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.wgoals .goals { flex: none; justify-content: center; }
+.wgoals .legend { justify-content: center; margin: 0; }
+.wgoals-space { height: 130px; }
 
 /* Training detail */
 .dhead { margin-bottom: 6px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }

@@ -50,6 +50,14 @@ export function fmtDuration(ms) {
   return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`;
 }
 
+/** A length in minutes, rounded: "45min", "1h 30min", "2h". */
+export function fmtHoursMinutes(ms) {
+  const total = Math.max(0, Math.round(ms / 6e4));
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return h ? `${h}h${m ? ` ${m}min` : ''}` : `${m}min`;
+}
+
 /** 1500 → "1.5k" */
 export function fmtK(n) {
   if (n >= 10000) return `${(n / 1000).toFixed(0)}k`;

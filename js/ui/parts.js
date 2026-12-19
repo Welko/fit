@@ -4,6 +4,7 @@ import { icon } from '../icons.js';
 import { fmtDuration, initials } from '../format.js';
 import { state, categoryById, currentTraining } from '../data/state.js';
 import { imageUrl } from '../data/images.js';
+import { setsByCategory } from '../stats.js';
 
 /** CSS declaration for a category's colour. */
 export const colorVar = categoryId => `--c:${categoryById(categoryId).color}`;
@@ -49,8 +50,21 @@ export function countChips(counts) {
   return `<div class="chips">${chips.join('')}</div>`;
 }
 
-export function legend(className = '') {
-  const items = state.categories.map(c => `<span>${dot(c.id)}${esc(c.name)}</span>`);
+/** One ring per category with a goal: sets done this week out of the goal. */
+export function goalRings(trainings) {
+  const done = setsByCategory(trainings);
+  const rings = state.categories.filter(c => state.goals[c.id]).map(c => {
+    const goal = state.goals[c.id];
+    const n = done[c.id] ?? 0;
+    return `<span class="goal${n >= goal ? ' met' : ''}" style="${colorVar(c.id)};--p:${Math.min(100, (100 * n) / goal)}" title="${esc(c.name)} ${n} of ${goal} sets">
+      <span>${n}</span><span>${goal}</span></span>`;
+  });
+  return rings.length ? `<span class="goals">${rings.join('')}</span>` : '';
+}
+
+/** Category colours; `categories` narrows it to some. */
+export function legend(className = '', categories = state.categories) {
+  const items = categories.map(c => `<span>${dot(c.id)}${esc(c.name)}</span>`);
   return `<div class="legend ${className}">${items.join('')}</div>`;
 }
 

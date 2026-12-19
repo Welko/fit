@@ -44,7 +44,20 @@ a.hday:hover { background: var(--field); }
 .wgoals { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .wgoals .goals { flex: none; justify-content: center; }
 .wgoals .legend { justify-content: center; margin: 0; }
-.wgoals-space { height: 130px; }
+.wgoals-space { height: 160px; }
+/* Plan editor: goal rings with this plan's share as an arc after the week's sets */
+.pgoals { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 10px; }
+.pgoal { position: relative; display: flex; flex-direction: column; align-items: center; width: 44px; }
+.pgoal svg { display: block; }
+.pgoal .trk { fill: color-mix(in oklab, var(--c) 22%, var(--bg)); }
+.pgoal .dn { fill: var(--c); }
+.pgoal .pl { fill: color-mix(in oklab, var(--c) 45%, transparent); }
+:root[data-ringv="b"] .pgoal .pl { fill: color-mix(in oklab, var(--c) 10%, var(--bg)); stroke: var(--c); stroke-width: 1; }
+:root[data-ringv="c"] .pgoal .pl { fill: var(--bg); fill-opacity: .55; stroke: var(--ink); stroke-width: .8; }
+.pgoal .n { position: absolute; top: 0; left: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 44px; height: 44px;
+  color: var(--mute); font: 600 10px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.pgoal .n span + span { margin-top: 1px; padding-top: 1px; border-top: 1px solid currentColor; }
+.pgoal .add { min-height: 14px; color: var(--ink); font: 600 12px/14px system-ui, sans-serif; }
 
 /* Training detail */
 .dhead { margin-bottom: 6px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }

@@ -178,6 +178,19 @@ export function planFromJson(json) {
 }
 
 /** "3–4", "3" or "": a range of two numbers that may be missing. */
+/** Sets per muscle group: { categoryId: [fewest, most] } (most differs when the plan gives a range of sets). */
+export function setsPerGroup(plan) {
+  const sets = {};
+  for (const item of plan.items) {
+    const cat = exerciseById(item.exerciseId)?.categoryId;
+    if (cat == null) continue;
+    const [lo, hi] = sets[cat] ?? [0, 0];
+    const fewest = item.sets || 1; // an exercise without a number of sets counts as one
+    sets[cat] = [lo + fewest, hi + Math.max(fewest, item.setsMax ?? fewest)];
+  }
+  return sets;
+}
+
 export const fmtRange = (a, b) => (a !== null && b !== null && a !== b ? `${a}–${b}` : String(a ?? b ?? ''));
 
 /** "4 × 6–8 · 20 kg", "3–4 sets", "0:30–0:45", "1:30". Empty when there is no target. */

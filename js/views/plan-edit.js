@@ -3,8 +3,9 @@ import { firstChars } from '../text.js';
 import { icon } from '../icons.js';
 import { fmtSeconds, initials, parseDuration, parseNumber } from '../format.js';
 import { state, exerciseById, planById } from '../data/state.js';
-import { deletePlan, planProblem, planToJson, savePlan } from '../data/plans.js';
-import { categoryChip, goalRings, legend, planThumb, thumb, topBar } from '../ui/parts.js';
+import { deletePlan, planProblem, planToJson, savePlan, setsPerGroup } from '../data/plans.js';
+import { categoryChip, colorVar, legend, planThumb, thumb, topBar } from '../ui/parts.js';
+import { setsByCategory } from '../stats.js';
 import { startOfWeek } from '../dates.js';
 import { pickExercise } from '../ui/exercise-grid.js';
 import { confirmDialog, openSheet } from '../ui/dialog.js';
@@ -88,13 +89,42 @@ export function render(param) {
     ${weekGoals()}`;
 }
 
-/** This week's goals at the bottom of the screen, while planning: only with a goal set. */
+/** A ring from angle a to b (fractions of a turn, from the top, clockwise), R outside, r inside. */
+function sector(a, b, R, r) {
+  const at = (f, rad) => {
+    const t = 2 * Math.PI * f;
+    return `${(22 + rad * Math.sin(t)).toFixed(2)} ${(22 - rad * Math.cos(t)).toFixed(2)}`;
+  };
+  if (b - a >= 0.999) b = a + 0.999; // a full turn: an arc cannot end where it starts
+  const large = b - a > 0.5 ? 1 : 0;
+  return `M${at(a, R)}A${R} ${R} 0 ${large} 1 ${at(b, R)}L${at(b, r)}A${r} ${r} 0 ${large} 0 ${at(a, r)}Z`;
+}
+
+/** One goal: done this week, and on top of it what this plan adds, as an arc on the ring. */
+function goalRing(c, done, plan) {
+  const goal = state.goals[c.id];
+  const now = Math.min(1, done / goal);
+  const after = Math.min(1, (done + plan) / goal);
+  const R = 21, r = 15;
+  const parts = [`<path class="trk" d="${sector(0, 0.999, R, r)}"/>`];
+  if (now > 0) parts.push(`<path class="dn" d="${sector(0, now, R, r)}"/>`);
+  if (after > now) parts.push(`<path class="pl" d="${sector(now, after, R, r)}"/>`);
+  const met = done + plan >= goal ? ' met' : '';
+  return `<span class="pgoal${met}" style="${colorVar(c.id)}" title="${esc(c.name)}: ${done} done, ${plan} in this plan, goal ${goal}">
+    <svg viewBox="0 0 44 44" width="44" height="44">${parts.join('')}</svg>
+    <span class="n"><span>${done}</span><span>${goal}</span></span>
+    <span class="add">${plan ? `+${plan}` : ''}</span></span>`;
+}
+
+/** This week's goals at the bottom of the screen, while planning, with what this plan would add: only with a goal set. */
 function weekGoals() {
   const withGoals = state.categories.filter(c => state.goals[c.id]);
   if (!withGoals.length) return '';
   const monday = startOfWeek(new Date()).getTime();
-  const thisWeek = state.trainings.filter(t => !t.archived && t.start >= monday);
-  return `<div class="lfix wgoals"><div class="small mute">This week</div>${goalRings(thisWeek)}${legend('', withGoals)}</div>
+  const done = setsByCategory(state.trainings.filter(t => !t.archived && t.start >= monday));
+  const plan = setsPerGroup(draft);
+  const rings = withGoals.map(c => goalRing(c, done[c.id] ?? 0, plan[c.id]?.[0] ?? 0)).join('');
+  return `<div class="lfix wgoals"><div class="small mute">This week, with this plan</div><div class="pgoals">${rings}</div>${legend('', withGoals)}</div>
     <div class="lfix-space wgoals-space"></div>`;
 }
 

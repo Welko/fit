@@ -30,7 +30,8 @@
 .goal.met { background: var(--c); color: #141414; }
 .wkbody { margin-left: 5px; padding-left: 12px; border-left: 2px solid var(--line); }
 .hday { display: flex; align-items: center; gap: 12px; width: 100%; height: 40px; }
-a.hday { padding-right: 8px; border-radius: 10px; }
+a.hday { position: relative; padding-right: 30px; border-radius: 10px; } /* room for the live dot on every row, so all bars share one scale */
+.hday .pulse { position: absolute; top: 50%; right: 8px; margin-top: -5px; }
 a.hday:hover { background: var(--field); }
 .hl { flex: none; width: 14px; color: var(--mute); font-size: 14px; font-weight: 600; text-align: center; }
 .hl.today { color: var(--ink); }

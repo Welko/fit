@@ -181,7 +181,10 @@ function end(ev) {
   if (!d) return;
   drag = null;
   clearTimeout(d.timer);
-  if (!d.active) return;
+  if (!d.active) {
+    if (d.focusOnTap && document.activeElement !== d.el) d.el.focus();
+    return;
+  }
   if (ev.cancelable) ev.preventDefault(); // no focus, no keyboard
   justDragged = true;
   setTimeout(() => { justDragged = false; }, 400);
@@ -204,11 +207,19 @@ function cancel() {
 
 let lastTouch = 0; // phones also send mouse events after a touch: ignore those
 const at = ev => ev.changedTouches[0];
+// While the keyboard is up, the phone takes a held finger in a text field for
+// moving the caret and stops reporting its movement, so the dial never turns.
+// Then the touch is kept from the phone, and a quick tap focuses the field here.
+const keyboardUp = () => document.activeElement?.matches?.('input, textarea');
 document.addEventListener('touchstart', ev => {
   lastTouch = Date.now();
-  if (ev.touches.length === 1) begin(ev.target, at(ev).clientX, at(ev).clientY);
-  else cancel();
-}, { passive: true });
+  if (ev.touches.length !== 1) return cancel();
+  begin(ev.target, at(ev).clientX, at(ev).clientY);
+  if (drag && keyboardUp() && ev.cancelable) {
+    ev.preventDefault();
+    drag.focusOnTap = true;
+  }
+}, { passive: false });
 document.addEventListener('touchmove', ev => move(at(ev).clientX, at(ev).clientY, ev), { passive: false });
 document.addEventListener('touchend', ev => { lastTouch = Date.now(); end(ev); }, { passive: false });
 document.addEventListener('touchcancel', cancel);

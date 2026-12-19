@@ -1,17 +1,31 @@
 import { esc } from '../dom.js';
 import { icon } from '../icons.js';
 import { plural } from '../format.js';
-import { state } from '../data/state.js';
+import { exerciseById, state } from '../data/state.js';
 import { planFromJson, planProblem, savePlan } from '../data/plans.js';
-import { planThumb, topBar } from '../ui/parts.js';
+import { dot, planThumb, topBar } from '../ui/parts.js';
 import { toast } from '../ui/toast.js';
 import { go } from '../router.js';
+
+/** Sets per muscle group, in the usual group order: "Chest 6 · Back 8–10". */
+function setsPerGroup(plan) {
+  const lo = {};
+  const hi = {};
+  for (const item of plan.items) {
+    const cat = exerciseById(item.exerciseId)?.categoryId;
+    if (cat == null) continue;
+    lo[cat] = (lo[cat] ?? 0) + (item.sets ?? 0);
+    hi[cat] = (hi[cat] ?? 0) + (item.setsMax ?? item.sets ?? 0);
+  }
+  const groups = state.categories.filter(c => hi[c.id]).map(c => `<span class="pgroup">${dot(c.id)}${esc(c.name)} <b>${lo[c.id] === hi[c.id] ? hi[c.id] : `${lo[c.id]}–${hi[c.id]}`}</b></span>`);
+  return groups.length ? `<span class="pgroups">${groups.join('')}</span>` : `<span class="mute small">${plural(plan.items.length, 'exercise')}</span>`;
+}
 
 // Own training plans. Import reads a file made with Export on the plan screen.
 export function render() {
   const rows = state.plans.map(plan => `<a class="prow" href="#/plans/${plan.id}">
       ${planThumb(plan)}
-      <span class="meta"><span class="name">${esc(plan.name)}</span><br><span class="mute small">${plural(plan.items.length, 'exercise')}</span></span>
+      <span class="meta"><span class="name">${esc(plan.name)}</span>${setsPerGroup(plan)}</span>
       ${icon('chev')}
     </a>`);
   return `${topBar('Training plans', null, `<a class="btn ink" href="#/plans/new">${icon('plus', 18)} New</a>`)}

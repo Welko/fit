@@ -3,7 +3,7 @@ import { icon } from '../icons.js';
 import { plural } from '../format.js';
 import { exerciseById, state } from '../data/state.js';
 import { planFromJson, planProblem, savePlan } from '../data/plans.js';
-import { colorVar, planThumb, topBar } from '../ui/parts.js';
+import { colorVar, legend, planThumb, topBar } from '../ui/parts.js';
 import { toast } from '../ui/toast.js';
 import { go } from '../router.js';
 
@@ -43,7 +43,8 @@ export function render() {
   return `${topBar('Training plans', null, `<a class="btn ink" href="#/plans/new">${icon('plus', 18)} New</a>`)}
     <div class="plist">${rows.join('') || '<div class="card empty">No plans yet. Make one, or import a plan file.</div>'}</div>
     <label class="btn wide import">Import plan file<input type="file" accept=".json,application/json" data-field="import" hidden></label>
-    <p class="hint">Pick a plan on the training screen to see what's up next.</p>`;
+    <p class="hint">Pick a plan on the training screen to see what's up next.</p>
+    ${state.plans.length ? `${legend('lfix')}<div class="lfix-space"></div>` : ''}`;
 }
 
 export async function change(el) {

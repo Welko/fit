@@ -207,15 +207,33 @@ export function saveSet(item) {
   if (training) changed(training);
 }
 
-/** Returns true if the set had just taken a break, which is put back at the end of the training. */
+/**
+ * Returns true if the set had just taken a break, which is put back at the end
+ * of the training. The set remembers that break only in memory; after the app
+ * was opened again (or the training reloaded), a training in progress whose
+ * last exercise now ends with a break row gets that row back as its break,
+ * running on from its length (see takeBreakAsRest).
+ */
 export function removeSet(item, set) {
+  const wasLast = item.sets.at(-1) === set;
   item.sets = item.sets.filter(s => s !== set);
   const training = trainingOf(item);
-  const restore = Boolean(set.fromBreak && training?.items.at(-1) === item);
-  if (restore) {
+  const isLastItem = training?.items.at(-1) === item;
+  let restore = false;
+  if (set.fromBreak && isLastItem) {
+    restore = true;
     item.sets = item.sets.filter(s => s !== set.breakRow);
     training.items.push(set.fromBreak);
     if (training.end === null) item.end = set.fromBreak.breakStartedAt ?? item.end;
+  } else if (isLastItem && wasLast && !set.isBreak && training.end === null && item.sets.at(-1)?.isBreak && item.sets.length > 1) {
+    restore = true;
+    const row = item.sets.pop();
+    const start = Date.now() - (row.value ?? 0) * 1000;
+    item.end = start;
+    training.items.push({
+      id: null, clientId: newId(), position: nextPosition(training.items), kind: 'break', exerciseId: null, breakSeconds: null,
+      breakStartedAt: start, start: null, end: null, note: null, sets: [],
+    });
   }
   saveSet(item);
   return restore;

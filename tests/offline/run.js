@@ -116,6 +116,58 @@ test('emptying a set, then tapping the next field: typing goes into that field',
   assert.deepEqual(serverSets(h.fake.trainings()[0]), [[8, 40], [12, 40]]);
 });
 
+for (const how of ['running', 'ended', 'ended, after syncing', 'running, the app reopened in between']) {
+  test(`a break taken by a new set comes back when that set is emptied (${how})`, async h => {
+    await h.open();
+    await startTraining(h);
+    await followPlan(h, 1);
+    await planAdd(h);
+    await logSet(h, 0, 0, 8, 40);
+    await h.page.locator(':focus').blur().catch(() => {});
+    await h.tap('[data-act="takeBreak"]');
+    if (how !== 'running') await h.tap('[data-act="endBreak"]');
+    if (how.includes('syncing')) await h.synced();
+    const breakOf = () => h.page.evaluate(async () => {
+      const { state } = await import('./js/data/state.js');
+      const t = state.trainings.find(x => x.end === null);
+      const b = t.items.at(-1);
+      return b.kind === 'break' ? { start: b.breakStartedAt, seconds: b.breakSeconds, rows: t.items[0].sets.length } : null;
+    });
+    const before = await breakOf();
+    assert.ok(before, 'a break at the end');
+    await h.page.click(set(0, 1, 'value'));
+    await h.page.keyboard.type('9');           // the break becomes a row in the exercise
+    if (how.includes('syncing')) await h.synced();
+    assert.equal(await breakOf(), null, 'the break is in the exercise now');
+    if (how.includes('reopened')) {
+      await h.synced();
+      await h.page.reload();
+      await h.until(() => document.querySelector('[data-act="addExercise"]'), { label: 'training on screen' });
+      await h.page.click(set(0, 2, 'value')); // the break row is row 2 now
+    }
+    await h.page.keyboard.press('Backspace');  // emptied again: the break comes back
+    if (how.includes('syncing')) await h.synced();
+    const after = await breakOf();
+    assert.ok(after, 'the break is back at the end');
+    if (how.includes('reopened')) {
+      // Rebuilt from the break row: it runs on from its length, so its start is
+      // off only by the time the set existed.
+      assert.ok(Math.abs(after.start - before.start) < 10_000, `about the same start (${after.start - before.start} ms off)`);
+    } else assert.equal(after.start, before.start, 'the same break (same start)');
+    assert.equal(after.rows, 1, 'only the first set left in the exercise');
+    await h.page.locator(':focus').blur().catch(() => {});
+    await h.page.waitForTimeout(100);
+    if (how.startsWith('running')) assert.ok(await h.page.$('[data-act="endBreak"]'), 'the break runs on');
+    else {
+      await h.tap('[data-act="resumeBreak"]');
+      assert.ok(await h.page.$('[data-act="endBreak"]'), 'the break was resumed');
+    }
+    await h.synced();
+    const t = h.fake.trainings()[0];
+    assert.equal(t.training_items.filter(i => i.kind === 'break').length, 1, 'one break on the server');
+  });
+}
+
 for (const mode of ['down', 'hang']) {
   test(`a whole training without a connection (${mode})`, async h => {
     await h.open();

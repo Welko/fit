@@ -105,13 +105,15 @@ function goalRing(c, done, plan) {
   const goal = state.goals[c.id];
   const now = Math.min(1, done / goal);
   const after = Math.min(1, (done + plan) / goal);
-  const R = 21, r = 15;
+  const R = 21.2, r = 16; // as thick as the rings in History
   const parts = [`<path class="trk" d="${sector(0, 0.999, R, r)}"/>`];
   if (now > 0) parts.push(`<path class="dn" d="${sector(0, now, R, r)}"/>`);
   if (after > now) parts.push(`<path class="pl" d="${sector(now, after, R, r)}"/>`);
-  const met = done + plan >= goal ? ' met' : '';
+  // Already met this week: a solid dot, as in History.
+  if (done >= goal) parts.splice(0, parts.length, '<circle class="dn" cx="22" cy="22" r="22"/>');
+  const met = done >= goal ? ' met' : '';
   return `<span class="pgoal${met}" style="${colorVar(c.id)}" title="${esc(c.name)}: ${done} done, ${plan} in this plan, goal ${goal}">
-    <svg viewBox="0 0 44 44" width="44" height="44">${parts.join('')}</svg>
+    <svg viewBox="0 0 44 44" width="26" height="26">${parts.join('')}</svg>
     <span class="n"><span>${done}</span><span>${goal}</span></span>
     <span class="add">${plan ? `+${plan}` : ''}</span></span>`;
 }

@@ -51,9 +51,7 @@ a.hday:hover { background: var(--field); }
 .pgoal svg { display: block; }
 .pgoal .trk { fill: color-mix(in oklab, var(--c) 22%, var(--bg)); }
 .pgoal .dn { fill: var(--c); }
-.pgoal .pl { fill: color-mix(in oklab, var(--c) 45%, transparent); }
-:root[data-ringv="b"] .pgoal .pl { fill: color-mix(in oklab, var(--c) 10%, var(--bg)); stroke: var(--c); stroke-width: 1; }
-:root[data-ringv="c"] .pgoal .pl { fill: var(--bg); fill-opacity: .55; stroke: var(--ink); stroke-width: .8; }
+.pgoal .pl { fill: color-mix(in oklab, var(--c) 10%, var(--bg)); stroke: var(--c); stroke-width: 1; } /* planned: an outline, not done yet */
 .pgoal .n { position: absolute; top: 0; left: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 44px; height: 44px;
   color: var(--mute); font: 600 10px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
 .pgoal .n span + span { margin-top: 1px; padding-top: 1px; border-top: 1px solid currentColor; }

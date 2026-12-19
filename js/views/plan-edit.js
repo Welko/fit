@@ -116,15 +116,20 @@ function goalRing(c, done, plan) {
     <span class="add">${plan ? `+${plan}` : ''}</span></span>`;
 }
 
+/** The rings: sets done this week and what the plan adds (the lower number of a range). */
+function goalRingsFor() {
+  const monday = startOfWeek(new Date()).getTime();
+  const done = setsByCategory(state.trainings.filter(t => !t.archived && t.start >= monday));
+  const plan = setsPerGroup(draft);
+  const rings = state.categories.filter(c => state.goals[c.id]).map(c => goalRing(c, done[c.id] ?? 0, plan[c.id]?.[0] ?? 0));
+  return `<div class="pgoals">${rings.join('')}</div>`;
+}
+
 /** This week's goals at the bottom of the screen, while planning, with what this plan would add: only with a goal set. */
 function weekGoals() {
   const withGoals = state.categories.filter(c => state.goals[c.id]);
   if (!withGoals.length) return '';
-  const monday = startOfWeek(new Date()).getTime();
-  const done = setsByCategory(state.trainings.filter(t => !t.archived && t.start >= monday));
-  const plan = setsPerGroup(draft);
-  const rings = withGoals.map(c => goalRing(c, done[c.id] ?? 0, plan[c.id]?.[0] ?? 0)).join('');
-  return `<div class="lfix wgoals"><div class="small mute">This week, with this plan</div><div class="pgoals">${rings}</div>${legend('', withGoals)}</div>
+  return `<div class="lfix wgoals"><div class="small mute">This week, with this plan</div>${goalRingsFor()}${legend('', withGoals)}</div>
     <div class="lfix-space wgoals-space"></div>`;
 }
 
@@ -151,6 +156,11 @@ export function input(el) {
   } else if (['sets', 'setsMax', 'min', 'max', 'weight'].includes(field)) {
     const n = 'duration' in el.dataset ? parseDuration(el.value) : parseNumber(el.value);
     draft.items[Number(el.dataset.k)][field] = n === null ? null : field === 'weight' ? n : Math.round(n);
+    // The goal rings follow the number of sets as it is typed (in place: the keyboard stays open).
+    if (field === 'sets' || field === 'setsMax') {
+      const rings = document.querySelector('.wgoals .pgoals');
+      if (rings) rings.outerHTML = goalRingsFor();
+    }
   }
 }
 

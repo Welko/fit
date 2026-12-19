@@ -242,6 +242,50 @@ export function mount(root) {
   name?.classList.toggle('fade', name.scrollWidth > name.clientWidth);
 }
 
+/**
+ * Removes a set and its row. This runs as the field is left, usually by
+ * tapping the next field: re-rendering the screen then would replace that
+ * field before it gets the focus, and the keyboard would type into nothing.
+ * So the row goes in place, and the rows below move up one.
+ */
+function dropSet(item, set, el) {
+  const i = Number(el.dataset.i);
+  if (removeSet(item, set) || !item.sets.length) {
+    // The break is back, or the exercise has no sets left: the screen changes
+    // more than a row, so it is drawn again once the next field has the focus.
+    redrawAfterLeaving();
+    return;
+  }
+  const k = el.dataset.k;
+  const ex = el.closest('.ex');
+  el.closest('.set').remove();
+  for (const row of ex.querySelectorAll('.set')) {
+    const at = Number(row.querySelector('[data-i]')?.dataset.i);
+    if (!(at > i)) continue;
+    row.querySelectorAll('[data-i]').forEach(x => { x.dataset.i = at - 1; });
+  }
+  // Set numbers below may change (a set that continued the removed one).
+  for (const row of ex.querySelectorAll('.set')) {
+    const at = Number(row.querySelector('[data-i]')?.dataset.i);
+    if (at >= 0 && at < item.sets.length) row.querySelector('.i').outerHTML = numberOnly(item, k, at);
+  }
+  updateEndButton(shown());
+}
+
+/** After a field is left: once the next field has the focus, so the redraw keeps it. */
+const redrawAfterLeaving = () => setTimeout(refreshKeepingFocus, 0);
+
+/** Draws the screen again, keeping the focus in the same field (found by exercise, row and field). */
+function refreshKeepingFocus() {
+  const el = document.activeElement;
+  const key = el?.dataset?.field && el.closest('#app') ? ['k', 'i', 'field'].map(a => el.dataset[a]) : null;
+  refresh();
+  if (!key) return;
+  const [k, i, field] = key;
+  const sel = `[data-field="${field}"]${k === undefined ? '' : `[data-k="${k}"]`}${i === undefined ? '' : `[data-i="${i}"]`}`;
+  document.querySelector(`#app ${sel}`)?.focus();
+}
+
 /** The number cell of row i, taken from a freshly rendered row. */
 function numberOnly(item, k, i) {
   const tmp = document.createElement('div');
@@ -332,9 +376,9 @@ export function change(el) {
     if (training.end !== null && start > training.end) return toast('The start cannot be after the end.');
     training.start = start;
     saveStart(training);
-    refresh();
+    redrawAfterLeaving();
   } else if (field === 'end' && training.end !== null) {
-    if (!el.value) return refresh(); // a finished training keeps an end time
+    if (!el.value) return redrawAfterLeaving(); // a finished training keeps an end time
     const end = withTime(training.start, el.value);
     if (end < training.start) return toast('The end cannot be before the start.');
     training.end = end;
@@ -355,28 +399,23 @@ export function change(el) {
       Object.assign(item, { start, end });
       saveItem(item);
     }
-    refresh();
+    redrawAfterLeaving();
   } else if (field === 'breakTime' && !(parseDuration(el.value) > 0)) {
     // A break set to 0:00 (or left empty) is removed.
     const item = itemOf(el);
     if (item?.kind !== 'break') return; // a stray event from a row that was just re-rendered
     removeItem(training, item);
-    refresh();
+    redrawAfterLeaving();
   } else if (field === 'note' && !el.value.trim()) {
     const item = itemOf(el);
     item.note = null;
     saveItem(item);
-    refresh();
+    redrawAfterLeaving();
   } else if (field === 'value' || field === 'weight') {
     const item = itemOf(el);
     const set = item.sets[Number(el.dataset.i)];
-    if (set?.isBreak && !(set.value > 0)) {
-      removeSet(item, set); // a break set to 0 (or emptied) is removed
-      refresh();
-    } else if (set && !set.isBreak && set.value === null && set.weight === null) {
-      removeSet(item, set);
-      refresh();
-    }
+    // A break set to 0 (or emptied) is removed, and so is a set with neither reps nor weight.
+    if (set && (set.isBreak ? !(set.value > 0) : set.value === null && set.weight === null)) dropSet(item, set, el);
   }
 }
 

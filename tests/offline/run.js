@@ -97,6 +97,25 @@ test('a training with a connection', async h => {
   assert.equal(serverSets(t[0]).length, 4);
 });
 
+test('emptying a set, then tapping the next field: typing goes into that field', async h => {
+  await h.open();
+  await startTraining(h);
+  await followPlan(h, 1);
+  await planAdd(h);
+  for (let i = 0; i < 3; i++) await logSet(h, 0, i, 8 + i, 40);
+  // Empty set 2 as a person does: tap, delete. Leaving it removes the set.
+  for (const field of ['weight', 'value']) {
+    await h.page.click(set(0, 1, field));
+    await h.page.keyboard.press('Backspace');
+  }
+  await h.page.click(set(0, 2, 'value')); // set 3 (10 reps), which moves up to row 2
+  await h.page.keyboard.type('12');
+  assert.equal(await h.page.evaluate(() => document.activeElement?.dataset.field), 'value', 'the tapped field keeps the focus');
+  await finish(h);
+  await h.synced();
+  assert.deepEqual(serverSets(h.fake.trainings()[0]), [[8, 40], [12, 40]]);
+});
+
 for (const mode of ['down', 'hang']) {
   test(`a whole training without a connection (${mode})`, async h => {
     await h.open();

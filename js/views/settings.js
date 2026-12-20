@@ -91,7 +91,7 @@ function watchSection() {
       <div class="name">Smart watches</div>
       ${watches.map(w => `<div class="approw"><span>${esc(w.name)}<br><span class="small mute">Connected ${esc(fmtDate(w.connected_at))}</span></span>
         <button class="btn" data-act="disconnectWatch" data-watch="${w.id}">Disconnect</button></div>`).join('')}
-      <div class="choice watchadd"><button class="btn" data-act="appleWatch">Add Apple Watch</button><button class="btn" data-act="garmin">Add Garmin</button></div>
+      <div class="watchadd"><button class="btn" data-act="appleWatch">Add Apple Watch</button><button class="btn" data-act="garmin">Add Garmin</button></div>
     </section>`;
 }
 

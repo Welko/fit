@@ -9,7 +9,7 @@
 // user allows it in Reps on the phone (Settings → Smart watches → Add Apple Watch),
 // and the watch gets its own login of that user, which supabase-js keeps and
 // renews like on the phone.
-import { db } from './supabase.js';
+import { db, hasWebSocket } from './supabase.js';
 import { state, resetState, currentTraining, exerciseById, planById } from './data/state.js';
 import { openLocal, refreshFromServer } from './data/load.js';
 import {
@@ -488,7 +488,7 @@ async function load(user) {
   }
   if (view.screen === 'loading') view.screen = training() ? 'training' : 'plans';
   render();
-  listen(user.id);
+  if (hasWebSocket) listen(user.id); // (the Apple Watch has none: the checks below do it)
   clearInterval(pollTimer);
   pollTimer = setInterval(() => { if (!document.hidden) poll(); }, POLL_MS);
 }

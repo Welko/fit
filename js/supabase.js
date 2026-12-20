@@ -21,9 +21,35 @@ function fetchWithTimeout(input, init = {}) {
   return fetch(input, { ...init, signal: ctrl.signal }).finally(() => clearTimeout(timer));
 }
 
+/** Live updates need WebSockets, which the Apple Watch's browser lacks. */
+export const hasWebSocket = typeof WebSocket !== 'undefined';
+
+/**
+ * Without WebSockets supabase-js would not even start (Realtime asks for one
+ * up front). This stand-in lets it start; a connection attempt fails at once.
+ * The watch page does not listen there and asks for changes instead.
+ */
+class NoWebSocket {
+  static CONNECTING = 0;
+  static OPEN = 1;
+  static CLOSING = 2;
+  static CLOSED = 3;
+  constructor(url) {
+    this.url = url;
+    this.readyState = 3;
+    setTimeout(() => {
+      this.onerror?.(new Event('error'));
+      this.onclose?.({ code: 1006, reason: 'no WebSocket here', wasClean: false });
+    }, 0);
+  }
+  send() {}
+  close() {}
+}
+
 export const db = window.supabase.createClient(supabaseUrl, supabaseKey, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
   global: { fetch: fetchWithTimeout },
+  ...(hasWebSocket ? {} : { realtime: { transport: NoWebSocket } }),
 });
 
 /** Unwraps a Supabase result, throwing its error. */

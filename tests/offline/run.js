@@ -651,6 +651,18 @@ test('watch: a training started on the phone shows up, and finishing it there en
   await h.page.waitForSelector('#ui [data-do="pick"]', { timeout: 15_000 });
 }, { timeout: 40_000 });
 
+test('watch: works in a browser without WebSockets (the Apple Watch)', async h => {
+  await h.context.addInitScript(() => { delete window.WebSocket; });
+  await openWatch(h);
+  await h.page.waitForSelector('#ui [data-do="pick"]');
+  await watchTap(h, '[data-do="pick"][data-id="1"]');
+  await watchTap(h, '[data-do="start"]');
+  await watchTap(h, '[data-do="log"]');
+  await watchTap(h, '[data-do="saveLog"]');
+  await h.synced();
+  assert.deepEqual(h.fake.trainings().at(-1).training_items[0].sets.map(s => s.value), [8]);
+});
+
 test('watch: connecting with a code', async h => {
   let polls = 0;
   await h.context.route(/functions\/v1\/watch/, async route => {

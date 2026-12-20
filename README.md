@@ -27,6 +27,7 @@ Live site: https://welko.github.io/fit/
 | `tests/offline/` | Offline and bad-connection tests: the app against a fake Supabase |
 | `js/steps.js`, `tests/rules/` | Shared rules for stepping numbers (0 clears); examples every app (phone, watch page, Garmin) must match: `node tests/rules/run.js` |
 | `watch.html` | Watch browser check page (what a watch's web view supports) |
+| `watch-demo.html` | Clickable demo of the watch flow with sample plans; sends nothing |
 
 **Never commit the Supabase secret / `service_role` key.**
 

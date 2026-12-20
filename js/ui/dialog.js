@@ -9,13 +9,13 @@ function openScrim(html, className = '') {
 }
 
 /** Resolves true when confirmed. */
-export function confirmDialog({ title, text, ok }) {
+export function confirmDialog({ title, text, ok, cancel = 'Cancel' }) {
   return new Promise(resolve => {
     const scrim = openScrim(`<div class="dlg" role="alertdialog" aria-label="${esc(title)}">
       <strong>${esc(title)}</strong>
       <p>${esc(text)}</p>
       <div class="row">
-        <button class="btn" data-answer="no">Cancel</button>
+        <button class="btn" data-answer="no">${esc(cancel)}</button>
         <button class="btn ink" data-answer="yes">${esc(ok)}</button>
       </div>
     </div>`, 'center');

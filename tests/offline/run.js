@@ -551,6 +551,27 @@ test('a long history stays fast without a connection', async h => {
   assert.ok(h.slowest < 1000, `slowest tap ${h.slowest} ms`);
 }, { fake: { trainings: 150 } });
 
+test('leaving a plan with unsaved changes asks first', async h => {
+  await h.page.goto(`${h.url}#/plans/1`);
+  await h.page.waitForSelector('[data-field="name"]');
+  // Nothing changed: back goes straight away
+  await h.tap('.top a[aria-label="Back"]');
+  await h.page.waitForSelector('a[href="#/plans/new"]');
+  await h.page.goto(`${h.url}#/plans/1`);
+  await h.type('[data-field="name"]', 'Full body B');
+  await h.tap('.top a[aria-label="Back"]');
+  await h.page.waitForSelector('.dlg');
+  await h.tap('[data-answer="no"]'); // Keep editing
+  assert.equal(await h.page.inputValue('[data-field="name"]'), 'Full body B');
+  await h.tap('.nav a[href="#/exercises"]'); // a tab asks too
+  await h.page.waitForSelector('.dlg');
+  await h.tap('[data-answer="yes"]'); // Leave
+  await h.page.waitForSelector('a[href="#/exercises/new"]');
+  await h.page.goto(`${h.url}#/plans/1`);
+  assert.equal(await h.page.inputValue('[data-field="name"]'), 'Full body', 'the change was dropped');
+  assert.equal(h.fake.db.plans[0].name, 'Full body');
+});
+
 // ---------------------------------------------------------------------------
 // The watch page (watch.html): the same data code as the phone, its own screens
 // ---------------------------------------------------------------------------

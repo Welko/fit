@@ -4,6 +4,7 @@
 import { state, currentTraining } from './data/state.js';
 import { navBar, tickTimers } from './ui/parts.js';
 import { fitAll } from './ui/grow.js';
+import { confirmDialog } from './ui/dialog.js';
 import * as login from './views/login.js';
 import * as history from './views/history.js';
 import * as detail from './views/detail.js';
@@ -47,6 +48,26 @@ export function refresh() {
   fitAll(app);
   tickTimers();
 }
+
+// Leaving a screen with unsaved changes (a view's unsaved()) asks first: a tap
+// on a link (the back arrow, a tab) or the Start tab waits for the answer.
+let leaving = false;
+app.addEventListener('click', async ev => {
+  if (leaving || !current.unsaved?.()) return;
+  const link = ev.target.closest('a[href^="#"], [data-start]');
+  if (!link || !app.contains(link)) return;
+  ev.preventDefault();
+  ev.stopImmediatePropagation();
+  const ok = await confirmDialog({ title: 'Leave without saving?', text: 'Your changes will be lost.', ok: 'Leave', cancel: 'Keep editing' });
+  if (!ok) return;
+  current.discard?.();
+  leaving = true;
+  try {
+    link.click(); // the same tap again, now let through
+  } finally {
+    leaving = false;
+  }
+}, true);
 
 export function go(hash) {
   if (location.hash === hash) refresh();

@@ -32,7 +32,18 @@ function draftFor(param) {
     note: plan?.note ?? '',
     items: (plan?.items ?? []).map(item => ({ ...item })),
   };
+  draft.saved = editable(draft); // to tell whether anything was changed
   return draft;
+}
+
+const editable = d => JSON.stringify([d.name, d.abbr, d.color, d.note, d.items]);
+
+/** Changes not saved yet: leaving the screen asks first (router.js). */
+export const unsaved = () => Boolean(draft?.found && editable(draft) !== draft.saved);
+
+/** Leaving without saving: the edits are dropped. */
+export function discard() {
+  draft = null;
 }
 
 export function enter() {

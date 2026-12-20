@@ -1,5 +1,4 @@
 import Toybox.Application;
-import Toybox.Communications;
 import Toybox.Lang;
 import Toybox.WatchUi;
 
@@ -13,7 +12,6 @@ class RepsApp extends Application.AppBase {
         Sync.load();
         Auth.load();
         Demo.setup();
-        Communications.registerForOAuthMessages(new Lang.Method(Auth, :onOAuthMessage));
         Net.start();
     }
 

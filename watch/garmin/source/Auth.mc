@@ -1,20 +1,27 @@
 import Toybox.Application;
 import Toybox.Communications;
-import Toybox.Cryptography;
 import Toybox.Lang;
-import Toybox.StringUtil;
+import Toybox.System;
+import Toybox.Timer;
 
-// Login through Supabase Auth's OAuth server (authorization code with PKCE):
-// the watch asks Garmin Connect on the phone to open the Reps login and consent
-// page; the phone hands the code back, and the watch swaps it for tokens.
-// Tokens stay on the watch (Storage) and are refreshed before they run out.
+// Connecting the watch: it asks the `watch` Edge Function for a pairing and shows
+// its 6-digit code; in Reps on the phone (Settings → Smart watches → Add Garmin) the
+// user types it and taps Allow. The watch asks every few seconds; once allowed it
+// gets a normal login of that user (access and refresh token), kept on the watch
+// (Storage) and refreshed with Supabase Auth before it runs out.
 module Auth {
+    const POLL_MS = 3000;
+
     // { "access", "refresh", "expires" (ms) } or null
     var tokens as Dictionary or Null = null;
-    // What the login screen shows under its button.
+    // The pairing waiting for an answer: { "id", "code", "until" (ms) } or null.
+    var pairing as Dictionary or Null = null;
+    // What the login screen shows under the code or the button.
     var status as String = "";
     var refreshing as Boolean = false;
     var waiters as Array = [];
+    var timer as Timer.Timer or Null = null;
+    var asking as Boolean = false;
 
     function load() as Void {
         var t = Application.Storage.getValue("auth");
@@ -29,72 +36,90 @@ module Auth {
         return tokens != null && tokens["access"] != null ? tokens["access"] : "";
     }
 
-    /** "+/" → "-_" and no "=": base64url, as PKCE wants it. */
-    function base64url(bytes as ByteArray) as String {
-        var b64 = StringUtil.convertEncodedString(bytes, {
-            :fromRepresentation => StringUtil.REPRESENTATION_BYTE_ARRAY,
-            :toRepresentation => StringUtil.REPRESENTATION_STRING_BASE64
-        }) as String;
-        var chars = b64.toCharArray();
-        var out = "";
-        for (var i = 0; i < chars.size(); i++) {
-            var c = chars[i];
-            if (c == '=') { continue; }
-            out += c == '+' ? "-" : (c == '/' ? "_" : c.toString());
-        }
-        return out;
+    /** "Forerunner 970", shown in Reps' Settings once connected. */
+    function deviceName() as String {
+        var part = System.getDeviceSettings().partNumber;
+        var names = {
+            "006-B4565-00" => "Forerunner 970", "006-B4432-00" => "Forerunner 165", "006-B4433-00" => "Forerunner 165",
+            "006-B4426-00" => "vívoactive 5", "006-B4625-00" => "vívoactive 6"
+        };
+        var n = names[part];
+        return n != null ? n : "Garmin watch";
     }
 
-    function challengeFor(verifier as String) as String {
-        var bytes = StringUtil.convertEncodedString(verifier, {
-            :fromRepresentation => StringUtil.REPRESENTATION_STRING_PLAIN_TEXT,
-            :toRepresentation => StringUtil.REPRESENTATION_BYTE_ARRAY
-        }) as ByteArray;
-        var hash = new Cryptography.Hash({ :algorithm => Cryptography.HASH_SHA256 });
-        hash.update(bytes);
-        return base64url(hash.digest());
+    function call(body as Dictionary, cb as Symbol) as Void {
+        post("/functions/v1/watch", body, cb);
     }
 
-    /** Opens the login on the phone. */
-    function start() as Void {
-        var verifier = base64url(Cryptography.randomBytes(32));
-        var state = base64url(Cryptography.randomBytes(12));
-        Application.Storage.setValue("oauth", { "verifier" => verifier, "state" => state });
-        status = "Continue on your phone";
-        Communications.makeOAuthRequest(Config.URL + "/auth/v1/oauth/authorize", {
-            "response_type" => "code", "client_id" => Config.CLIENT_ID, "redirect_uri" => Config.REDIRECT,
-            "code_challenge" => challengeFor(verifier), "code_challenge_method" => "S256", "state" => state
-        }, Config.REDIRECT, Communications.OAUTH_RESULT_TYPE_URL, { "code" => "code", "state" => "state", "error" => "error" });
-    }
-
-    /** The phone's answer: a code to swap for tokens. */
-    function onOAuthMessage(msg as Communications.OAuthMessage) as Void {
-        var data = msg.data;
-        var pending = Application.Storage.getValue("oauth");
-        if (data == null || data["code"] == null || !(pending instanceof Dictionary)) {
-            status = data != null && data["error"] != null ? "Login was cancelled" : "Login did not finish. Try again.";
-            Nav.update();
-            return;
-        }
-        if (!(pending["state"] as String).equals(data["state"])) {
-            status = "Login did not match. Try again.";
-            Nav.update();
-            return;
-        }
-        status = "Connecting…";
-        Nav.update();
-        post({
-            "grant_type" => "authorization_code", "code" => data["code"], "redirect_uri" => Config.REDIRECT,
-            "client_id" => Config.CLIENT_ID, "code_verifier" => pending["verifier"]
-        }, :onToken);
-    }
-
-    function post(form as Dictionary, cb as Symbol) as Void {
-        Communications.makeWebRequest(Config.URL + "/auth/v1/oauth/token", form, {
+    function post(path as String, body as Dictionary, cb as Symbol) as Void {
+        Communications.makeWebRequest(Config.URL + path, body, {
             :method => Communications.HTTP_REQUEST_METHOD_POST,
-            :headers => { "Content-Type" => Communications.REQUEST_CONTENT_TYPE_URL_ENCODED, "apikey" => Config.KEY },
+            :headers => { "Content-Type" => Communications.REQUEST_CONTENT_TYPE_JSON, "apikey" => Config.KEY },
             :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON
         }, new Lang.Method(Auth, cb));
+    }
+
+    /** Log in: asks for a code to type in Reps on the phone. */
+    function start() as Void {
+        if (asking) { return; }
+        asking = true;
+        status = "Getting a code…";
+        call({ "action" => "start", "name" => deviceName() }, :onStart);
+    }
+
+    function onStart(code as Number, data) as Void {
+        asking = false;
+        if (code != 200 || !(data instanceof Dictionary) || data["id"] == null) {
+            status = code < 0 ? "No connection to the phone. Try again." : "No code (" + code + "). Try again.";
+            Nav.update();
+            return;
+        }
+        var seconds = data["expires_in"] != null ? data["expires_in"] : 600;
+        pairing = { "id" => data["id"], "code" => data["code"], "until" => Model.now() + seconds.toLong() * 1000l };
+        status = "";
+        if (timer == null) {
+            timer = new Timer.Timer();
+            timer.start(new Lang.Method(Auth, :ask), POLL_MS, true);
+        }
+        Nav.update();
+    }
+
+    /** Every few seconds while a code is shown: allowed yet? */
+    function ask() as Void {
+        if (pairing == null) { stopAsking(); return; }
+        if (Model.now() > pairing["until"]) {
+            pairing = null;
+            status = "The code ran out. Log in again.";
+            stopAsking();
+            Nav.update();
+            return;
+        }
+        if (asking) { return; }
+        asking = true;
+        call({ "action" => "poll", "id" => pairing["id"] }, :onAnswer);
+    }
+
+    function stopAsking() as Void {
+        if (timer != null) { timer.stop(); timer = null; }
+    }
+
+    function onAnswer(code as Number, data) as Void {
+        asking = false;
+        if (pairing == null || code != 200 || !(data instanceof Dictionary)) { return; } // asked again soon
+        var s = data["status"];
+        if ("allowed".equals(s) && data["access_token"] != null) {
+            keep(data);
+            pairing = null;
+            status = "";
+            stopAsking();
+            Nav.update();
+            Net.kick();
+        } else if ("denied".equals(s) || "expired".equals(s)) {
+            pairing = null;
+            status = "denied".equals(s) ? "Denied on the phone." : "The code ran out. Log in again.";
+            stopAsking();
+            Nav.update();
+        }
     }
 
     function keep(data as Dictionary) as Void {
@@ -107,19 +132,6 @@ module Auth {
         Application.Storage.setValue("auth", tokens);
     }
 
-    function onToken(code as Number, data) as Void {
-        if (code == 200 && data instanceof Dictionary && data["access_token"] != null) {
-            keep(data);
-            Application.Storage.deleteValue("oauth");
-            status = "";
-            Nav.update();
-            Net.kick();
-            return;
-        }
-        status = code < 0 ? "No connection to the phone. Try again." : "Login failed (" + code + "). Try again.";
-        Nav.update();
-    }
-
     /**
      * Calls back with true once there is an access token that is good for at least
      * another minute, refreshing it first if needed; false without a connection.
@@ -130,7 +142,7 @@ module Auth {
         waiters.add(cb);
         if (refreshing) { return; }
         refreshing = true;
-        post({ "grant_type" => "refresh_token", "refresh_token" => tokens["refresh"], "client_id" => Config.CLIENT_ID }, :onRefresh);
+        post("/auth/v1/token?grant_type=refresh_token", { "refresh_token" => tokens["refresh"] }, :onRefresh);
     }
 
     /** The access token was refused (401): refresh it before the next request. */
@@ -144,8 +156,8 @@ module Auth {
         if (ok) {
             keep(data);
         } else if (code == 400 || code == 401) {
-            // The login was revoked (Disconnect on the phone) or ran out: log in again.
-            // Nothing logged is lost: it stays on the watch and is sent after the next login.
+            // Disconnected in Reps (or the login ran out): connect again. Nothing logged is
+            // lost: it stays on the watch and is sent after the next login.
             tokens = null;
             Application.Storage.deleteValue("auth");
             status = "Logged out. Log in again.";

@@ -478,7 +478,7 @@ select pg_temp.as_user('bbbbbbbb-0000-0000-0000-00000000000b');
 select pg_temp.eq($q$select count(*) from public.plans where client_id = '33333333-0000-0000-0000-000000000001' and name = 'RLS test renamed'$q$, 1);
 delete from public.plans where client_id = '33333333-0000-0000-0000-000000000001';
 select pg_temp.eq($q$select count(*) from public.plans where client_id = '33333333-0000-0000-0000-000000000001'$q$, 0);
--- The watch (0021): reads its own data only; its OAuth client is not limited like AI apps.
+-- The watch (0021): connected with a code typed in Reps; reads only its user's data.
 create function pg_temp.as_client(uid text, client text) returns void language plpgsql as $$
 begin
   perform set_config('request.jwt.claims',
@@ -486,10 +486,56 @@ begin
   perform set_config('request.jwt.claim.sub', uid, true);
   execute 'set local role authenticated';
 end $$;
+-- The Edge Function (service role) starts a pairing; the watch shows its code.
 select pg_temp.as_admin();
-select set_config('rls_test.watch', (select client_id from private.app_clients where name = 'Reps watch'), true);
-select pg_temp.as_client('bbbbbbbb-0000-0000-0000-00000000000b', current_setting('rls_test.watch'));
-select pg_temp.eq($q$select (not private.from_ai_app())::int$q$, 1);
+select set_config('rls_test.pair', public.watch_pair_start('Forerunner 970')::text, true);
+select pg_temp.eq($q$select (current_setting('rls_test.pair')::jsonb->>'code' ~ '^[0-9]{6}$')::int$q$, 1);
+select pg_temp.eq($q$select (public.watch_pair_status((current_setting('rls_test.pair')::jsonb->>'id')::uuid)->>'status' = 'waiting')::int$q$, 1);
+select pg_temp.eq($q$select (public.watch_pair_status(gen_random_uuid())->>'status' = 'expired')::int$q$, 1);
+-- Only the Edge Function may start pairings or see them.
+select pg_temp.as_user('bbbbbbbb-0000-0000-0000-00000000000b');
+select pg_temp.fails($q$select public.watch_pair_start('x')$q$);
+select pg_temp.fails($q$select public.watch_pair_status(gen_random_uuid())$q$);
+select pg_temp.fails($q$select public.watch_pair_done(gen_random_uuid(), gen_random_uuid())$q$);
+select pg_temp.fails($q$select count(*) from private.watch_pairings$q$);
+-- A wrong code finds nothing; an AI app cannot answer at all.
+select pg_temp.eq($q$select (public.watch_pair_answer('000000', true) is null and current_setting('rls_test.pair')::jsonb->>'code' <> '000000')::int$q$, 1);
+select pg_temp.as_client('bbbbbbbb-0000-0000-0000-00000000000b', 'some-ai-app');
+select pg_temp.fails($q$select public.watch_pair_answer(current_setting('rls_test.pair')::jsonb->>'code', true)$q$);
+-- The right code, Allow: the watch is told whose login to get.
+select pg_temp.as_user('bbbbbbbb-0000-0000-0000-00000000000b');
+select pg_temp.eq($q$select (public.watch_pair_answer(' ' || (current_setting('rls_test.pair')::jsonb->>'code'), true) = 'Forerunner 970')::int$q$, 1);
+select pg_temp.eq($q$select (public.watch_pair_answer(current_setting('rls_test.pair')::jsonb->>'code', true) is null)::int$q$, 1);   -- only once
+select pg_temp.as_admin();
+select pg_temp.eq($q$select (public.watch_pair_status((current_setting('rls_test.pair')::jsonb->>'id')::uuid)->>'user_id' = 'bbbbbbbb-0000-0000-0000-00000000000b')::int$q$, 1);
+insert into auth.sessions (id, user_id) values ('55555555-0000-0000-0000-000000000001', 'bbbbbbbb-0000-0000-0000-00000000000b');
+select public.watch_pair_done((current_setting('rls_test.pair')::jsonb->>'id')::uuid, '55555555-0000-0000-0000-000000000001');
+select pg_temp.fails($q$select public.watch_pair_done((current_setting('rls_test.pair')::jsonb->>'id')::uuid, gen_random_uuid())$q$);  -- once
+-- Deny: the watch is told so; an old code is not taken any more.
+select set_config('rls_test.pair2', public.watch_pair_start('vívoactive 5')::text, true);
+select set_config('rls_test.pair3', public.watch_pair_start('Forerunner 165')::text, true);
+update private.watch_pairings set created_at = now() - interval '11 minutes' where id = (current_setting('rls_test.pair3')::jsonb->>'id')::uuid;
+select pg_temp.as_user('bbbbbbbb-0000-0000-0000-00000000000b');
+select pg_temp.eq($q$select (public.watch_pair_answer(current_setting('rls_test.pair2')::jsonb->>'code', false) = 'vívoactive 5')::int$q$, 1);
+select pg_temp.eq($q$select (public.watch_pair_answer(current_setting('rls_test.pair3')::jsonb->>'code', true) is null)::int$q$, 1);
+select pg_temp.as_admin();
+select pg_temp.eq($q$select (public.watch_pair_status((current_setting('rls_test.pair2')::jsonb->>'id')::uuid)->>'status' = 'denied')::int$q$, 1);
+select pg_temp.eq($q$select (public.watch_pair_status((current_setting('rls_test.pair3')::jsonb->>'id')::uuid)->>'status' = 'expired')::int$q$, 1);
+-- Guessing codes stops after 10 wrong ones.
+select pg_temp.as_user('aaaaaaaa-0000-0000-0000-00000000000a');
+do $$ begin for n in 1..10 loop perform public.watch_pair_answer('99999' || (n % 10), true); end loop; end $$;
+select pg_temp.fails($q$select public.watch_pair_answer('123456', true)$q$);
+-- The connected watch: its owner sees it; someone else neither sees nor disconnects it.
+select pg_temp.eq($q$select count(*) from public.watches$q$, 0);
+select set_config('rls_test.watch_id', (select id from public.watches limit 1)::text, true);
+select pg_temp.as_admin();
+select set_config('rls_test.watch_id', (select id from public.watches where user_id = 'bbbbbbbb-0000-0000-0000-00000000000b')::text, true);
+select pg_temp.as_user('aaaaaaaa-0000-0000-0000-00000000000a');
+select public.disconnect_watch(current_setting('rls_test.watch_id')::bigint);
+select pg_temp.fails($q$insert into public.watches (name) values ('not through the API')$q$);
+select pg_temp.as_user('bbbbbbbb-0000-0000-0000-00000000000b');
+select pg_temp.eq($q$select count(*) from public.watches where name = 'Forerunner 970'$q$, 1);
+-- What the watch reads, with its user's login: own data, the training as the app loads it.
 insert into public.plans (name, abbr) values ('RLS test watch plan', 'WP');
 select set_config('rls_test.wb', format($j${"v": 1, "batch_id": "%s", "source": "garmin",
   "training": {"client_id": "44444444-0000-0000-0000-000000000001", "at": "%s", "set": {"started_at": "%s", "plan_id": %s}},
@@ -498,51 +544,31 @@ select set_config('rls_test.wb', format($j${"v": 1, "batch_id": "%s", "source": 
   gen_random_uuid(), now(), now() - interval '10 minutes', (select id from public.plans where name = 'RLS test watch plan'),
   current_setting('rls_test.ex'), now() - interval '9 minutes'), true);
 select pg_temp.eq($q$select (pg_temp.sync(current_setting('rls_test.wb'))->>'status' = 'saved')::int$q$, 1);
--- 25 more changes from the watch: all saved (an AI app stops at 20 a day).
-do $$ begin
-  for n in 1..25 loop
-    if public.sync_training(format('{"v": 1, "batch_id": "%s", "source": "garmin", "training": {"client_id": "44444444-0000-0000-0000-000000000001"},
-        "sets": [{"client_id": "%s", "item": "44444444-0000-0000-0000-0000000000a1", "set": {"position": %s, "value": 8}}]}',
-        gen_random_uuid(), gen_random_uuid(), n + 1)::jsonb)->>'status' <> 'saved' then
-      raise exception 'watch change % was not saved', n;
-    end if;
-  end loop;
-end $$;
-select pg_temp.eq($q$select revision from public.trainings where client_id = '44444444-0000-0000-0000-000000000001'$q$, 26);
--- What the watch reads: own data, the training as the app loads it.
 select pg_temp.eq($q$select (public.watch_data()->>'weight_step')::numeric * 100$q$, 250);
 select pg_temp.eq($q$select jsonb_array_length(public.watch_data()->'plans')$q$, (select count(*) from public.plans));
 select pg_temp.eq($q$select count(*) from jsonb_array_elements(public.watch_data()->'plans') p where p->>'name' = 'RLS test watch plan' and p->>'abbr' = 'WP'$q$, 1);
 select pg_temp.eq($q$select jsonb_array_length(public.watch_data()->'exercises')$q$, (select count(*) from public.exercises));
 select pg_temp.eq($q$select (public.watch_training()->'training'->>'client_id' = '44444444-0000-0000-0000-000000000001')::int$q$, 1);
-select pg_temp.eq($q$select jsonb_array_length(public.watch_training()->'training'->'items'->0->'sets')$q$, 26);
 select pg_temp.eq($q$select ((public.watch_training()->'training'->'items'->0->'sets'->0->>'weight_kg')::numeric * 100)::bigint$q$, 6125);
-select pg_temp.eq($q$select (public.watch_poll('44444444-0000-0000-0000-000000000001')->'running'->>'revision')::bigint$q$, 26);
+select pg_temp.eq($q$select (public.watch_poll('44444444-0000-0000-0000-000000000001')->'running'->>'revision')::bigint$q$, 1);
 select pg_temp.eq($q$select (public.watch_poll('44444444-0000-0000-0000-000000000001')->'training'->>'ended')::boolean::int$q$, 0);
 select pg_temp.eq($q$select (public.watch_training('22222222-0000-0000-0000-000000000001')->'training'->>'archived')::boolean::int$q$, 1);
--- An AI app with the same user is still limited (its changes are kept as issues, not lost).
-select pg_temp.as_client('bbbbbbbb-0000-0000-0000-00000000000b', 'some-ai-app');
-select pg_temp.eq($q$select private.from_ai_app()::int$q$, 1);
-do $$ declare parked int := 0; begin
-  for n in 1..25 loop
-    if public.sync_training(format('{"v": 1, "batch_id": "%s", "source": "ai", "training": {"client_id": "44444444-0000-0000-0000-000000000001"},
-        "sets": [{"client_id": "%s", "item": "44444444-0000-0000-0000-0000000000a1", "set": {"position": %s, "value": 7}}]}',
-        gen_random_uuid(), gen_random_uuid(), n + 30)::jsonb)->>'status' = 'parked' then
-      parked := parked + 1;
-    end if;
-  end loop;
-  if parked = 0 then raise exception 'the AI app limit did not apply'; end if;
-end $$;
--- Someone else sees none of it.
-select pg_temp.as_client('aaaaaaaa-0000-0000-0000-00000000000a', current_setting('rls_test.watch'));
+-- Disconnect: the watch's login ends.
+select public.disconnect_watch(current_setting('rls_test.watch_id')::bigint);
+select pg_temp.eq($q$select count(*) from public.watches$q$, 0);
+select pg_temp.as_admin();
+select pg_temp.eq($q$select count(*) from auth.sessions where id = '55555555-0000-0000-0000-000000000001'$q$, 0);
+-- Someone else sees none of the watch's data.
+select pg_temp.as_user('aaaaaaaa-0000-0000-0000-00000000000a');
 select pg_temp.eq($q$select (public.watch_training('44444444-0000-0000-0000-000000000001')->'training' = 'null'::jsonb)::int$q$, 1);
 select pg_temp.eq($q$select (public.watch_poll('44444444-0000-0000-0000-000000000001')->'training' = 'null'::jsonb)::int$q$, 1);
 select pg_temp.eq($q$select count(*) from jsonb_array_elements(public.watch_data()->'plans') p where p->>'name' = 'RLS test watch plan'$q$, 0);
-select pg_temp.fails($q$select count(*) from private.app_clients$q$);
 select pg_temp.as_admin();
 set local role anon;
 select pg_temp.fails($q$select public.watch_data()$q$);
 select pg_temp.fails($q$select public.watch_poll(null)$q$);
+select pg_temp.fails($q$select public.watch_pair_answer('123456', true)$q$);
+select pg_temp.fails($q$select public.watch_pair_start('x')$q$);
 select pg_temp.as_admin();
 set local role anon;
 select pg_temp.fails($q$select public.sync_training('{"v": 1}')$q$);

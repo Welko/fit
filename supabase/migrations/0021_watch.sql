@@ -1,11 +1,13 @@
 -- Reps: the Garmin watch app.
 --
--- * The watch logs in through Supabase Auth's OAuth server, like AI apps do,
---   so its tokens carry a client_id claim. It is our own app, not an AI app:
---   the limits of 0017 (20 changes a day, ...) must not apply to it, or a
---   training would stop saving after a few sets. Its OAuth client is listed in
---   private.app_clients (made once in the dashboard; dynamic registration can
---   never give out that id), and from_ai_app() leaves it out.
+-- * Connecting: the watch asks for a pairing (through the `watch` Edge Function)
+--   and shows its 6-digit code; in Reps on the phone (Settings → Smart watches →
+--   Add Garmin) the user types the code and taps Allow or Deny. On Allow, the Edge
+--   Function gives the watch a normal login of that user (its own session, like
+--   another phone), so the AI-app limits of 0017 do not apply to it.
+--   Pairings live in private.watch_pairings (not reachable through the API); the
+--   connected watches are listed in public.watches, where Disconnect ends the
+--   watch's session.
 -- * The watch reads through three functions instead of tables: its web
 --   requests can only receive a JSON object, never a list. They run as the
 --   caller, so Row Level Security applies exactly as in the app.
@@ -17,29 +19,150 @@
 begin;
 
 -- ---------------------------------------------------------------------------
--- Our own OAuth clients (the watch): not AI apps
+-- Connecting a watch
 -- ---------------------------------------------------------------------------
-create table private.app_clients (
-  client_id text primary key,
-  name      text not null
+create table private.watch_pairings (
+  id         uuid primary key default gen_random_uuid(),   -- known only to the watch that asked
+  code       text not null check (code ~ '^[0-9]{6}$'),
+  name       text not null check (length(name) <= 60),     -- e.g. "Forerunner 970"
+  created_at timestamptz not null default now(),
+  status     text not null default 'waiting' check (status in ('waiting', 'allowed', 'denied', 'done')),
+  user_id    uuid references auth.users (id) on delete cascade,
+  answered_at timestamptz
 );
-revoke all on private.app_clients from public, anon, authenticated;
+create index watch_pairings_code_idx on private.watch_pairings (code) where status = 'waiting';
+revoke all on private.watch_pairings from public, anon, authenticated;
 
-insert into private.app_clients (client_id, name) values
-  ('WATCH_CLIENT_ID', 'Reps watch');
+-- Wrong codes typed, per user, against guessing.
+create table private.watch_code_tries (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  at      timestamptz not null default now()
+);
+revoke all on private.watch_code_tries from public, anon, authenticated;
 
-create or replace function private.from_ai_app()
-returns boolean
-language sql
-stable
+create table public.watches (
+  id           bigint generated always as identity primary key,
+  user_id      uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  name         text not null,
+  session_id   uuid,                                       -- the watch's login (auth.sessions)
+  connected_at timestamptz not null default now()
+);
+alter table public.watches enable row level security;
+revoke all on public.watches from anon, authenticated;
+grant select on public.watches to authenticated;
+create policy "watches: read own" on public.watches
+  for select to authenticated using (user_id = (select auth.uid()));
+
+-- For the Edge Function only (service role): a new pairing with a code no other waiting one has.
+create function public.watch_pair_start(p_name text)
+returns jsonb
+language plpgsql
 security definer
 set search_path = ''
 as $$
-  select coalesce((select auth.jwt()) ->> 'client_id', '') <> ''
-     and not exists (select 1 from private.app_clients c where c.client_id = (select auth.jwt()) ->> 'client_id');
+declare
+  c text;
+  pid uuid;
+begin
+  delete from private.watch_pairings where created_at < now() - interval '1 day';
+  if (select count(*) from private.watch_pairings where created_at > now() - interval '10 minutes') >= 200 then
+    raise exception 'too many pairings, try again in a few minutes';
+  end if;
+  loop
+    c := lpad((floor(random() * 1000000))::int::text, 6, '0');
+    exit when not exists (select 1 from private.watch_pairings p
+                          where p.code = c and p.status = 'waiting' and p.created_at > now() - interval '10 minutes');
+  end loop;
+  insert into private.watch_pairings (code, name) values (c, left(coalesce(nullif(btrim(p_name), ''), 'Garmin watch'), 60))
+  returning id into pid;
+  return jsonb_build_object('id', pid, 'code', c, 'expires_in', 600);
+end;
 $$;
-revoke execute on function private.from_ai_app() from public, anon;
-grant  execute on function private.from_ai_app() to authenticated;
+
+-- For the Edge Function only: where the pairing stands. 'allowed' comes with the user to log in.
+create function public.watch_pair_status(p_id uuid)
+returns jsonb
+language sql
+security definer
+set search_path = ''
+as $$
+  select coalesce((
+    select jsonb_build_object('status',
+             case when p.status = 'waiting' and p.created_at < now() - interval '10 minutes' then 'expired' else p.status end,
+             'user_id', case when p.status = 'allowed' then p.user_id end,
+             'name', p.name)
+    from private.watch_pairings p where p.id = p_id), '{"status": "expired"}'::jsonb);
+$$;
+
+-- For the Edge Function only: the watch got its login; remember it so it can be disconnected.
+create function public.watch_pair_done(p_id uuid, p_session uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  p private.watch_pairings;
+begin
+  update private.watch_pairings set status = 'done' where id = p_id and status = 'allowed' returning * into p;
+  if p.id is null then raise exception 'pairing % is not allowed', p_id; end if;
+  insert into public.watches (user_id, name, session_id) values (p.user_id, p.name, p_session);
+end;
+$$;
+
+revoke execute on function public.watch_pair_start(text), public.watch_pair_status(uuid), public.watch_pair_done(uuid, uuid)
+  from public, anon, authenticated;
+grant  execute on function public.watch_pair_start(text), public.watch_pair_status(uuid), public.watch_pair_done(uuid, uuid)
+  to service_role;
+
+-- In Reps on the phone: the code the watch shows, then Allow or Deny. Returns the watch's name
+-- (null for a code that is not waiting). Not for AI apps.
+create function public.watch_pair_answer(p_code text, p_allow boolean)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  uid uuid := (select auth.uid());
+  p private.watch_pairings;
+begin
+  if uid is null then raise exception 'not logged in'; end if;
+  if coalesce((select auth.jwt()) ->> 'client_id', '') <> '' then raise exception 'AI apps cannot connect watches'; end if;
+  delete from private.watch_code_tries where at < now() - interval '10 minutes';
+  if (select count(*) from private.watch_code_tries t where t.user_id = uid) >= 10 then
+    raise exception 'Too many wrong codes. Try again in 10 minutes.';
+  end if;
+  update private.watch_pairings
+     set status = case when p_allow then 'allowed' else 'denied' end, user_id = uid, answered_at = now()
+   where code = btrim(p_code) and status = 'waiting' and created_at > now() - interval '10 minutes'
+  returning * into p;
+  if p.id is null then
+    insert into private.watch_code_tries (user_id) values (uid);
+    return null;
+  end if;
+  return p.name;
+end;
+$$;
+
+-- Disconnect: the watch's login ends (it is asked to connect again); what it logged is kept.
+create function public.disconnect_watch(p_id bigint)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  w public.watches;
+begin
+  delete from public.watches where id = p_id and user_id = (select auth.uid()) returning * into w;
+  if w.session_id is not null then
+    delete from auth.sessions s where s.id = w.session_id and s.user_id = w.user_id;
+  end if;
+end;
+$$;
+revoke execute on function public.watch_pair_answer(text, boolean), public.disconnect_watch(bigint) from public, anon;
+grant  execute on function public.watch_pair_answer(text, boolean), public.disconnect_watch(bigint) to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Reading for the watch

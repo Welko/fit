@@ -137,6 +137,20 @@ class FakeSupabase {
     if (p === '/rest/v1/rpc/save_plan') return { body: this.savePlan(json().doc) };
     if (p === '/rest/v1/rpc/my_exercise_ids') return { body: db.exercises.filter(e => e.created_by === USER).map(e => e.id) };
     if (p === '/rest/v1/rpc/save_training') throw new HttpError(400, { message: 'not in the fake' });
+    // Watches (0021): a code waiting in this.pairing ({ code, name }), connected ones in this.watches.
+    if (p === '/rest/v1/rpc/watch_pair_answer') {
+      const { p_code: code, p_allow: allow } = json();
+      if (!this.pairing || this.pairing.code !== code) return { body: null };
+      const { name } = this.pairing;
+      this.pairing = null;
+      if (allow) (this.watches ??= []).push({ id: (this.watches?.length ?? 0) + 1, name, connected_at: new Date().toISOString() });
+      return { body: JSON.stringify(name) }; // as PostgREST sends a text result
+    }
+    if (p === '/rest/v1/rpc/disconnect_watch') {
+      this.watches = (this.watches ?? []).filter(w => w.id !== json().p_id);
+      return { body: null };
+    }
+    if (p === '/rest/v1/watches') return { body: this.watches ?? [] };
 
     const table = p.replace('/rest/v1/', '');
     if (method === 'GET') {

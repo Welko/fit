@@ -1,4 +1,4 @@
-import { db } from '../supabase.js';
+import { call, db } from '../supabase.js';
 import { esc } from '../dom.js';
 import { parseNumber, plural } from '../format.js';
 import { icon } from '../icons.js';
@@ -18,9 +18,10 @@ import { openSheet } from '../ui/dialog.js';
 
 const MCP_URL = `${window.REPS_CONFIG.supabaseUrl}/functions/v1/mcp`;
 
-// AI apps connected through the MCP server, and the watch (OAuth). Empty while the OAuth server is off.
+// AI apps connected through the MCP server (OAuth). Empty while the OAuth server is off.
 let grants = [];
-const isWatch = g => g.client?.id === window.REPS_CONFIG.watchClientId;
+// Garmin watches connected with a code (0021): { id, name, connected_at }.
+let watches = [];
 let asked = false;
 
 export function enter() {
@@ -35,14 +36,23 @@ export function mount() {
     grants = error ? [] : data ?? [];
     if (grants.length) refresh();
   }, console.warn);
+  loadWatches();
 }
 
-const aiGrants = () => grants.filter(g => !isWatch(g));
-const connectedApps = () => (aiGrants().length
+function loadWatches() {
+  db.from('watches').select('id, name, connected_at').order('connected_at').then(({ data, error }) => {
+    const next = error ? watches : data ?? [];
+    const changed = JSON.stringify(next) !== JSON.stringify(watches);
+    watches = next;
+    if (changed && currentView().render === render) refresh();
+  }, console.warn);
+}
+
+const connectedApps = () => (grants.length
   ? `<section class="card apps">
       <div class="name">Connected apps</div>
       <div class="small mute">AI apps that can read and log your trainings.</div>
-      ${aiGrants().map(g => `<div class="approw"><span>${esc(g.client?.name || 'App')}</span>
+      ${grants.map(g => `<div class="approw"><span>${esc(g.client?.name || 'App')}</span>
         <button class="btn" data-act="disconnect" data-client="${esc(g.client?.id)}">Disconnect</button></div>`).join('')}
     </section>`
   : '');
@@ -73,16 +83,57 @@ export function render() {
     </div>`;
 }
 
-/** Only for people who connected the Garmin watch app (its OAuth grant). The weight step above applies to the watch too. */
+const fmtDate = iso => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+
+/** Smart watches: the connected ones, with Disconnect; Add Garmin opens a sheet for the code the watch shows. The weight step above applies to watches too. */
 function watchSection() {
-  const watch = grants.find(isWatch);
-  if (!watch) return '';
-  const since = watch.granted_at ? ` · connected ${esc(new Date(watch.granted_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }))}` : '';
-  return `<section class="card stepset">
-      <div class="name">Watch</div>
-      <div class="small mute">Reps on your Garmin watch${since}. It uses the weight step above.</div>
-      <button class="btn wide" data-act="disconnect" data-client="${esc(watch.client.id)}">Disconnect watch</button>
+  return `<section class="card apps watchset">
+      <div class="name">Smart watches</div>
+      ${watches.map(w => `<div class="approw"><span>${esc(w.name)}<br><span class="small mute">Connected ${esc(fmtDate(w.connected_at))}</span></span>
+        <button class="btn" data-act="disconnectWatch" data-watch="${w.id}">Disconnect</button></div>`).join('')}
+      <button class="btn wide" data-act="garmin">Add Garmin</button>
     </section>`;
+}
+
+/** Add Garmin: the code the watch shows, then Allow or Deny (like the Share sheet). */
+function garminSheet() {
+  const html = `<p class="small mute">On your watch, open Reps and tap Log in. Type the code it shows:</p>
+    <input class="paircode" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000 000" aria-label="Code on the watch" data-paircode>
+    <p class="small pairmsg" role="status" data-pairmsg></p>
+    <div class="choice"><button class="btn" data-pair="deny">Deny</button><button class="btn ink" data-pair="allow">Allow</button></div>`;
+  let busy = false;
+  openSheet('Add a Garmin watch', html, {
+    async onClick(ev, close) {
+      const button = ev.target.closest('[data-pair]');
+      if (!button || busy) return;
+      const sheet = button.closest('.sheet');
+      const msg = sheet.querySelector('[data-pairmsg]');
+      const code = sheet.querySelector('[data-paircode]').value.replace(/\D/g, '');
+      if (code.length !== 6) {
+        msg.textContent = 'The code has 6 digits.';
+        return;
+      }
+      const allow = button.dataset.pair === 'allow';
+      busy = true;
+      msg.textContent = allow ? 'Connecting…' : 'Denying…';
+      try {
+        const name = await call(db.rpc('watch_pair_answer', { p_code: code, p_allow: allow }));
+        if (!name) {
+          msg.textContent = 'No watch is waiting with this code. Check it, or tap Log in on the watch again.';
+          return;
+        }
+        toast(allow ? `${name} connected. It loads your plans now.` : `${name} was not connected.`);
+        close();
+        if (allow) setTimeout(loadWatches, 4000); // the watch takes its login within a few seconds
+      } catch (error) {
+        msg.textContent = /Too many/.test(error.message) ? error.message : 'No connection. Try again.';
+      } finally {
+        busy = false;
+      }
+    },
+    onClose() {},
+  });
+  document.querySelector('[data-paircode]')?.focus();
 }
 
 /** Only when there is something in the list; a warning while anything in it is open. */
@@ -169,6 +220,15 @@ export const actions = {
     const registration = await navigator.serviceWorker?.getRegistration();
     await registration?.update().catch(() => {});
     location.reload();
+  },
+  garmin() {
+    garminSheet();
+  },
+  async disconnectWatch(el) {
+    await call(db.rpc('disconnect_watch', { p_id: Number(el.dataset.watch) }));
+    watches = watches.filter(w => w.id !== Number(el.dataset.watch));
+    refresh();
+    toast('Disconnected. What it logged stays.');
   },
   async disconnect(el) {
     const { error } = await db.auth.oauth.revokeGrant({ clientId: el.dataset.client });

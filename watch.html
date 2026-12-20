@@ -264,19 +264,6 @@
     return `<div class="pager">${items().map((_, i) => `<i class="${i === view.at ? 'on' : ''}"></i>`).join('')}<i class="end${atEnd() ? ' on' : ''}"></i></div>`;
   }
 
-  /** Next exercise slides up from below (dir 1), the previous one comes down from above (dir -1). */
-  function slide(dir) {
-    const old = ui.querySelector('.pg');
-    render();
-    const neu = ui.querySelector('.pg');
-    if (!old || !neu || !neu.animate) return;
-    old.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
-    ui.insertBefore(old, neu);
-    const ms = { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)' };
-    old.animate([{ transform: 'translateY(0)', opacity: 1 }, { transform: `translateY(${-dir * 100}%)`, opacity: 0.3 }], ms).onfinish = () => old.remove();
-    neu.animate([{ transform: `translateY(${dir * 100}%)` }, { transform: 'translateY(0)' }], ms);
-  }
-
   // Training and break clocks tick in place (no full redraw)
   setInterval(() => {
     if (!t() || st.screen !== 'training') return;
@@ -368,7 +355,7 @@
       if (next < 0 || next > items().length) return;
       lastMove = Date.now();
       view.at = next;
-      slide(-dir);
+      render();
     } else if (st.screen === 'plans') {
       const list = document.getElementById('list');
       list.scrollTop -= dir * 40;

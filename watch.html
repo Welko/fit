@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
   <!-- Apple Watch: show this page as designed, not in its reader-style layout. -->
   <meta name="disable-adaptations" content="watch">
   <meta name="theme-color" content="#000000">
@@ -19,92 +19,70 @@
       --wait: #e0b04a;
     }
     * { box-sizing: border-box; }
-    html, body { margin: 0; background: var(--bg); color: var(--text); }
+    /* One screen, no scrolling: everything is sized from the screen itself. */
+    html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); }
     body {
-      font: 15px/1.3 -apple-system, system-ui, sans-serif;
-      /* round and rounded screens cut the corners: keep content in from the edges */
-      padding: 10px 12px 28px;
-      max-width: 420px;
-      margin: 0 auto;
-    }
-    h1 { font-size: 17px; margin: 4px 0 2px; text-align: center; color: var(--accent); }
-    .sub { text-align: center; color: var(--muted); font-size: 12px; margin: 0 0 10px; }
-    .score {
-      text-align: center; font-size: 26px; font-weight: 700; margin: 4px 0 10px;
-      font-variant-numeric: tabular-nums;
-    }
-    ul { list-style: none; margin: 0; padding: 0; }
-    li {
-      background: var(--card); border-radius: 12px; padding: 8px 10px; margin: 0 0 6px;
-      display: flex; gap: 8px; align-items: flex-start;
-    }
-    .mark { font-weight: 700; width: 16px; flex: none; text-align: center; }
-    .ok .mark { color: var(--ok); }
-    .bad .mark { color: var(--bad); }
-    .wait .mark { color: var(--wait); }
-    .name { font-weight: 600; }
-    .note { color: var(--muted); font-size: 12px; word-break: break-word; }
-    .big {
-      font-size: 30px; font-weight: 700; text-align: center; margin: 4px 0;
-      font-variant-numeric: tabular-nums;
-    }
-    .row { display: flex; gap: 6px; align-items: center; justify-content: center; margin: 6px 0; }
-    button {
-      font: inherit; font-weight: 700; color: #fff; background: var(--accent);
-      border: 0; border-radius: 22px; min-height: 44px; padding: 0 16px;
+      font: 600 clamp(10px, 6.4vw, 16px)/1.15 -apple-system, system-ui, sans-serif;
+      display: flex; flex-direction: column; justify-content: space-between;
+      /* watch screens have rounded corners: keep things in from the edges */
+      padding: 4vh 4vw 3vh;
+      max-width: 420px; margin: 0 auto;
+      -webkit-user-select: none; user-select: none;
       -webkit-tap-highlight-color: transparent;
     }
-    button.round { width: 44px; padding: 0; font-size: 22px; }
-    button.quiet { background: #2a2f2f; }
-    button:active { opacity: .7; }
-    .full { width: 100%; }
-    .value { min-width: 64px; text-align: center; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
-    input[type=number] {
-      font: inherit; font-size: 20px; width: 100%; min-height: 44px; border-radius: 12px;
-      border: 1px solid #333; background: var(--card); color: var(--text); text-align: center;
+    .top { display: flex; align-items: center; justify-content: center; gap: 3vw; }
+    .score { font-size: 1.35em; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .clock { color: var(--accent); font-size: 1.35em; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1.6vw; }
+    .tile {
+      background: var(--card); border-radius: 2.4vw; padding: 1.2vh 0 1vh; text-align: center;
+      border: 1px solid transparent;
     }
-    section { margin: 14px 0; }
-    h2 { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: 0 0 6px; text-align: center; }
-    .info { color: var(--muted); font-size: 11px; text-align: center; word-break: break-word; }
-    #nojs { color: var(--bad); text-align: center; font-weight: 700; }
+    .tile b { display: block; font-size: 1.15em; line-height: 1; }
+    .tile span { display: block; font-size: .62em; color: var(--muted); margin-top: .5vh; font-weight: 600; }
+    .tile.ok b { color: var(--ok); }
+    .tile.bad b { color: var(--bad); }
+    .tile.wait b { color: var(--wait); }
+    .tile.sel { border-color: var(--accent); }
+    .step { display: flex; align-items: center; justify-content: space-between; gap: 2vw; }
+    button {
+      font: inherit; font-weight: 700; color: #fff; background: #2a2f2f;
+      border: 0; border-radius: 50%; width: 19vw; height: 19vw; max-width: 52px; max-height: 52px;
+      font-size: 1.5em; line-height: 1; padding: 0; flex: none;
+    }
+    button:active { opacity: .6; }
+    #reload { width: auto; height: auto; border-radius: 0; background: none; color: var(--muted); font-size: 1.1em; padding: 0 1vw; }
+    input {
+      font: inherit; font-size: 1.45em; font-weight: 700; width: 100%; min-width: 0; height: 19vw; max-height: 52px;
+      border-radius: 3vw; border: 1px solid #333; background: var(--card); color: var(--text);
+      text-align: center; font-variant-numeric: tabular-nums; padding: 0;
+      -moz-appearance: textfield; appearance: textfield;
+    }
+    input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    .status {
+      color: var(--muted); font-size: .72em; font-weight: 500; text-align: center;
+      height: 2.4em; overflow: hidden; display: flex; align-items: center; justify-content: center;
+    }
+    .status strong { color: var(--text); font-weight: 600; }
+    #nojs { color: var(--bad); text-align: center; }
   </style>
 </head>
 <body>
-  <h1>Reps watch test</h1>
-  <p class="sub">Checks what this browser can do</p>
-  <p id="nojs">✗ JavaScript is off: none of the checks can run.</p>
+  <div class="top">
+    <span class="score" id="score">…</span>
+    <span class="clock" id="clock">0:00</span>
+    <button id="reload" aria-label="Reload">↻</button>
+  </div>
 
-  <div class="score" id="score">…</div>
-  <ul id="list"></ul>
+  <div class="grid" id="grid"><p id="nojs">✗ JavaScript off</p></div>
 
-  <section>
-    <h2>Tap test</h2>
-    <div class="row">
-      <button class="round quiet" id="minus" aria-label="Less">−</button>
-      <span class="value" id="kg">60</span>
-      <button class="round quiet" id="plus" aria-label="More">+</button>
-    </div>
-    <p class="info">Tap − and +. The number should change.</p>
-  </section>
+  <div class="step">
+    <button id="minus" aria-label="Less">−</button>
+    <input type="number" id="kg" inputmode="decimal" step="any" value="60" aria-label="Weight">
+    <button id="plus" aria-label="More">+</button>
+  </div>
 
-  <section>
-    <h2>Typing test</h2>
-    <input type="number" id="typed" inputmode="decimal" step="any" placeholder="62.5">
-    <p class="info" id="typedOut">Tap the box and type a number with a decimal point.</p>
-  </section>
-
-  <section>
-    <h2>Timer</h2>
-    <div class="big" id="clock">0:00</div>
-    <p class="info" id="away">Lower your wrist for a while, then come back: the timer should have kept counting.</p>
-  </section>
-
-  <section>
-    <button class="full" id="reload">Reload page</button>
-    <p class="info">After a reload, "Saved on watch" should show a higher count.</p>
-  </section>
-
-  <p class="info" id="device"></p>
+  <div class="status" id="status">Tap a tile for details</div>
 
   <script type="module">window.__moduleRan = true;</script>
   <script>
@@ -115,24 +93,42 @@
       url: 'https://tpwvkixdxrsszkrtdnrw.supabase.co',
       key: 'sb_publishable_jeZLYGlAocmvKA7D9awecg_JVJokwF7'
     };
-    document.getElementById('nojs').style.display = 'none';
-
-    var list = document.getElementById('list');
+    var grid = document.getElementById('grid');
+    var statusEl = document.getElementById('status');
+    grid.innerHTML = '';
     var checks = [];
+    var selected = null;
 
-    function check(name) {
-      var li = document.createElement('li');
-      li.className = 'wait';
-      li.innerHTML = '<span class="mark">…</span><div><div class="name"></div><div class="note"></div></div>';
-      li.querySelector('.name').textContent = name;
-      list.appendChild(li);
-      var c = { li: li, state: 'wait' };
+    function say(title, note) {
+      statusEl.innerHTML = '';
+      var t = document.createElement('strong');
+      t.textContent = title;
+      statusEl.appendChild(t);
+      if (note) statusEl.appendChild(document.createTextNode(': ' + note));
+    }
+
+    // Each check is a small tile: short label, ✓ / ✗, full name and note on tap.
+    function check(short, name) {
+      var el = document.createElement('div');
+      el.className = 'tile wait';
+      el.innerHTML = '<b>…</b><span></span>';
+      el.querySelector('span').textContent = short;
+      grid.appendChild(el);
+      var c = { el: el, name: name, note: 'checking…', state: 'wait' };
       checks.push(c);
+      el.addEventListener('click', function () {
+        if (selected) selected.el.className = selected.el.className.replace(' sel', '');
+        selected = c;
+        el.className += ' sel';
+        say(c.name, c.note);
+      });
       return function (ok, note) {
+        if (c.state !== 'wait') return;
         c.state = ok ? 'ok' : 'bad';
-        li.className = c.state;
-        li.querySelector('.mark').textContent = ok ? '✓' : '✗';
-        li.querySelector('.note').textContent = note || '';
+        c.note = note || (ok ? 'works' : 'failed');
+        el.className = 'tile ' + c.state + (selected === c ? ' sel' : '');
+        el.querySelector('b').textContent = ok ? '✓' : '✗';
+        if (selected === c) say(c.name, c.note);
         score();
       };
     }
@@ -143,46 +139,40 @@
         if (checks[i].state !== 'wait') done++;
         if (checks[i].state === 'ok') ok++;
       }
-      document.getElementById('score').textContent =
-        ok + ' / ' + checks.length + (done < checks.length ? ' …' : '');
+      document.getElementById('score').textContent = ok + '/' + checks.length + (done < checks.length ? '…' : '');
     }
 
     function errText(e) { return (e && (e.message || e.name)) || String(e); }
 
     // 1. JavaScript itself (if this line runs, it works)
-    check('JavaScript runs')(true, '');
+    check('JS', 'JavaScript')(true, 'runs');
 
     // 2. Modern JavaScript, as the Reps app uses it
-    var modern = check('Modern JavaScript');
+    var modern = check('New', 'Modern JavaScript');
     try {
       new Function('const f = async (a) => a?.b ?? 1; class X { #p = 1; } return [...[1]].at(-1);')();
       modern(true, 'async, ?., ??, classes');
     } catch (e) { modern(false, errText(e)); }
 
     // 3. Modules (<script type="module">), how the Reps app loads its code
-    var modules = check('JavaScript modules');
+    var modules = check('Mod', 'JavaScript modules');
     setTimeout(function () {
-      modules(!!window.__moduleRan, window.__moduleRan ? '' : 'module scripts did not run');
+      modules(!!window.__moduleRan, window.__moduleRan ? 'run' : 'module scripts did not run');
     }, 1500);
 
     // 4. Read from the server (public Supabase settings, no login, changes nothing)
-    var get = check('Read from server');
-    if (!window.fetch) get(false, 'fetch is missing');
+    var get = check('Get', 'Read from server');
+    // 5. Send to the server: POST with a JSON body. Uses a made-up refresh token,
+    //    so the server answers "invalid" (400): that answer is the success here.
+    var post = check('Send', 'Send to server');
+    if (!window.fetch) { get(false, 'fetch is missing'); post(false, 'fetch is missing'); }
     else {
       var t0 = Date.now();
       fetch(cfg.url + '/auth/v1/settings', { headers: { apikey: cfg.key } })
         .then(function (r) { return r.json().then(function (j) { return [r.status, j]; }); })
-        .then(function (res) {
-          get(res[0] === 200 && !!res[1], 'HTTP ' + res[0] + ' in ' + (Date.now() - t0) + ' ms');
-        })
+        .then(function (res) { get(res[0] === 200 && !!res[1], 'HTTP ' + res[0] + ', ' + (Date.now() - t0) + ' ms'); })
         .catch(function (e) { get(false, errText(e)); });
-    }
 
-    // 5. Send to the server: POST with a JSON body. Uses a made-up refresh token,
-    //    so the server answers "invalid" (400): that answer is the success here.
-    var post = check('Send to server');
-    if (!window.fetch) post(false, 'fetch is missing');
-    else {
       var t1 = Date.now();
       fetch(cfg.url + '/auth/v1/token?grant_type=refresh_token', {
         method: 'POST',
@@ -191,31 +181,31 @@
       })
         .then(function (r) { return r.json().then(function (j) { return [r.status, j]; }); })
         .then(function (res) {
-          var ok = res[0] >= 400 && res[0] < 500 && !!res[1];
-          post(ok, 'HTTP ' + res[0] + ' (expected 400) in ' + (Date.now() - t1) + ' ms');
+          post(res[0] >= 400 && res[0] < 500 && !!res[1], 'HTTP ' + res[0] + ' (400 expected), ' + (Date.now() - t1) + ' ms');
         })
         .catch(function (e) { post(false, errText(e)); });
+      setTimeout(function () { get(false, 'no answer after 20 s'); post(false, 'no answer after 20 s'); }, 20000);
     }
 
     // 6. Random ids, used for every row the device creates
-    var uuid = check('Make unique ids');
+    var uuid = check('ID', 'Unique ids');
     try {
       if (window.crypto && crypto.randomUUID) uuid(true, crypto.randomUUID().slice(0, 13) + '…');
       else if (window.crypto && crypto.getRandomValues) uuid(true, 'getRandomValues only (fine)');
       else uuid(false, 'crypto is missing');
     } catch (e) { uuid(false, errText(e)); }
 
-    // 7. Saved on watch (localStorage), and whether it survives a reload
-    var ls = check('Saved on watch');
+    // 7. Kept on the watch (localStorage), and whether it survives a reload
+    var ls = check('Keep', 'Saved on watch');
     try {
       var n = parseInt(localStorage.getItem('repsWatchTestVisits') || '0', 10) + 1;
       localStorage.setItem('repsWatchTestVisits', String(n));
       var back = localStorage.getItem('repsWatchTestVisits');
-      ls(back === String(n), 'opened ' + n + ' time' + (n === 1 ? '' : 's') + (n === 1 ? ' (reload to test keeping)' : ': kept ✓'));
+      ls(back === String(n), 'opened ' + n + 'x' + (n === 1 ? ', tap ↻ to test keeping' : ', kept'));
     } catch (e) { ls(false, errText(e)); }
 
     // 8. Bigger storage on the watch (IndexedDB), what the Reps outbox uses
-    var idb = check('Database on watch');
+    var idb = check('DB', 'Database on watch');
     try {
       if (!window.indexedDB) idb(false, 'indexedDB is missing');
       else {
@@ -231,66 +221,57 @@
             tx.onerror = function () { idb(false, errText(tx.error)); };
           } catch (e) { idb(false, errText(e)); }
         };
-        var idbCheck = checks[checks.length - 1];
-        setTimeout(function () { if (idbCheck.state === 'wait') idb(false, 'no answer after 5 s'); }, 5000);
+        setTimeout(function () { idb(false, 'no answer after 5 s'); }, 5000);
       }
     } catch (e) { idb(false, errText(e)); }
 
     // 9. Offline support for the page itself (service worker)
-    check('Works offline (service worker)')(
+    check('Off', 'Works offline')(
       'serviceWorker' in navigator,
-      'serviceWorker' in navigator ? 'available' : 'not available (page needs a connection)'
+      'serviceWorker' in navigator ? 'service worker available' : 'no service worker: needs a connection'
     );
 
-    // 10. Timer: counts from the page opening; also notices time away
+    // 10. Timer: counts from the page opening
     var start = Date.now();
     var clock = document.getElementById('clock');
-    var timer = check('Timer ticks');
+    var timer = check('Tick', 'Timer');
     var ticks = 0;
     function fmt(ms) {
-      var s = Math.floor(ms / 1000), m = Math.floor(s / 60);
-      var h = Math.floor(m / 60);
+      var s = Math.floor(ms / 1000), m = Math.floor(s / 60), h = Math.floor(m / 60);
       var mm = h ? ('0' + (m % 60)).slice(-2) : String(m);
       return (h ? h + ':' : '') + mm + ':' + ('0' + (s % 60)).slice(-2);
     }
     setInterval(function () {
       clock.textContent = fmt(Date.now() - start);
       ticks++;
-      if (ticks === 3) timer(true, 'updates every second');
+      if (ticks === 3) timer(true, 'updates every second; lower your wrist and come back');
     }, 1000);
     setTimeout(function () { if (ticks < 3) timer(false, 'only ' + ticks + ' ticks in 5 s'); }, 5000);
 
+    // Away from the page (wrist down, other app): report how long, on return
     var hiddenAt = null;
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) hiddenAt = Date.now();
       else if (hiddenAt) {
-        var away = Date.now() - hiddenAt;
-        document.getElementById('away').textContent =
-          'Back after ' + fmt(away) + ' away. The timer should include that time.';
+        say('Back', 'away ' + fmt(Date.now() - hiddenAt) + '; timer should include it');
         hiddenAt = null;
       }
     });
 
-    // Tap test
-    var kg = 60;
-    function setKg(v) { kg = Math.max(0, Math.round(v * 100) / 100); document.getElementById('kg').textContent = String(kg); }
-    document.getElementById('minus').addEventListener('click', function () { setKg(kg - 2.5); });
-    document.getElementById('plus').addEventListener('click', function () { setKg(kg + 2.5); });
-
-    // Typing test
-    var typed = document.getElementById('typed');
-    function showTyped() {
-      var v = typed.value;
-      document.getElementById('typedOut').textContent = v === '' ? 'Nothing typed yet.' : 'You typed: ' + v + (v.indexOf('.') >= 0 || v.indexOf(',') >= 0 ? ' (decimal ✓)' : '');
+    // Tap and typing test: − / + change the number; tap the number to type one
+    var kgEl = document.getElementById('kg');
+    function kg() { var v = parseFloat(String(kgEl.value).replace(',', '.')); return isNaN(v) ? 0 : v; }
+    function setKg(v) { kgEl.value = String(Math.max(0, Math.round(v * 100) / 100)); say('Tap', kgEl.value + ' kg'); }
+    document.getElementById('minus').addEventListener('click', function () { setKg(kg() - 2.5); });
+    document.getElementById('plus').addEventListener('click', function () { setKg(kg() + 2.5); });
+    function typed() {
+      var v = String(kgEl.value);
+      say('Typed', v === '' ? 'nothing' : v + (/[.,]/.test(v) ? ' (decimal works)' : ''));
     }
-    typed.addEventListener('input', showTyped);
-    typed.addEventListener('change', showTyped);
+    kgEl.addEventListener('input', typed);
+    kgEl.addEventListener('change', typed);
 
     document.getElementById('reload').addEventListener('click', function () { location.reload(); });
-
-    document.getElementById('device').textContent =
-      'Screen ' + screen.width + '×' + screen.height + ' · page ' + window.innerWidth + '×' + window.innerHeight +
-      ' · ' + navigator.userAgent;
 
     score();
   })();

@@ -15,6 +15,7 @@ import { confirmDialog, openSheet } from '../ui/dialog.js';
 import { exerciseGrid, pickExercise } from '../ui/exercise-grid.js';
 import { toast } from '../ui/toast.js';
 import { backTo, go, refresh } from '../router.js';
+import { zeroClears } from '../steps.js';
 
 // Every exercise shows its sets plus one empty row. Typing into the empty
 // row turns it into a set and adds a new empty row below. Tapping a set's
@@ -69,9 +70,9 @@ function setRow(training, item, k, i) {
     : '<span class="num i"></span>';
   return `<div class="set">
     ${numberCell}
-    <input inputmode="numeric" ${field('value')}${timed ? ' data-duration data-dial="time"' : ' data-dial="1"'} value="${set?.value == null ? '' : show(set.value)}" placeholder="${hint?.value ?? ''}" data-fill="${fill}" aria-label="Set ${n + 1} ${timed ? 'time' : 'reps'}">
+    <input inputmode="numeric" ${field('value')}${timed ? ' data-duration data-dial="time"' : ' data-dial="1"'} data-zero-clears value="${set?.value == null ? '' : show(set.value)}" placeholder="${hint?.value ?? ''}" data-fill="${fill}" aria-label="Set ${n + 1} ${timed ? 'time' : 'reps'}">
     <span class="u">${unit}</span>
-    <input inputmode="decimal" ${field('weight')} data-dial="${state.profile.weightStep}" value="${set?.weight ?? ''}" placeholder="${hint?.weight ?? ''}" aria-label="Set ${n + 1} weight">
+    <input inputmode="decimal" ${field('weight')} data-dial="${state.profile.weightStep}" data-zero-clears value="${set?.weight ?? ''}" placeholder="${hint?.weight ?? ''}" aria-label="Set ${n + 1} weight">
     <span class="u">kg</span>
   </div>`;
 }
@@ -320,7 +321,8 @@ function editSet(item, el) {
     el.closest('.ex').querySelector('[data-act="remove"]')?.remove();
   }
 
-  const n = 'duration' in el.dataset ? parseDuration(el.value) : parseNumber(el.value);
+  let n = 'duration' in el.dataset ? parseDuration(el.value) : parseNumber(el.value);
+  if ('zeroClears' in el.dataset) n = zeroClears(n); // 0 reps / 0 kg is an empty field (js/steps.js)
   if (el.dataset.field === 'value') set.value = n === null ? null : Math.round(n);
   else set.weight = n;
   // A weight without reps would not count as a set: take the reps shown as the hint.

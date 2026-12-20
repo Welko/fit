@@ -6,8 +6,10 @@
 // moving before the hold scrolls the page as usual.
 //
 // data-dial is the step ("1", "2.5") or "time": seconds shown as m:ss, in
-// steps of 15 s.
+// steps of 15 s. Steps follow js/steps.js (shared with the watch). With
+// data-zero-clears, rolling down to 0 empties the field (shown as "–").
 import { fmtSeconds, parseDuration } from '../format.js';
+import { stepDown, stepUp } from '../steps.js';
 
 export const options = {
   holdMs: 300, // how long to hold still before the dial opens
@@ -16,6 +18,9 @@ export const options = {
 const ROW = 34; // px per step
 const SHOWN = 3; // rows shown above and below the current number
 const SLOP = 8; // px the finger may move during the hold before it counts as a scroll
+
+/** Fields where 0 means empty (a set's reps, seconds and kg). */
+const clears = el => 'zeroClears' in el.dataset;
 
 let drag = null; // { el, kind, x0, y0, x, y, timer, active, dial, list, values, value }
 let justDragged = false;
@@ -29,8 +34,8 @@ function kindOf(el) {
     return {
       parse: text => parseDuration(text),
       fmt: v => fmtSeconds(v),
-      up: v => (Math.floor(v / TIME_STEP) + 1) * TIME_STEP, // 1:23 → 1:30 → 1:45
-      down: v => Math.max(0, (Math.ceil(v / TIME_STEP) - 1) * TIME_STEP), // 1:23 → 1:15 → 1:00
+      up: v => stepUp(v, TIME_STEP), // 1:23 → 1:30 → 1:45
+      down: v => stepDown(v, TIME_STEP) ?? 0, // 1:23 → 1:15 → 1:00
     };
   }
   const step = Number(el.dataset.dial) || 1;
@@ -42,8 +47,8 @@ function kindOf(el) {
       return Number.isFinite(n) ? n : null;
     },
     fmt: v => String(round(v)),
-    up: v => round(v + step),
-    down: v => Math.max(0, round(v - step)),
+    up: v => stepUp(v, step),
+    down: v => stepDown(v, step) ?? 0,
   };
 }
 
@@ -143,7 +148,8 @@ function draw(d, pos) {
   for (let r = SHOWN + 1; r >= -SHOWN - 1; r--) {
     const k = centre + r * sign; // the row r places above the middle shows step k
     const fade = Math.max(0.15, 1 - Math.abs(k - pos) / (SHOWN + 1));
-    const text = k < floor ? '' : d.kind.fmt(valueAt(d, k));
+    const v = valueAt(d, k);
+    const text = k < floor ? '' : v === 0 && clears(d.el) ? '–' : d.kind.fmt(v);
     rows.push(`<div class="dial-row${k === centre ? ' on' : ''}" style="opacity:${fade.toFixed(2)}">${text}</div>`);
   }
   d.list.innerHTML = rows.join('');
@@ -190,7 +196,7 @@ function end(ev) {
   setTimeout(() => { justDragged = false; }, 400);
   d.dial.remove();
   unlock(d.el);
-  const text = d.kind.fmt(d.value);
+  const text = d.value === 0 && clears(d.el) ? '' : d.kind.fmt(d.value);
   if (text === d.el.value) return;
   d.el.value = text;
   d.el.dispatchEvent(new Event('input', { bubbles: true }));

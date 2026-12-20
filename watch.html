@@ -63,14 +63,6 @@
     .fld span { font-size: .6em; color: var(--muted); margin-top: .2em; }
     .fld.sel { border-color: var(--accent); }
     .fld.sel span { color: var(--accent); }
-    .fld input {
-      position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: .5em;
-      background: var(--card); color: var(--text); font: inherit; font-size: 1.45em; font-weight: 700;
-      /* at least 16 px: smaller text fields make the browser zoom in while typing */
-      font-size: max(16px, 1.45em);
-      text-align: center; padding: 0; display: none; -webkit-appearance: none; appearance: none;
-    }
-    .fld.typing input { display: block; }
     #reload {
       font: inherit; font-weight: 700; border: 0; background: none; color: var(--muted);
       font-size: 1.1em; padding: 0 .2em; line-height: 1;
@@ -95,14 +87,19 @@
     <div class="grid" id="grid"><p id="nojs">✗ JavaScript off</p></div>
 
     <div class="pair">
-      <div class="fld sel" id="f-reps"><b>8</b><span>reps</span><input type="text" inputmode="numeric" aria-label="Reps"></div>
-      <div class="fld" id="f-kg"><b>60</b><span>kg</span><input type="text" inputmode="decimal" aria-label="Kilograms"></div>
+      <div class="fld sel" id="f-reps"><b>8</b><span>reps</span></div>
+      <div class="fld" id="f-kg"><b>60</b><span>kg</span></div>
     </div>
 
-    <div class="status" id="status">Turn the Crown or swipe the field</div>
+    <div class="status" id="status">Turn the Crown or swipe a number</div>
   </div>
 
-  <script type="module">window.__moduleRan = true;</script>
+  <script type="module">
+    window.__moduleRan = true;
+    // The same stepping rules as the phone app (0 clears the value).
+    import { stepUp, stepDown } from './js/steps.js';
+    window.repsSteps = { up: stepUp, down: stepDown };
+  </script>
   <script>
   // Written in old-style JavaScript on purpose, so it still runs on a limited
   // browser and can report what is missing instead of failing silently.
@@ -276,12 +273,12 @@
       if (document.hidden) hiddenAt = Date.now();
       else if (hiddenAt) {
         say('Back', 'away ' + fmt(Date.now() - hiddenAt) + '; timer should include it');
-        if (typeof unzoom === 'function') unzoom();
         hiddenAt = null;
       }
     });
 
-    // ---- The two fields: tap selects, tap again types; Crown / swipe step ----
+    // ---- The two fields: tap selects; Crown or swipe steps the selected one ----
+    // Plain text, not text fields: a text field makes the watch zoom in.
     var fields = {
       reps: { el: document.getElementById('f-reps'), value: 8, step: 1, unit: 'reps' },
       kg: { el: document.getElementById('f-kg'), value: 60, step: 1.25, unit: 'kg' }
@@ -289,11 +286,20 @@
     var current = fields.reps;
     var crownSteps = 0, swipeSteps = 0;
 
+    // js/steps.js once it has loaded; the same rules written out until then.
+    function stepped(v, step, dir) {
+      var rules = window.repsSteps;
+      if (rules) return dir > 0 ? rules.up(v, step) : rules.down(v, step);
+      var d = (String(step).split('.')[1] || '').length;
+      var k = Math.round((v || 0) / step * 1e6) / 1e6;
+      var next = Number(((dir > 0 ? Math.floor(k) + 1 : Math.ceil(k) - 1) * step).toFixed(d));
+      return next <= 0 ? null : next;
+    }
     function show(f) {
-      f.el.querySelector('b').textContent = String(Math.round(f.value * 100) / 100);
+      f.el.querySelector('b').textContent = f.value === null ? '–' : String(f.value);
     }
     function stepBy(f, n, how) {
-      f.value = Math.max(0, Math.round((f.value + n * f.step) * 100) / 100);
+      f.value = stepped(f.value, f.step, n);
       show(f);
       if (how === 'crown') {
         crownSteps++;
@@ -302,53 +308,19 @@
         swipeSteps++;
         if (swipeSteps >= 3) swipe(true, 'swiping changes numbers');
       }
-      say(how === 'crown' ? 'Crown' : 'Swipe', f.value + ' ' + f.unit);
+      say(how === 'crown' ? 'Crown' : 'Swipe', f.value === null ? 'empty (0 clears)' : f.value + ' ' + f.unit);
     }
     function select(f) {
       if (current === f) return;
-      stopTyping();
       current.el.className = 'fld';
       current = f;
       f.el.className = 'fld sel';
-      say('Selected', f.unit + ': turn the Crown, swipe, or tap again to type');
-    }
-    function startTyping(f) {
-      var input = f.el.querySelector('input');
-      input.value = '';
-      f.el.className = 'fld sel typing';
-      input.focus();
-      say('Type', f.unit);
-    }
-    // Undo any zoom the browser did while typing: setting the viewport tag
-    // again (slightly different, then back) makes it lay the page out anew.
-    var viewport = document.querySelector('meta[name=viewport]');
-    var viewportContent = viewport.getAttribute('content');
-    function unzoom() {
-      viewport.setAttribute('content', viewportContent + ', minimum-scale=1');
-      setTimeout(function () {
-        viewport.setAttribute('content', viewportContent);
-        toMiddle();
-        var vv = window.visualViewport;
-        if (vv && vv.scale > 1.01) say('Zoom', 'still zoomed ' + Math.round(vv.scale * 100) + '%');
-      }, 60);
-    }
-    function stopTyping() {
-      for (var k in fields) {
-        var f = fields[k];
-        if (f.el.className.indexOf('typing') < 0) continue;
-        var v = parseFloat(String(f.el.querySelector('input').value).replace(',', '.'));
-        if (!isNaN(v)) { f.value = v; show(f); say('Typed', v + ' ' + f.unit + (/[.,]/.test(f.el.querySelector('input').value) ? ' (decimal works)' : '')); }
-        f.el.className = f === current ? 'fld sel' : 'fld';
-        unzoom();
-      }
+      say('Selected', f.unit + ': turn the Crown or swipe');
     }
     for (var k in fields) (function (f) {
-      var input = f.el.querySelector('input');
-      input.addEventListener('blur', stopTyping);
-      input.addEventListener('keydown', function (e) { if (e.key === 'Enter') input.blur(); });
       // swipe on a field: 1 step per 18 px, up = more
       var y = null, moved = false;
-      f.el.addEventListener('touchstart', function (e) { if (f.el.className.indexOf('typing') < 0) { y = e.touches[0].clientY; moved = false; } }, { passive: true });
+      f.el.addEventListener('touchstart', function (e) { y = e.touches[0].clientY; moved = false; }, { passive: true });
       f.el.addEventListener('touchmove', function (e) {
         if (y === null) return;
         e.preventDefault();
@@ -364,8 +336,7 @@
       f.el.addEventListener('touchend', function () { y = null; }, { passive: true });
       f.el.addEventListener('click', function () {
         if (moved) { moved = false; return; }
-        if (f.el.className.indexOf('typing') >= 0) return;
-        if (current === f) startTyping(f); else select(f);
+        select(f);
       });
     })(fields[k]);
 
@@ -376,7 +347,6 @@
     function toMiddle() { settling = true; window.scrollTo(0, MID); last = MID; setTimeout(function () { settling = false; }, 80); }
     window.addEventListener('scroll', function () {
       if (settling) { last = window.pageYOffset; return; }
-      if (window.visualViewport && window.visualViewport.scale > 1.01) unzoom();
       var yNow = window.pageYOffset;
       var d = yNow - last;
       while (Math.abs(d) >= 18) {

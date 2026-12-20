@@ -1,0 +1,21 @@
+{
+  "about": "Examples every Reps app must agree on (phone, watch page, Garmin). value null = empty field.",
+  "cases": [
+    { "op": "up",   "value": null, "step": 1,    "want": 1 },
+    { "op": "up",   "value": 8,    "step": 1,    "want": 9 },
+    { "op": "down", "value": 8,    "step": 1,    "want": 7 },
+    { "op": "down", "value": 1,    "step": 1,    "want": null },
+    { "op": "down", "value": null, "step": 1,    "want": null },
+    { "op": "up",   "value": 60,   "step": 1.25, "want": 61.25 },
+    { "op": "up",   "value": 61,   "step": 1.25, "want": 61.25 },
+    { "op": "down", "value": 61,   "step": 1.25, "want": 60 },
+    { "op": "down", "value": 1.25, "step": 1.25, "want": null },
+    { "op": "up",   "value": 0.2,  "step": 0.1,  "want": 0.3 },
+    { "op": "up",   "value": 83,   "step": 15,   "want": 90 },
+    { "op": "down", "value": 83,   "step": 15,   "want": 75 },
+    { "op": "down", "value": 15,   "step": 15,   "want": null },
+    { "op": "up",   "value": 45,   "step": 5,    "want": 50 },
+    { "op": "clear", "value": 0,   "want": null },
+    { "op": "clear", "value": 2.5, "want": 2.5 }
+  ]
+}

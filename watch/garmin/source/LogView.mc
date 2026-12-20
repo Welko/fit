@@ -5,8 +5,8 @@ import Toybox.WatchUi;
 // Screen 4: log a set with two steppers, reps (or seconds) and kg.
 class LogView extends WatchUi.View {
     var entry as Dictionary;
-    var value as Number;
-    var weightG as Number;
+    var value as Number or Null; // null: empty (stepping down to 0 clears it, js/steps.js)
+    var weightG as Number or Null;
     var focus as Number = 0; // 0 = reps/seconds, 1 = kg
     var timed as Boolean;
     var targets as Array = [];
@@ -17,7 +17,7 @@ class LogView extends WatchUi.View {
         timed = Model.isTimed(entry["exerciseId"]);
         var start = Model.prefill(entry);
         value = start[0];
-        weightG = start[1] != null ? start[1] : 0;
+        weightG = start[1];
     }
 
     function setNumber() as Number {
@@ -27,11 +27,10 @@ class LogView extends WatchUi.View {
 
     function step(by as Number) as Void {
         if (focus == 0) {
-            value += by * (timed ? 5 : 1);
-            if (value < 0) { value = 0; }
+            var s = timed ? 5 : 1;
+            value = by > 0 ? Steps.up(value, s) : Steps.down(value, s);
         } else {
-            weightG += by * Model.weightStepG;
-            if (weightG < 0) { weightG = 0; }
+            weightG = by > 0 ? Steps.up(weightG, Model.weightStepG) : Steps.down(weightG, Model.weightStepG);
         }
         WatchUi.requestUpdate();
     }
@@ -43,8 +42,8 @@ class LogView extends WatchUi.View {
         var name = Model.exercise(entry["exerciseId"])["name"];
         Ui.text(dc, w / 2, h * 13 / 100, Graphics.FONT_XTINY, Ui.MUTE, "Set " + setNumber());
         Ui.wrapped(dc, w / 2, h * 21 / 100, w * 60 / 100, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, name);
-        row(dc, 0, h * 40 / 100, timed ? Fmt.seconds(value) : value.toString(), timed ? "" : "reps");
-        row(dc, 1, h * 62 / 100, Fmt.kg(weightG), "kg");
+        row(dc, 0, h * 40 / 100, value == null ? "–" : timed ? Fmt.seconds(value as Number) : (value as Number).toString(), timed || value == null ? "" : "reps");
+        row(dc, 1, h * 62 / 100, weightG == null ? "–" : Fmt.kg(weightG as Number), weightG == null ? "" : "kg");
         var r = w * 8 / 100, y = h * 84 / 100;
         targets.add(Ui.iconButton(dc, :cancel, w / 2 - r * 3 / 2, y, r, Ui.DARK, false));
         targets.add(Ui.iconButton(dc, :save, w / 2 + r * 3 / 2, y, r, Ui.ACCENT, true));
@@ -69,8 +68,9 @@ class LogView extends WatchUi.View {
     }
 
     function save() as Void {
-        if (Model.running()) {
-            var item = Model.logSet(entry, value, weightG > 0 ? weightG : null, Model.now());
+        // No reps (or seconds): nothing to log, like an empty row on the phone.
+        if (Model.running() && value != null) {
+            var item = Model.logSet(entry, value as Number, weightG, Model.now());
             if (Nav.trainingView != null) { Nav.trainingView.follow(item["clientId"]); }
         }
         Nav.pop(WatchUi.SLIDE_DOWN);

@@ -26,7 +26,7 @@ Live site: https://welko.github.io/fit/
 | `.github/workflows/pages.yml` | Deploys the site on push to `main` |
 | `.github/workflows/keepalive.yml` | Daily ping so the free project is not paused |
 | `tests/offline/` | Offline and bad-connection tests: the app against a fake Supabase |
-| `js/steps.js`, `tests/rules/` | Shared rules for stepping numbers (0 clears); examples every app (phone, watch page, Garmin) must match: `node tests/rules/run.js` |
+| `js/steps.js`, `tests/rules/` | Shared rules for stepping numbers (0 clears); examples every app must match: `node tests/rules/run.js` checks the phone/watch page and that the Garmin copy (`watch/garmin/source/TestsSteps.mc`, written by `node tests/rules/garmin.js`) is current |
 | `watch.html` | Watch page: for now a clickable demo of the watch flow with sample plans; sends nothing |
 | `watch-test.html` | Watch browser check page (what a watch's web view supports) |
 

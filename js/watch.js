@@ -24,6 +24,14 @@ import { stepDown, stepUp } from './steps.js';
 import { log } from './data/diag.js';
 
 setSource('apple-watch');
+const stage = text => window.__stage?.(text); // shown under "Loading…" while starting
+stage('app');
+
+// Room for the Crown to scroll (see "Crown and swipes"), added only now: if the
+// app does not start, the page stays one screen.
+const room = document.createElement('div');
+room.id = 'room';
+document.body.prepend(room);
 
 const { supabaseUrl, supabaseKey } = window.REPS_CONFIG;
 const FUNCTION = `${supabaseUrl}/functions/v1/watch`;
@@ -192,10 +200,20 @@ const screens = {
 };
 
 function render() {
+  try {
+    draw();
+  } catch (error) {
+    log('watch', `screen ${view.screen}: ${error.message}`);
+    ui.innerHTML = `<div class="pg"><div class="center" style="font-size:11px;font-weight:500">Error on ${esc(view.screen)}: ${esc(error.message)}</div></div>`;
+  }
+}
+
+function draw() {
   // A running training always shows (also one started on the phone).
   if (state.loaded && training() && ['plans', 'confirm', 'done'].includes(view.screen)) view.screen = 'training';
   if (['training', 'log', 'finish'].includes(view.screen) && !training()) view.screen = 'plans';
   if (view.screen === 'plans') view.listTop = document.getElementById('list')?.scrollTop ?? view.listTop;
+  if (view.screen !== 'loading') window.__watchStarted = 'ok'; // (watch.html stops watching start-up)
   const bar = view.screen === 'training';
   ui.innerHTML = `<div class="pg${bar ? ' bar' : ''}">${screens[view.screen]()}</div>${bar ? positionBar() : ''}`;
   if (view.screen === 'plans') {
@@ -449,9 +467,10 @@ async function load(user) {
   resetState();
   state.user = user;
   view.screen = 'loading';
-  view.message = '';
+  view.message = 'Opening your data…';
   render();
   const fromWatch = await openLocal().catch(() => false);
+  if (!fromWatch) { view.message = 'Loading your plans…'; render(); }
   if (fromWatch) {
     view.screen = training() ? 'training' : 'plans';
     render();
@@ -522,11 +541,20 @@ document.addEventListener('visibilitychange', () => {
 
 function boot() {
   view.screen = 'loading';
-  view.message = '';
+  view.message = 'Checking login…';
   render();
+  const slow = setTimeout(() => {
+    if (view.screen === 'loading' && !state.user) { view.message = 'The login check does not answer.'; render(); }
+  }, 10_000);
   db.auth.getSession().then(({ data }) => {
+    clearTimeout(slow);
     if (!data.session) { view.screen = 'pair'; render(); }
-  }, () => { view.screen = 'pair'; render(); });
+  }, error => {
+    clearTimeout(slow);
+    log('watch', `login check: ${error.message}`);
+    view.screen = 'pair';
+    render();
+  });
 }
 
 // Supabase advises not to call it from inside this callback, hence setTimeout.

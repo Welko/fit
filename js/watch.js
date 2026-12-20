@@ -22,6 +22,7 @@ import { setPaused } from './data/net.js';
 import { checkRunning, listen, stop } from './data/live.js';
 import { stepDown, stepUp } from './steps.js';
 import { log } from './data/diag.js';
+import { icon } from './icons.js';
 
 setSource('apple-watch');
 
@@ -183,7 +184,7 @@ const screens = {
     for (let i = 0; i < Math.max(planned, e.target?.setsMax ?? 0); i++) dots.push(`<i class="${i < logged ? 'f' : i < planned ? '' : 'o'}"></i>`);
     const brk = runningBreak(t);
     const buttons = brk
-      ? `<button class="timer" id="breakTime" data-do="none">⏸ ${clock(Date.now() - brk.breakStartedAt)}</button><button class="go" data-do="endBreak">Resume</button>`
+      ? `<div class="timer">${icon('pause', 16)}<span id="breakTime">${clock(Date.now() - brk.breakStartedAt)}</span></div><button class="go" data-do="endBreak">Resume</button>`
       : '<button class="go" data-do="log">Log</button><button data-do="break">Break</button>';
     return `${head}
       <div class="ex">
@@ -259,7 +260,7 @@ setInterval(() => {
   if (e) e.textContent = clock(Date.now() - t.start);
   const b = document.getElementById('breakTime');
   const brk = runningBreak(t);
-  if (b && brk) b.textContent = `⏸ ${clock(Date.now() - brk.breakStartedAt)}`;
+  if (b && brk) b.textContent = clock(Date.now() - brk.breakStartedAt);
 }, 1000);
 
 // ------------------------------------------------------------------ actions

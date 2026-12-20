@@ -42,7 +42,12 @@
     }
     button.go { background: var(--accent); }
     button:active { opacity: .65; }
-    button.timer { color: var(--amber); font-variant-numeric: tabular-nums; }
+    /* the running break: just a time, not a button */
+    .timer {
+      flex: 1; min-width: 0; height: 2.4em; display: flex; align-items: center; justify-content: center; gap: .3em;
+      color: var(--amber); font-weight: 700; font-variant-numeric: tabular-nums;
+    }
+    .timer svg { width: 1.1em; height: 1.1em; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
     .tile {
       width: 2.4em; height: 2.4em; border-radius: .7em; flex: none; color: #fff;
       display: flex; align-items: center; justify-content: center; font-size: 1em; letter-spacing: -.05em; font-weight: 800;

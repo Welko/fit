@@ -75,13 +75,15 @@
     .stats b { display: block; font-size: 1.15em; font-variant-numeric: tabular-nums; }
     .stats span { font-size: .72em; color: var(--muted); }
     /* Log a set */
-    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: .45em; }
+    /* one row per number: − [value unit] + */
+    .stp { display: flex; align-items: center; gap: .4em; }
+    .stp button { flex: none; width: 2.5em; height: 2.5em; border-radius: 50%; padding: 0; font-size: 1.15em; }
     .fld {
-      background: var(--card); border: .16em solid transparent; border-radius: .9em; height: 4.6em;
-      display: flex; flex-direction: column; align-items: center; justify-content: center; touch-action: none;
+      flex: 1; min-width: 0; background: var(--card); border: .16em solid transparent; border-radius: .8em; height: 2.6em;
+      display: flex; align-items: baseline; justify-content: center; gap: .25em; padding-top: .45em; touch-action: none;
     }
-    .fld b { font-size: 1.75em; line-height: 1; font-variant-numeric: tabular-nums; }
-    .fld span { font-size: .78em; color: var(--muted); margin-top: .15em; }
+    .fld b { font-size: 1.4em; line-height: 1; font-variant-numeric: tabular-nums; }
+    .fld span { font-size: .75em; color: var(--muted); }
     .fld.sel { border-color: var(--accent); }
     .fld.sel span { color: var(--accent); }
     .hint { font-size: .75em; color: var(--muted); text-align: center; font-weight: 500; }
@@ -227,12 +229,15 @@
       const it = items()[view.at];
       const unit = it.timed ? 's' : 'reps';
       const show = v => (v === null ? '–' : String(v));
+      const stepper = (f, v, u) => `
+        <div class="stp">
+          <button data-do="less" data-f="${f}" aria-label="Less">−</button>
+          <div class="fld${view.sel === f ? ' sel' : ''}" data-field="${f}"><b>${show(v)}</b><span>${u}</span></div>
+          <button data-do="more" data-f="${f}" aria-label="More">+</button>
+        </div>`;
       return `
-        <div class="pair">
-          <div class="fld${view.sel === 'reps' ? ' sel' : ''}" data-field="reps"><b>${show(view.reps)}</b><span>${unit}</span></div>
-          ${it.timed ? '' : `<div class="fld${view.sel === 'kg' ? ' sel' : ''}" data-field="kg"><b>${show(view.kg)}</b><span>kg</span></div>`}
-        </div>
-        <div class="hint">Turn the Crown or swipe</div>
+        ${stepper('reps', view.reps, unit)}
+        ${it.timed ? '' : stepper('kg', view.kg, 'kg')}
         <div class="row"><button data-do="cancelLog">✕</button><button class="go" data-do="saveLog">✓</button></div>`;
     },
 
@@ -299,6 +304,9 @@
       st.screen = 'log';
     },
     cancelLog() { st.screen = 'training'; },
+    // − / + step that row (and select it, so the Crown continues there)
+    less(el) { view.sel = el.dataset.f; step(-1); },
+    more(el) { view.sel = el.dataset.f; step(1); },
     saveLog() {
       const it = items()[view.at];
       if (view.reps !== null || view.kg !== null) {

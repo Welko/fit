@@ -12,7 +12,7 @@ import {
 import { previousSets } from '../stats.js';
 import { categoryChip, planThumb, thumb, timer, topBar } from '../ui/parts.js';
 import { confirmDialog, openSheet } from '../ui/dialog.js';
-import { exerciseGrid, pickExercise } from '../ui/exercise-grid.js';
+import { pickExercise, pickSwap } from '../ui/exercise-grid.js';
 import { toast } from '../ui/toast.js';
 import { backTo, go, refresh } from '../router.js';
 import { zeroClears } from '../steps.js';
@@ -147,22 +147,6 @@ function pickPlan(training) {
         if (option) close(option.dataset.plan);
       },
       onClose: value => resolve(value === null ? undefined : value === '' ? null : Number(value)),
-    });
-  });
-}
-
-/** The exercise's photo and name, then the list to pick another one. Resolves with its id, or null. */
-function pickSwap(exercise) {
-  return new Promise(resolve => {
-    const html = `<div class="swaphead">${thumb(exercise, { large: true })}</div>
-      <h3 class="swapq">Change this exercise</h3>
-      ${exerciseGrid({ pick: true, selected: exercise.id })}`;
-    openSheet(exercise.name, html, {
-      onClick(ev, close) {
-        const tile = ev.target.closest('[data-pick]');
-        if (tile) close(Number(tile.dataset.pick));
-      },
-      onClose: resolve,
     });
   });
 }

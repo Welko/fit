@@ -7,7 +7,7 @@ import { deletePlan, planProblem, planToJson, savePlan, setsPerGroup } from '../
 import { categoryChip, colorVar, legend, planThumb, thumb, topBar } from '../ui/parts.js';
 import { setsByCategory } from '../stats.js';
 import { startOfWeek } from '../dates.js';
-import { pickExercise } from '../ui/exercise-grid.js';
+import { pickExercise, pickSwap } from '../ui/exercise-grid.js';
 import { confirmDialog, openSheet } from '../ui/dialog.js';
 import { planSheet } from '../ui/plan-sheet.js';
 import { viewImage } from '../ui/view-image.js';
@@ -59,7 +59,7 @@ function itemRow(item, k, count) {
   const time = exercise.measure === 'time';
   const unit = time ? 'Time' : 'Reps';
   return `<div class="pitem">
-    <div class="ex-h">${thumb(exercise)}<div class="meta"><div class="name">${esc(exercise.name)}</div>${categoryChip(exercise.categoryId)}</div>
+    <div class="ex-h"><button class="swap" data-act="swap" data-k="${k}" aria-label="${esc(exercise.name)}: change exercise">${thumb(exercise)}</button><div class="meta"><div class="name">${esc(exercise.name)}</div>${categoryChip(exercise.categoryId)}</div>
       <button class="ic" data-act="move" data-k="${k}" data-by="-1" aria-label="Move up" ${k === 0 ? 'disabled' : ''}>${icon('up')}</button>
       <button class="ic" data-act="move" data-k="${k}" data-by="1" aria-label="Move down" ${k === count - 1 ? 'disabled' : ''}>${icon('down')}</button>
       <button class="ic" data-act="removeItem" data-k="${k}" aria-label="Remove">${icon('x')}</button>
@@ -208,6 +208,14 @@ export const actions = {
     const k = Number(el.dataset.k);
     const to = k + Number(el.dataset.by);
     [draft.items[k], draft.items[to]] = [draft.items[to], draft.items[k]];
+    refresh();
+  },
+  /** Another exercise in its place; its sets, reps and weight stay. */
+  async swap(el) {
+    const item = draft.items[Number(el.dataset.k)];
+    const exerciseId = await pickSwap(exerciseById(item.exerciseId));
+    if (exerciseId == null || exerciseId === item.exerciseId) return;
+    item.exerciseId = exerciseId;
     refresh();
   },
   removeItem(el) {

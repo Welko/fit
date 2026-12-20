@@ -551,6 +551,33 @@ test('a long history stays fast without a connection', async h => {
   assert.ok(h.slowest < 1000, `slowest tap ${h.slowest} ms`);
 }, { fake: { trainings: 150 } });
 
+test('leaving an exercise with unsaved changes asks first', async h => {
+  await h.page.goto(`${h.url}#/exercises/new`);
+  await h.page.waitForSelector('[data-field="name"]');
+  await h.tap('.top a[aria-label="Back"]'); // nothing typed: no question
+  await h.page.waitForSelector('a[href="#/exercises/new"]');
+  await h.page.goto(`${h.url}#/exercises/new`);
+  await h.type('[data-field="name"]', 'Farmer walk');
+  await h.tap('.top a[aria-label="Back"]');
+  await h.page.waitForSelector('.dlg');
+  await h.tap('[data-answer="yes"]');
+  await h.page.waitForSelector('a[href="#/exercises/new"]');
+  assert.ok(!h.fake.db.exercises.some(e => e.name === 'Farmer walk'));
+});
+
+test('a plan exercise can be changed from its picture', async h => {
+  await h.page.goto(`${h.url}#/plans/1`);
+  await h.tap('.pitem [data-act="swap"][data-k="0"]');
+  await h.page.waitForSelector('.sheet .swapq');
+  await h.tap('.sheet [data-pick="2"]'); // Incline press instead of Bench press
+  await h.until(() => document.querySelector('.pitem .name')?.textContent === 'Incline press', { label: 'first exercise changed' });
+  await h.tap('[data-act="save"]');
+  await h.page.waitForSelector('a[href="#/plans/new"]');
+  await h.synced();
+  assert.deepEqual(h.fake.db.plans[0].items.map(i => i.exercise_id), [2, 3, 5, 8]);
+  assert.equal(h.fake.db.plans[0].items[0].sets, 3, 'its sets stay');
+});
+
 test('leaving a plan with unsaved changes asks first', async h => {
   await h.page.goto(`${h.url}#/plans/1`);
   await h.page.waitForSelector('[data-field="name"]');

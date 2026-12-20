@@ -48,3 +48,19 @@ export function pickExercise() {
     });
   });
 }
+
+/** The exercise's photo and name, then the list to pick another one. Resolves with its id, or null. */
+export function pickSwap(exercise) {
+  return new Promise(resolve => {
+    const html = `<div class="swaphead">${thumb(exercise, { large: true })}</div>
+      <h3 class="swapq">Change this exercise</h3>
+      ${exerciseGrid({ pick: true, selected: exercise.id })}`;
+    openSheet(exercise.name, html, {
+      onClick(ev, close) {
+        const tile = ev.target.closest('[data-pick]');
+        if (tile) close(Number(tile.dataset.pick));
+      },
+      onClose: resolve,
+    });
+  });
+}

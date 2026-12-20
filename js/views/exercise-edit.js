@@ -26,7 +26,19 @@ function draftFor(param) {
     photoUrl: null,
     favourite: exercise ? state.favourites.has(exercise.id) : false,
   };
+  draft.saved = editable(draft); // to tell whether anything was changed
   return draft;
+}
+
+// (The star of an existing exercise is saved as soon as it is tapped.)
+const editable = d => JSON.stringify([d.name, d.categoryId, d.measure, d.id ? null : d.favourite, Boolean(d.photo)]);
+
+/** Changes not saved yet: leaving the screen asks first (router.js). */
+export const unsaved = () => Boolean(draft?.found && editable(draft) !== draft.saved);
+
+/** Leaving without saving: the edits are dropped. */
+export function discard() {
+  draft = null;
 }
 
 export function enter() {

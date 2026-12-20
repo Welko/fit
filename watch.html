@@ -97,7 +97,7 @@
   </style>
 </head>
 <body>
-  <div id="ui"><div class="pg"><div class="center" id="boot">Loading…<div id="stage" class="muted" style="font-size:.7em">page</div></div></div></div>
+  <div id="ui"><div class="pg"><div class="center" id="boot">Loading…</div></div></div>
   <script>
     // If the app cannot start, say why on the watch instead of a blank screen.
     (function () {
@@ -121,24 +121,15 @@
           list.forEach(function (r) { r.unregister(); });
         }, function () {});
       }
-      // Where start-up is, shown under "Loading…" (js/watch.js calls it).
-      window.__stage = function (text) {
-        var el = document.getElementById('stage');
-        if (el) el.textContent = text;
-      };
       setTimeout(function () {
         if (window.__watchStarted === 'ok') return;
-        var stage = document.getElementById('stage');
-        show('Still loading after 15 s, at: ' + (stage ? stage.textContent : '?') + '. Library ' + (window.supabase ? 'loaded' : 'missing') + ', settings ' + (window.REPS_CONFIG ? 'loaded' : 'missing') + ', app not started. Close the page and open it again.');
+        show('Still loading after 15 s (library ' + (window.supabase ? 'loaded' : 'missing') + ', settings ' + (window.REPS_CONFIG ? 'loaded' : 'missing') + ', app not started). Close the page and open it again.');
       }, 15000);
     })();
   </script>
 
-  <script>__stage('library');</script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-  <script>__stage('settings');</script>
   <script src="config.js"></script>
-  <script>__stage('app files');</script>
   <script type="module" src="js/watch.js"></script>
 </body>
 </html>

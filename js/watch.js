@@ -24,8 +24,29 @@ import { stepDown, stepUp } from './steps.js';
 import { log } from './data/diag.js';
 
 setSource('apple-watch');
-const stage = text => window.__stage?.(text); // shown under "Loading…" while starting
-stage('app');
+
+// What this watch keeps between visits (localStorage). If Connect shows again
+// after a login, this says whether the watch forgot everything (its storage
+// was wiped when the page closed) or only the login ended.
+const MEMO = 'reps.watch.memo';
+const memo = (() => {
+  let m = null;
+  try { m = JSON.parse(localStorage.getItem(MEMO)); } catch { /* none */ }
+  m = { opens: 0, connectedAt: null, ...(m ?? {}) };
+  m.opens++;
+  try { localStorage.setItem(MEMO, JSON.stringify(m)); } catch { /* private */ }
+  return m;
+})();
+function remember(fields) {
+  Object.assign(memo, fields);
+  try { localStorage.setItem(MEMO, JSON.stringify(memo)); } catch { /* private */ }
+}
+/** Why the Connect screen shows, when it is not the first time. */
+function whyConnect() {
+  if (memo.connectedAt) return 'The login on this watch ended.';
+  if (memo.opens <= 1) return 'New on this watch.';
+  return `Opened ${memo.opens}× here, never connected.`;
+}
 
 // Room for the Crown to scroll (see "Crown and swipes"), added only now: if the
 // app does not start, the page stays one screen.
@@ -109,7 +130,7 @@ const screens = {
 
   pair: () => {
     const p = view.pair;
-    if (!p) return center(0.5, `<div class="title">Reps</div><div class="row"><button class="go" data-do="pairStart">Connect</button></div>`);
+    if (!p) return center(0.5, `<div class="title">Reps</div><div class="muted" style="font-size:.7em">${esc(whyConnect())}</div><div class="row"><button class="go" data-do="pairStart">Connect</button></div>`);
     if (p.status === 'denied' || p.status === 'expired') {
       return center(0.5, `<div class="muted" style="font-size:.85em">${p.status === 'denied' ? 'Not allowed on the phone.' : 'The code ran out.'}</div>
         <div class="row"><button class="go" data-do="pairStart">New code</button></div>`);
@@ -467,10 +488,9 @@ async function load(user) {
   resetState();
   state.user = user;
   view.screen = 'loading';
-  view.message = 'Opening your data…';
+  view.message = '';
   render();
   const fromWatch = await openLocal().catch(() => false);
-  if (!fromWatch) { view.message = 'Loading your plans…'; render(); }
   if (fromWatch) {
     view.screen = training() ? 'training' : 'plans';
     render();
@@ -523,6 +543,7 @@ async function onSession(session) {
   }
   started = true;
   setPaused(false);
+  remember({ connectedAt: memo.connectedAt ?? Date.now() });
   await load(user);
 }
 
@@ -541,7 +562,7 @@ document.addEventListener('visibilitychange', () => {
 
 function boot() {
   view.screen = 'loading';
-  view.message = 'Checking login…';
+  view.message = '';
   render();
   const slow = setTimeout(() => {
     if (view.screen === 'loading' && !state.user) { view.message = 'The login check does not answer.'; render(); }

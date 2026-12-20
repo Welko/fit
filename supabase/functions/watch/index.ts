@@ -1,7 +1,7 @@
 // Connects a watch (Garmin app, or the Apple Watch page) to a Reps account, without a password on the watch:
 //  1. { action: 'start', name }  → { id, code, expires_in }: the watch shows the code.
-//  2. In Reps on the phone (Settings → Smart watches → Add Garmin) the user types the
-//     code and taps Allow or Deny (watch_pair_answer, 0021).
+//  2. In Reps on the phone (Settings → Smart watches → Add Apple Watch / Add Garmin)
+//     the user types the code and taps Connect (watch_pair_answer, 0021).
 //  3. { action: 'poll', id } every few seconds → { status: 'waiting' | 'denied' |
 //     'expired' } or, once allowed, { status: 'allowed', access_token, refresh_token,
 //     expires_in }: a normal login of that user (its own session, like another

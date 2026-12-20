@@ -19,57 +19,62 @@
       --wait: #e0b04a;
     }
     * { box-sizing: border-box; }
-    /* One screen, no scrolling, any size: everything scales with the screen
-       (the smaller of its width and height), from a small watch to a phone. */
     html, body { margin: 0; background: var(--bg); color: var(--text); }
     /* manipulation: taps stay taps (no double-tap zoom) */
     html { touch-action: manipulation; overflow-x: hidden; }
-    *, *::before, *::after { touch-action: manipulation; }
-    /* Full screen height (vh), which can be taller than what is visible under
-       the watch's address bar: the page then scrolls just enough to push the
-       bar off the top (done on load, below). */
-    body { height: 100vh; overflow: hidden; }
-    body {
+    /* The screen itself never moves: everything sits in #ui, fixed to the
+       visible area. Below it is a tall empty page, there only so the Digital
+       Crown has something to scroll; the page reads that scrolling as steps. */
+    #room { height: 6000px; }
+    #ui {
+      position: fixed; left: 0; right: 0; top: 0; bottom: 0;
       font-weight: 600; line-height: 1.15; font-family: -apple-system, system-ui, sans-serif;
       font-size: 6.4vw; font-size: min(6.4vw, 5.2vh);
-      display: flex; flex-direction: column; gap: 3vh;
+      display: flex; flex-direction: column; gap: 2.5vh;
       /* watch screens have rounded corners: keep things in from the edges */
       padding: 4vh 4vw 3vh;
       -webkit-user-select: none; user-select: none;
       -webkit-tap-highlight-color: transparent;
+      /* a finger drag here must not scroll the page (that is the Crown's job) */
+      touch-action: none;
     }
     .top { display: flex; align-items: center; justify-content: center; gap: .6em; flex: none; }
-    .score, .clock { font-size: 1.35em; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .score, .clock { font-size: 1.3em; font-weight: 700; font-variant-numeric: tabular-nums; }
     .clock { color: var(--accent); }
     /* the tiles take whatever height is left */
-    .grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(5, 1fr); grid-auto-rows: 1fr; gap: 1.6vmin; }
+    .grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(6, 1fr); grid-auto-rows: 1fr; gap: 1.4vmin; }
     .tile {
-      background: var(--card); border-radius: .5em; border: 1px solid transparent;
-      display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 0;
+      background: var(--card); border-radius: .45em; border: 1px solid transparent;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 0; min-width: 0;
     }
-    .tile b { display: block; font-size: 1.15em; line-height: 1; }
-    .tile span { display: block; font-size: .62em; color: var(--muted); margin-top: .3em; font-weight: 600; }
+    .tile b { display: block; font-size: 1.05em; line-height: 1; }
+    .tile span { display: block; font-size: .55em; color: var(--muted); margin-top: .3em; font-weight: 600; white-space: nowrap; }
     .tile.ok b { color: var(--ok); }
     .tile.bad b { color: var(--bad); }
     .tile.wait b { color: var(--wait); }
     .tile.sel { border-color: var(--accent); }
-    .step { display: flex; align-items: center; gap: .4em; flex: none; }
-    button {
-      font: inherit; font-weight: 700; color: #fff; background: #2a2f2f;
-      border: 0; border-radius: 50%; width: 2.9em; height: 2.9em;
-      font-size: 1.1em; line-height: 1; padding: 0; flex: none;
+    /* reps and kg side by side, as in the planned Log screen */
+    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: .4em; flex: none; }
+    .fld {
+      position: relative; background: var(--card); border: 2px solid transparent; border-radius: .6em;
+      height: 2.9em; display: flex; flex-direction: column; align-items: center; justify-content: center;
     }
-    button:active { opacity: .6; }
-    #reload { width: auto; height: auto; border-radius: 0; background: none; color: var(--muted); font-size: 1.1em; padding: 0 .2em; }
-    input {
-      font: inherit; font-size: 1.45em; font-weight: 700; flex: 1; width: 0; min-width: 0; height: 2.2em;
-      border-radius: .45em; border: 1px solid #333; background: var(--card); color: var(--text);
-      text-align: center; font-variant-numeric: tabular-nums; padding: 0;
-      -moz-appearance: textfield; appearance: textfield;
+    .fld b { font-size: 1.45em; line-height: 1; font-variant-numeric: tabular-nums; }
+    .fld span { font-size: .6em; color: var(--muted); margin-top: .2em; }
+    .fld.sel { border-color: var(--accent); }
+    .fld.sel span { color: var(--accent); }
+    .fld input {
+      position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: .5em;
+      background: var(--card); color: var(--text); font: inherit; font-size: 1.45em; font-weight: 700;
+      text-align: center; padding: 0; display: none; -webkit-appearance: none; appearance: none;
     }
-    input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    .fld.typing input { display: block; }
+    #reload {
+      font: inherit; font-weight: 700; border: 0; background: none; color: var(--muted);
+      font-size: 1.1em; padding: 0 .2em; line-height: 1;
+    }
     .status {
-      color: var(--muted); font-size: .72em; font-weight: 500; text-align: center; flex: none;
+      color: var(--muted); font-size: .7em; font-weight: 500; text-align: center; flex: none;
       height: 2.4em; overflow: hidden; display: flex; align-items: center; justify-content: center;
     }
     .status strong { color: var(--text); font-weight: 600; }
@@ -77,21 +82,23 @@
   </style>
 </head>
 <body>
-  <div class="top">
-    <span class="score" id="score">…</span>
-    <span class="clock" id="clock">0:00</span>
-    <button id="reload" aria-label="Reload">↻</button>
+  <div id="room"></div>
+  <div id="ui">
+    <div class="top">
+      <span class="score" id="score">…</span>
+      <span class="clock" id="clock">0:00</span>
+      <button id="reload" aria-label="Reload">↻</button>
+    </div>
+
+    <div class="grid" id="grid"><p id="nojs">✗ JavaScript off</p></div>
+
+    <div class="pair">
+      <div class="fld sel" id="f-reps"><b>8</b><span>reps</span><input type="text" inputmode="numeric" aria-label="Reps"></div>
+      <div class="fld" id="f-kg"><b>60</b><span>kg</span><input type="text" inputmode="decimal" aria-label="Kilograms"></div>
+    </div>
+
+    <div class="status" id="status">Turn the Crown or swipe the field</div>
   </div>
-
-  <div class="grid" id="grid"><p id="nojs">✗ JavaScript off</p></div>
-
-  <div class="step">
-    <button id="minus" aria-label="Less">−</button>
-    <input type="number" id="kg" inputmode="decimal" step="any" value="60" aria-label="Weight">
-    <button id="plus" aria-label="More">+</button>
-  </div>
-
-  <div class="status" id="status">Tap a tile for details</div>
 
   <script type="module">window.__moduleRan = true;</script>
   <script>
@@ -117,13 +124,13 @@
     }
 
     // Each check is a small tile: short label, ✓ / ✗, full name and note on tap.
-    function check(short, name) {
+    function check(short, name, waitNote) {
       var el = document.createElement('div');
       el.className = 'tile wait';
       el.innerHTML = '<b>…</b><span></span>';
       el.querySelector('span').textContent = short;
       grid.appendChild(el);
-      var c = { el: el, name: name, note: 'checking…', state: 'wait' };
+      var c = { el: el, name: name, note: waitNote || 'checking…', state: 'wait' };
       checks.push(c);
       el.addEventListener('click', function () {
         if (selected) selected.el.className = selected.el.className.replace(' sel', '');
@@ -257,6 +264,10 @@
     }, 1000);
     setTimeout(function () { if (ticks < 3) timer(false, 'only ' + ticks + ' ticks in 5 s'); }, 5000);
 
+    // 11, 12. Crown and swipe: they change the selected field (reps or kg)
+    var crown = check('Crown', 'Digital Crown', 'turn the Crown: the selected number should change');
+    var swipe = check('Swipe', 'Swipe', 'swipe up or down on a number');
+
     // Away from the page (wrist down, other app): report how long, on return
     var hiddenAt = null;
     document.addEventListener('visibilitychange', function () {
@@ -267,25 +278,107 @@
       }
     });
 
-    // Tap and typing test: − / + change the number; tap the number to type one
-    var kgEl = document.getElementById('kg');
-    function kg() { var v = parseFloat(String(kgEl.value).replace(',', '.')); return isNaN(v) ? 0 : v; }
-    function setKg(v) { kgEl.value = String(Math.max(0, Math.round(v * 100) / 100)); say('Tap', kgEl.value + ' kg'); }
-    document.getElementById('minus').addEventListener('click', function () { setKg(kg() - 2.5); });
-    document.getElementById('plus').addEventListener('click', function () { setKg(kg() + 2.5); });
-    function typed() {
-      var v = String(kgEl.value);
-      say('Typed', v === '' ? 'nothing' : v + (/[.,]/.test(v) ? ' (decimal works)' : ''));
+    // ---- The two fields: tap selects, tap again types; Crown / swipe step ----
+    var fields = {
+      reps: { el: document.getElementById('f-reps'), value: 8, step: 1, unit: 'reps' },
+      kg: { el: document.getElementById('f-kg'), value: 60, step: 1.25, unit: 'kg' }
+    };
+    var current = fields.reps;
+    var crownSteps = 0, swipeSteps = 0;
+
+    function show(f) {
+      f.el.querySelector('b').textContent = String(Math.round(f.value * 100) / 100);
     }
-    kgEl.addEventListener('input', typed);
-    kgEl.addEventListener('change', typed);
+    function stepBy(f, n, how) {
+      f.value = Math.max(0, Math.round((f.value + n * f.step) * 100) / 100);
+      show(f);
+      if (how === 'crown') {
+        crownSteps++;
+        if (crownSteps >= 3) crown(true, 'the Crown changes numbers');
+      } else {
+        swipeSteps++;
+        if (swipeSteps >= 3) swipe(true, 'swiping changes numbers');
+      }
+      say(how === 'crown' ? 'Crown' : 'Swipe', f.value + ' ' + f.unit);
+    }
+    function select(f) {
+      if (current === f) return;
+      stopTyping();
+      current.el.className = 'fld';
+      current = f;
+      f.el.className = 'fld sel';
+      say('Selected', f.unit + ': turn the Crown, swipe, or tap again to type');
+    }
+    function startTyping(f) {
+      var input = f.el.querySelector('input');
+      input.value = '';
+      f.el.className = 'fld sel typing';
+      input.focus();
+      say('Type', f.unit);
+    }
+    function stopTyping() {
+      for (var k in fields) {
+        var f = fields[k];
+        if (f.el.className.indexOf('typing') < 0) continue;
+        var v = parseFloat(String(f.el.querySelector('input').value).replace(',', '.'));
+        if (!isNaN(v)) { f.value = v; show(f); say('Typed', v + ' ' + f.unit + (/[.,]/.test(f.el.querySelector('input').value) ? ' (decimal works)' : '')); }
+        f.el.className = f === current ? 'fld sel' : 'fld';
+      }
+    }
+    for (var k in fields) (function (f) {
+      var input = f.el.querySelector('input');
+      input.addEventListener('blur', stopTyping);
+      input.addEventListener('keydown', function (e) { if (e.key === 'Enter') input.blur(); });
+      // swipe on a field: 1 step per 18 px, up = more
+      var y = null, moved = false;
+      f.el.addEventListener('touchstart', function (e) { if (f.el.className.indexOf('typing') < 0) { y = e.touches[0].clientY; moved = false; } }, { passive: true });
+      f.el.addEventListener('touchmove', function (e) {
+        if (y === null) return;
+        e.preventDefault();
+        var dy = y - e.touches[0].clientY;
+        while (Math.abs(dy) >= 18) {
+          if (current !== f) select(f);
+          stepBy(f, dy > 0 ? 1 : -1, 'swipe');
+          y -= dy > 0 ? 18 : -18;
+          dy = y - e.touches[0].clientY;
+          moved = true;
+        }
+      }, { passive: false });
+      f.el.addEventListener('touchend', function () { y = null; }, { passive: true });
+      f.el.addEventListener('click', function () {
+        if (moved) { moved = false; return; }
+        if (f.el.className.indexOf('typing') >= 0) return;
+        if (current === f) startTyping(f); else select(f);
+      });
+    })(fields[k]);
+
+    // Crown: it scrolls the (tall, empty) page. Each 18 px of scrolling is one
+    // step for the selected field; when the Crown rests, the page is put back
+    // in the middle so there is always room to scroll both ways.
+    var MID = 3000, last = MID, settling = false, restTimer = null;
+    function toMiddle() { settling = true; window.scrollTo(0, MID); last = MID; setTimeout(function () { settling = false; }, 80); }
+    window.addEventListener('scroll', function () {
+      if (settling) { last = window.pageYOffset; return; }
+      var yNow = window.pageYOffset;
+      var d = yNow - last;
+      while (Math.abs(d) >= 18) {
+        stepBy(current, d > 0 ? -1 : 1, 'crown'); // Crown up (page scrolls up) = more
+        last += d > 0 ? 18 : -18;
+        d = yNow - last;
+      }
+      clearTimeout(restTimer);
+      restTimer = setTimeout(toMiddle, 400);
+    }, { passive: true });
+    // Some browsers report the Crown as a wheel instead
+    window.addEventListener('wheel', function (e) {
+      if (Math.abs(e.deltaY) < 1) return;
+      e.preventDefault();
+      stepBy(current, e.deltaY > 0 ? -1 : 1, 'crown');
+    }, { passive: false });
+    window.addEventListener('load', function () { setTimeout(toMiddle, 50); setTimeout(toMiddle, 600); });
+    toMiddle();
 
     document.getElementById('reload').addEventListener('click', function () { location.reload(); });
-
-    // Push the browser's address bar off the top: scroll down by whatever the
-    // page is taller than the visible area (nothing happens if they match).
-    function hideBar() { window.scrollTo(0, document.documentElement.scrollHeight); }
-    window.addEventListener('load', function () { setTimeout(hideBar, 50); setTimeout(hideBar, 600); });
 
     // Double tap: stop zooming where the browser ignores the settings above.
     var lastTouch = 0;

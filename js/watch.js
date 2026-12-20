@@ -108,7 +108,7 @@ const screens = {
     }
     return center(0.3, `<div class="muted" style="font-size:.8em">Phone: Reps → Settings → Add Apple Watch</div>
       <div class="code">${esc(p.code.slice(0, 3))} ${esc(p.code.slice(3))}</div>
-      <div class="muted" style="font-size:.75em">${esc(view.message || 'Waiting for Allow…')}</div>`);
+      <div class="muted" style="font-size:.75em">${esc(view.message || 'Waiting for the phone…')}</div>`);
   },
 
   plans: () => {

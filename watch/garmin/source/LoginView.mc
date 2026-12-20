@@ -20,7 +20,7 @@ class LoginView extends WatchUi.View {
             Ui.text(dc, w / 2, h * 22 / 100, Graphics.FONT_XTINY, Ui.MUTE, "In Reps on your phone:");
             Ui.text(dc, w / 2, h * 31 / 100, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, "Settings › Add Garmin");
             Ui.text(dc, w / 2, h * 52 / 100, Graphics.FONT_NUMBER_MEDIUM, Ui.ACCENT, code.substring(0, 3) + " " + code.substring(3, 6));
-            Ui.text(dc, w / 2, h * 72 / 100, Graphics.FONT_XTINY, Ui.MUTE, "Waiting for Allow…");
+            Ui.text(dc, w / 2, h * 72 / 100, Graphics.FONT_XTINY, Ui.MUTE, "Waiting for the phone…");
             return;
         }
         Ui.text(dc, w / 2, h * 30 / 100, Graphics.FONT_MEDIUM, Ui.ACCENT, "Reps");

@@ -167,7 +167,7 @@ page and Allow. Settings in the app lists connected apps, with Disconnect.
 `watch/garmin` is a Connect IQ app (Forerunner 970 and 165, vívoactive 5 and 6).
 
 - Connecting: Log in on the watch shows a 6-digit code (from the `watch` Edge Function);
-  in Reps, Settings → Smart watches → Add Garmin (or Add Apple Watch), type it and tap Allow. The function then
+  in Reps, Settings → Smart watches → Add Garmin (or Add Apple Watch), type it and tap Connect. The function then
   gives the watch a normal login of that user (its own session), which the watch keeps and
   refreshes. Connected watches are listed in `public.watches`; Disconnect ends the watch's
   session. Deploy the function with JWT verification off (the watch has no login yet):

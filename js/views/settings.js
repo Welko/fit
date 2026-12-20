@@ -98,7 +98,7 @@ function watchSection() {
 // The Apple Watch has no app store app: Reps runs in its web view, opened from a link.
 const WATCH_URL = 'https://welko.github.io/fit/watch.html';
 
-/** Add a watch: how to start on the watch, then the code it shows, then Allow or Deny (like the Share sheet). */
+/** Add a watch: how to start on the watch, then the code it shows, then Connect (closing the sheet instead lets the code run out). */
 function pairSheet(kind) {
   const steps = kind === 'apple'
     ? `<ol class="small watchsteps">
@@ -112,7 +112,7 @@ function pairSheet(kind) {
   const html = `${steps}
     <input class="paircode" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000 000" aria-label="Code on the watch" data-paircode>
     <p class="small pairmsg" role="status" data-pairmsg></p>
-    <div class="choice"><button class="btn" data-pair="deny">Deny</button><button class="btn ink" data-pair="allow">Allow</button></div>`;
+    <button class="btn ink wide pairgo" data-pair="allow">Connect</button>`;
   let busy = false;
   openSheet(kind === 'apple' ? 'Add an Apple Watch' : 'Add a Garmin watch', html, {
     async onClick(ev, close) {

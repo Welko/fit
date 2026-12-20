@@ -317,6 +317,6 @@ textarea.note { display: block; width: 100%; margin-top: 10px; padding: 8px 10px
 .watchset > .btn.wide { margin-top: 12px; }
 .watchset .watchadd { margin-top: 12px; }
 .watchsteps { margin: 0 0 4px; padding-left: 20px; display: grid; gap: 10px; }
-.watchsteps .btn { display: inline-flex; margin: 4px 0 2px; text-decoration: none; }
-.watchsteps .mute { display: block; }
+.watchsteps .linkrow { display: flex; gap: 8px; margin-top: 6px; }
+.watchsteps .watchlink { flex: 1; min-width: 0; padding: 10px; border: 0; border-radius: 12px; background: var(--field); color: var(--ink); font: inherit; }
 .watchset .approw:first-of-type { margin-top: 4px; }

@@ -102,8 +102,9 @@ const WATCH_URL = 'https://welko.github.io/fit/watch.html';
 function pairSheet(kind) {
   const steps = kind === 'apple'
     ? `<ol class="small watchsteps">
-        <li><a class="btn" href="sms:&body=${encodeURIComponent(WATCH_URL)}">Send the link in Messages</a>
-          <span class="mute">Send it to yourself.</span></li>
+        <li>Send yourself this link, e.g. in Messages:
+          <div class="linkrow"><input class="watchlink" readonly value="${WATCH_URL.replace('https://', '')}" aria-label="Link for the watch" data-watchlink>
+            <button class="btn" data-sharelink>Share</button></div></li>
         <li>On the watch, open that message and tap the link. Tap <b>Connect</b>.</li>
         <li>Type the code the watch shows:</li>
       </ol>`
@@ -115,6 +116,16 @@ function pairSheet(kind) {
   let busy = false;
   openSheet(kind === 'apple' ? 'Add an Apple Watch' : 'Add a Garmin watch', html, {
     async onClick(ev, close) {
+      if (ev.target.closest('[data-watchlink]')) {
+        ev.target.select(); // ready to copy
+        return;
+      }
+      if (ev.target.closest('[data-sharelink]')) {
+        // The iPhone's share sheet (Messages, Mail, …); else the link is copied.
+        if (navigator.share) navigator.share({ url: WATCH_URL }).catch(() => {});
+        else navigator.clipboard?.writeText(WATCH_URL).then(() => toast('Link copied.'), () => {});
+        return;
+      }
       const button = ev.target.closest('[data-pair]');
       if (!button || busy) return;
       const sheet = button.closest('.sheet');

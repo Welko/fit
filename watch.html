@@ -66,6 +66,8 @@
     .fld input {
       position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: .5em;
       background: var(--card); color: var(--text); font: inherit; font-size: 1.45em; font-weight: 700;
+      /* at least 16 px: smaller text fields make the browser zoom in while typing */
+      font-size: max(16px, 1.45em);
       text-align: center; padding: 0; display: none; -webkit-appearance: none; appearance: none;
     }
     .fld.typing input { display: block; }
@@ -274,6 +276,7 @@
       if (document.hidden) hiddenAt = Date.now();
       else if (hiddenAt) {
         say('Back', 'away ' + fmt(Date.now() - hiddenAt) + '; timer should include it');
+        if (typeof unzoom === 'function') unzoom();
         hiddenAt = null;
       }
     });
@@ -316,6 +319,19 @@
       input.focus();
       say('Type', f.unit);
     }
+    // Undo any zoom the browser did while typing: setting the viewport tag
+    // again (slightly different, then back) makes it lay the page out anew.
+    var viewport = document.querySelector('meta[name=viewport]');
+    var viewportContent = viewport.getAttribute('content');
+    function unzoom() {
+      viewport.setAttribute('content', viewportContent + ', minimum-scale=1');
+      setTimeout(function () {
+        viewport.setAttribute('content', viewportContent);
+        toMiddle();
+        var vv = window.visualViewport;
+        if (vv && vv.scale > 1.01) say('Zoom', 'still zoomed ' + Math.round(vv.scale * 100) + '%');
+      }, 60);
+    }
     function stopTyping() {
       for (var k in fields) {
         var f = fields[k];
@@ -323,6 +339,7 @@
         var v = parseFloat(String(f.el.querySelector('input').value).replace(',', '.'));
         if (!isNaN(v)) { f.value = v; show(f); say('Typed', v + ' ' + f.unit + (/[.,]/.test(f.el.querySelector('input').value) ? ' (decimal works)' : '')); }
         f.el.className = f === current ? 'fld sel' : 'fld';
+        unzoom();
       }
     }
     for (var k in fields) (function (f) {
@@ -359,6 +376,7 @@
     function toMiddle() { settling = true; window.scrollTo(0, MID); last = MID; setTimeout(function () { settling = false; }, 80); }
     window.addEventListener('scroll', function () {
       if (settling) { last = window.pageYOffset; return; }
+      if (window.visualViewport && window.visualViewport.scale > 1.01) unzoom();
       var yNow = window.pageYOffset;
       var d = yNow - last;
       while (Math.abs(d) >= 18) {

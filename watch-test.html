@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <!-- Apple Watch: show this page as designed, not in its reader-style layout. -->
+  <meta name="disable-adaptations" content="watch">
+  <meta name="theme-color" content="#000000">
+  <title>Reps watch test</title>
+  <style>
+    :root {
+      --bg: #000;
+      --card: #161a1a;
+      --text: #f2f2f2;
+      --muted: #8a9393;
+      --accent: #2a9d8f;
+      --ok: #3ccf8e;
+      --bad: #ff6b6b;
+      --wait: #e0b04a;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--bg); color: var(--text); }
+    /* manipulation: taps stay taps (no double-tap zoom) */
+    html { touch-action: manipulation; overflow-x: hidden; }
+    /* The screen itself never moves: everything sits in #ui, fixed to the
+       visible area. Below it is a tall empty page, there only so the Digital
+       Crown has something to scroll; the page reads that scrolling as steps. */
+    #room { height: 6000px; }
+    #ui {
+      position: fixed; left: 0; right: 0; top: 0; bottom: 0;
+      font-weight: 600; line-height: 1.15; font-family: -apple-system, system-ui, sans-serif;
+      font-size: 6.4vw; font-size: min(6.4vw, 5.2vh);
+      display: flex; flex-direction: column; gap: 2.5vh;
+      /* watch screens have rounded corners: keep things in from the edges */
+      padding: 4vh 4vw 3vh;
+      -webkit-user-select: none; user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      /* a finger drag here must not scroll the page (that is the Crown's job) */
+      touch-action: none;
+    }
+    .top { display: flex; align-items: center; justify-content: center; gap: .6em; flex: none; }
+    .score, .clock { font-size: 1.3em; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .clock { color: var(--accent); }
+    /* the tiles take whatever height is left */
+    .grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(6, 1fr); grid-auto-rows: 1fr; gap: 1.4vmin; }
+    .tile {
+      background: var(--card); border-radius: .45em; border: 1px solid transparent;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 0; min-width: 0;
+    }
+    .tile b { display: block; font-size: 1.05em; line-height: 1; }
+    .tile span { display: block; font-size: .55em; color: var(--muted); margin-top: .3em; font-weight: 600; white-space: nowrap; }
+    .tile.ok b { color: var(--ok); }
+    .tile.bad b { color: var(--bad); }
+    .tile.wait b { color: var(--wait); }
+    .tile.sel { border-color: var(--accent); }
+    /* reps and kg side by side, as in the planned Log screen */
+    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: .4em; flex: none; }
+    .fld {
+      position: relative; background: var(--card); border: 2px solid transparent; border-radius: .6em;
+      height: 2.9em; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    }
+    .fld b { font-size: 1.45em; line-height: 1; font-variant-numeric: tabular-nums; }
+    .fld span { font-size: .6em; color: var(--muted); margin-top: .2em; }
+    .fld.sel { border-color: var(--accent); }
+    .fld.sel span { color: var(--accent); }
+    #reload {
+      font: inherit; font-weight: 700; border: 0; background: none; color: var(--muted);
+      font-size: 1.1em; padding: 0 .2em; line-height: 1;
+    }
+    .status {
+      color: var(--muted); font-size: .7em; font-weight: 500; text-align: center; flex: none;
+      height: 2.4em; overflow: hidden; display: flex; align-items: center; justify-content: center;
+    }
+    .status strong { color: var(--text); font-weight: 600; }
+    #nojs { color: var(--bad); text-align: center; grid-column: 1 / -1; }
+  </style>
+</head>
+<body>
+  <div id="room"></div>
+  <div id="ui">
+    <div class="top">
+      <span class="score" id="score">…</span>
+      <span class="clock" id="clock">0:00</span>
+      <button id="reload" aria-label="Reload">↻</button>
+    </div>
+
+    <div class="grid" id="grid"><p id="nojs">✗ JavaScript off</p></div>
+
+    <div class="pair">
+      <div class="fld sel" id="f-reps"><b>8</b><span>reps</span></div>
+      <div class="fld" id="f-kg"><b>60</b><span>kg</span></div>
+    </div>
+
+    <div class="status" id="status">Turn the Crown or swipe a number</div>
+  </div>
+
+  <script type="module">
+    window.__moduleRan = true;
+    // The same stepping rules as the phone app (0 clears the value).
+    import { stepUp, stepDown } from './js/steps.js';
+    window.repsSteps = { up: stepUp, down: stepDown };
+  </script>
+  <script>
+  // Written in old-style JavaScript on purpose, so it still runs on a limited
+  // browser and can report what is missing instead of failing silently.
+  (function () {
+    var cfg = {
+      url: 'https://tpwvkixdxrsszkrtdnrw.supabase.co',
+      key: 'sb_publishable_jeZLYGlAocmvKA7D9awecg_JVJokwF7'
+    };
+    var grid = document.getElementById('grid');
+    var statusEl = document.getElementById('status');
+    grid.innerHTML = '';
+    var checks = [];
+    var selected = null;
+
+    function say(title, note) {
+      statusEl.innerHTML = '';
+      var t = document.createElement('strong');
+      t.textContent = title;
+      statusEl.appendChild(t);
+      if (note) statusEl.appendChild(document.createTextNode(': ' + note));
+    }
+
+    // Each check is a small tile: short label, ✓ / ✗, full name and note on tap.
+    function check(short, name, waitNote) {
+      var el = document.createElement('div');
+      el.className = 'tile wait';
+      el.innerHTML = '<b>…</b><span></span>';
+      el.querySelector('span').textContent = short;
+      grid.appendChild(el);
+      var c = { el: el, name: name, note: waitNote || 'checking…', state: 'wait' };
+      checks.push(c);
+      el.addEventListener('click', function () {
+        if (selected) selected.el.className = selected.el.className.replace(' sel', '');
+        selected = c;
+        el.className += ' sel';
+        say(c.name, c.note);
+      });
+      return function (ok, note) {
+        if (c.state !== 'wait') return;
+        c.state = ok ? 'ok' : 'bad';
+        c.note = note || (ok ? 'works' : 'failed');
+        el.className = 'tile ' + c.state + (selected === c ? ' sel' : '');
+        el.querySelector('b').textContent = ok ? '✓' : '✗';
+        if (selected === c) say(c.name, c.note);
+        score();
+      };
+    }
+
+    function score() {
+      var ok = 0, done = 0;
+      for (var i = 0; i < checks.length; i++) {
+        if (checks[i].state !== 'wait') done++;
+        if (checks[i].state === 'ok') ok++;
+      }
+      document.getElementById('score').textContent = ok + '/' + checks.length + (done < checks.length ? '…' : '');
+    }
+
+    function errText(e) { return (e && (e.message || e.name)) || String(e); }
+
+    // 1. JavaScript itself (if this line runs, it works)
+    check('JS', 'JavaScript')(true, 'runs');
+
+    // 2. Modern JavaScript, as the Reps app uses it
+    var modern = check('New', 'Modern JavaScript');
+    try {
+      new Function('const f = async (a) => a?.b ?? 1; class X { #p = 1; } return [...[1]].at(-1);')();
+      modern(true, 'async, ?., ??, classes');
+    } catch (e) { modern(false, errText(e)); }
+
+    // 3. Modules (<script type="module">), how the Reps app loads its code
+    var modules = check('Mod', 'JavaScript modules');
+    setTimeout(function () {
+      modules(!!window.__moduleRan, window.__moduleRan ? 'run' : 'module scripts did not run');
+    }, 1500);
+
+    // 4. Read from the server (public Supabase settings, no login, changes nothing)
+    var get = check('Get', 'Read from server');
+    // 5. Send to the server: POST with a JSON body. Uses a made-up refresh token,
+    //    so the server answers "invalid" (400): that answer is the success here.
+    var post = check('Send', 'Send to server');
+    if (!window.fetch) { get(false, 'fetch is missing'); post(false, 'fetch is missing'); }
+    else {
+      var t0 = Date.now();
+      fetch(cfg.url + '/auth/v1/settings', { headers: { apikey: cfg.key } })
+        .then(function (r) { return r.json().then(function (j) { return [r.status, j]; }); })
+        .then(function (res) { get(res[0] === 200 && !!res[1], 'HTTP ' + res[0] + ', ' + (Date.now() - t0) + ' ms'); })
+        .catch(function (e) { get(false, errText(e)); });
+
+      var t1 = Date.now();
+      fetch(cfg.url + '/auth/v1/token?grant_type=refresh_token', {
+        method: 'POST',
+        headers: { apikey: cfg.key, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: 'watch-test-not-a-real-token' })
+      })
+        .then(function (r) { return r.json().then(function (j) { return [r.status, j]; }); })
+        .then(function (res) {
+          post(res[0] >= 400 && res[0] < 500 && !!res[1], 'HTTP ' + res[0] + ' (400 expected), ' + (Date.now() - t1) + ' ms');
+        })
+        .catch(function (e) { post(false, errText(e)); });
+      setTimeout(function () { get(false, 'no answer after 20 s'); post(false, 'no answer after 20 s'); }, 20000);
+    }
+
+    // 6. Random ids, used for every row the device creates
+    var uuid = check('ID', 'Unique ids');
+    try {
+      if (window.crypto && crypto.randomUUID) uuid(true, crypto.randomUUID().slice(0, 13) + '…');
+      else if (window.crypto && crypto.getRandomValues) uuid(true, 'getRandomValues only (fine)');
+      else uuid(false, 'crypto is missing');
+    } catch (e) { uuid(false, errText(e)); }
+
+    // 7. Kept on the watch (localStorage), and whether it survives a reload
+    var ls = check('Keep', 'Saved on watch');
+    try {
+      var n = parseInt(localStorage.getItem('repsWatchTestVisits') || '0', 10) + 1;
+      localStorage.setItem('repsWatchTestVisits', String(n));
+      var back = localStorage.getItem('repsWatchTestVisits');
+      ls(back === String(n), 'opened ' + n + 'x' + (n === 1 ? ', tap ↻ to test keeping' : ', kept'));
+    } catch (e) { ls(false, errText(e)); }
+
+    // 8. Bigger storage on the watch (IndexedDB), what the Reps outbox uses
+    var idb = check('DB', 'Database on watch');
+    try {
+      if (!window.indexedDB) idb(false, 'indexedDB is missing');
+      else {
+        var req = indexedDB.open('reps-watch-test', 1);
+        req.onupgradeneeded = function () { req.result.createObjectStore('t'); };
+        req.onerror = function () { idb(false, errText(req.error)); };
+        req.onsuccess = function () {
+          try {
+            var db = req.result;
+            var tx = db.transaction('t', 'readwrite');
+            tx.objectStore('t').put(Date.now(), 'last');
+            tx.oncomplete = function () { idb(true, 'write ok'); db.close(); };
+            tx.onerror = function () { idb(false, errText(tx.error)); };
+          } catch (e) { idb(false, errText(e)); }
+        };
+        setTimeout(function () { idb(false, 'no answer after 5 s'); }, 5000);
+      }
+    } catch (e) { idb(false, errText(e)); }
+
+    // 9. Offline support for the page itself (service worker)
+    check('Off', 'Works offline')(
+      'serviceWorker' in navigator,
+      'serviceWorker' in navigator ? 'service worker available' : 'no service worker: needs a connection'
+    );
+
+    // 10. Timer: counts from the page opening
+    var start = Date.now();
+    var clock = document.getElementById('clock');
+    var timer = check('Tick', 'Timer');
+    var ticks = 0;
+    function fmt(ms) {
+      var s = Math.floor(ms / 1000), m = Math.floor(s / 60), h = Math.floor(m / 60);
+      var mm = h ? ('0' + (m % 60)).slice(-2) : String(m);
+      return (h ? h + ':' : '') + mm + ':' + ('0' + (s % 60)).slice(-2);
+    }
+    setInterval(function () {
+      clock.textContent = fmt(Date.now() - start);
+      ticks++;
+      if (ticks === 3) timer(true, 'updates every second; lower your wrist and come back');
+    }, 1000);
+    setTimeout(function () { if (ticks < 3) timer(false, 'only ' + ticks + ' ticks in 5 s'); }, 5000);
+
+    // 11, 12. Crown and swipe: they change the selected field (reps or kg)
+    var crown = check('Crown', 'Digital Crown', 'turn the Crown: the selected number should change');
+    var swipe = check('Swipe', 'Swipe', 'swipe up or down on a number');
+
+    // Away from the page (wrist down, other app): report how long, on return
+    var hiddenAt = null;
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) hiddenAt = Date.now();
+      else if (hiddenAt) {
+        say('Back', 'away ' + fmt(Date.now() - hiddenAt) + '; timer should include it');
+        hiddenAt = null;
+      }
+    });
+
+    // ---- The two fields: tap selects; Crown or swipe steps the selected one ----
+    // Plain text, not text fields: a text field makes the watch zoom in.
+    var fields = {
+      reps: { el: document.getElementById('f-reps'), value: 8, step: 1, unit: 'reps' },
+      kg: { el: document.getElementById('f-kg'), value: 60, step: 1.25, unit: 'kg' }
+    };
+    var current = fields.reps;
+    var crownSteps = 0, swipeSteps = 0;
+
+    // js/steps.js once it has loaded; the same rules written out until then.
+    function stepped(v, step, dir) {
+      var rules = window.repsSteps;
+      if (rules) return dir > 0 ? rules.up(v, step) : rules.down(v, step);
+      var d = (String(step).split('.')[1] || '').length;
+      var k = Math.round((v || 0) / step * 1e6) / 1e6;
+      var next = Number(((dir > 0 ? Math.floor(k) + 1 : Math.ceil(k) - 1) * step).toFixed(d));
+      return next <= 0 ? null : next;
+    }
+    function show(f) {
+      f.el.querySelector('b').textContent = f.value === null ? '–' : String(f.value);
+    }
+    function stepBy(f, n, how) {
+      f.value = stepped(f.value, f.step, n);
+      show(f);
+      if (how === 'crown') {
+        crownSteps++;
+        if (crownSteps >= 3) crown(true, 'the Crown changes numbers');
+      } else {
+        swipeSteps++;
+        if (swipeSteps >= 3) swipe(true, 'swiping changes numbers');
+      }
+      say(how === 'crown' ? 'Crown' : 'Swipe', f.value === null ? 'empty (0 clears)' : f.value + ' ' + f.unit);
+    }
+    function select(f) {
+      if (current === f) return;
+      current.el.className = 'fld';
+      current = f;
+      f.el.className = 'fld sel';
+      say('Selected', f.unit + ': turn the Crown or swipe');
+    }
+    for (var k in fields) (function (f) {
+      // swipe on a field: 1 step per 18 px, up = more
+      var y = null, moved = false;
+      f.el.addEventListener('touchstart', function (e) { y = e.touches[0].clientY; moved = false; }, { passive: true });
+      f.el.addEventListener('touchmove', function (e) {
+        if (y === null) return;
+        e.preventDefault();
+        var dy = y - e.touches[0].clientY;
+        while (Math.abs(dy) >= 18) {
+          if (current !== f) select(f);
+          stepBy(f, dy > 0 ? 1 : -1, 'swipe');
+          y -= dy > 0 ? 18 : -18;
+          dy = y - e.touches[0].clientY;
+          moved = true;
+        }
+      }, { passive: false });
+      f.el.addEventListener('touchend', function () { y = null; }, { passive: true });
+      f.el.addEventListener('click', function () {
+        if (moved) { moved = false; return; }
+        select(f);
+      });
+    })(fields[k]);
+
+    // Crown: it scrolls the (tall, empty) page. Each 18 px of scrolling is one
+    // step for the selected field; when the Crown rests, the page is put back
+    // in the middle so there is always room to scroll both ways.
+    var MID = 3000, last = MID, settling = false, restTimer = null;
+    function toMiddle() { settling = true; window.scrollTo(0, MID); last = MID; setTimeout(function () { settling = false; }, 80); }
+    window.addEventListener('scroll', function () {
+      if (settling) { last = window.pageYOffset; return; }
+      var yNow = window.pageYOffset;
+      var d = yNow - last;
+      while (Math.abs(d) >= 18) {
+        stepBy(current, d > 0 ? -1 : 1, 'crown'); // Crown up (page scrolls up) = more
+        last += d > 0 ? 18 : -18;
+        d = yNow - last;
+      }
+      clearTimeout(restTimer);
+      restTimer = setTimeout(toMiddle, 400);
+    }, { passive: true });
+    // Some browsers report the Crown as a wheel instead
+    window.addEventListener('wheel', function (e) {
+      if (Math.abs(e.deltaY) < 1) return;
+      e.preventDefault();
+      stepBy(current, e.deltaY > 0 ? -1 : 1, 'crown');
+    }, { passive: false });
+    window.addEventListener('load', function () { setTimeout(toMiddle, 50); setTimeout(toMiddle, 600); });
+    toMiddle();
+
+    document.getElementById('reload').addEventListener('click', function () { location.reload(); });
+
+    // Double tap: stop zooming where the browser ignores the settings above.
+    var lastTouch = 0;
+    document.addEventListener('touchend', function (e) {
+      var now = Date.now();
+      if (now - lastTouch < 350 && e.target.tagName !== 'INPUT') { e.preventDefault(); if (e.target.click) e.target.click(); }
+      lastTouch = now;
+    }, { passive: false });
+    document.addEventListener('dblclick', function (e) { e.preventDefault(); }, { passive: false });
+    document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, { passive: false });
+
+    score();
+  })();
+  </script>
+</body>
+</html>

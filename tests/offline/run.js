@@ -552,6 +552,129 @@ test('a long history stays fast without a connection', async h => {
 }, { fake: { trainings: 150 } });
 
 // ---------------------------------------------------------------------------
+// The watch page (watch.html): the same data code as the phone, its own screens
+// ---------------------------------------------------------------------------
+
+/** Opens watch.html at Apple Watch size (45 mm, under the browser's address bar). */
+async function openWatch(h) {
+  await h.page.setViewportSize({ width: 198, height: 150 });
+  await h.page.goto(`${h.url}watch.html`);
+}
+const watchTap = (h, selector) => h.tap(`#ui ${selector}`);
+const watchText = h => h.page.textContent('#ui');
+
+test('watch: a whole training from a plan', async h => {
+  await openWatch(h);
+  await h.page.waitForSelector('#ui [data-do="pick"]');
+  await watchTap(h, '[data-do="pick"][data-id="1"]');
+  await watchTap(h, '[data-do="start"]');
+  await h.page.waitForSelector('#ui [data-do="log"]');
+  assert.match(await watchText(h), /Bench press/);
+  assert.match(await watchText(h), /3–4 × 8–10/);
+
+  // Set 1: the plan's 8 reps, + to 9, kg + twice (weight step 2.5)
+  await watchTap(h, '[data-do="log"]');
+  await watchTap(h, '[data-do="more"][data-f="reps"]');
+  await watchTap(h, '[data-do="more"][data-f="kg"]');
+  await watchTap(h, '[data-do="more"][data-f="kg"]');
+  await watchTap(h, '[data-do="saveLog"]');
+  // A break, then set 2 (prefilled from set 1): the break becomes a rest row
+  await watchTap(h, '[data-do="break"]');
+  await h.page.waitForTimeout(1100);
+  await watchTap(h, '[data-do="endBreak"]');
+  await watchTap(h, '[data-do="log"]');
+  await watchTap(h, '[data-do="saveLog"]');
+
+  // The Crown (a wheel here) to the next exercise: Row, from "Up next"
+  await h.page.mouse.move(100, 40);
+  await h.page.mouse.wheel(0, 40);
+  await h.until(() => document.querySelector('#ui').textContent.includes('Row'), { label: 'next exercise' });
+  await watchTap(h, '[data-do="log"]');
+  for (let i = 0; i < 8; i++) await watchTap(h, '[data-do="less"][data-f="reps"]'); // down to empty
+  assert.match(await h.page.textContent('#ui [data-field="reps"]'), /–/);
+  await watchTap(h, '[data-do="saveLog"]'); // nothing logged
+  await watchTap(h, '[data-do="log"]');
+  await watchTap(h, '[data-do="saveLog"]'); // 8 reps, no weight
+
+  // To the end page and finish
+  for (let i = 0; i < 4; i++) { await h.page.mouse.wheel(0, 40); await h.page.waitForTimeout(400); }
+  await h.page.waitForSelector('#ui [data-do="askFinish"]');
+  assert.match(await watchText(h), /2\s*exercises/);
+  await watchTap(h, '[data-do="askFinish"]');
+  await watchTap(h, '[data-do="finish"]');
+  await h.page.waitForSelector('#ui [data-do="plans"]');
+  await h.synced();
+
+  const t = h.fake.trainings().at(-1);
+  assert.ok(t.ended_at, 'finished on the server');
+  assert.equal(t.plan_id, 1);
+  const items = t.training_items.filter(i => i.kind === 'exercise');
+  assert.deepEqual(items.map(i => i.exercise_id), [1, 3]);
+  const bench = items[0].sets.sort((a, b) => a.position - b.position).map(s => [s.value, s.weight_kg === null ? null : Number(s.weight_kg), s.is_break]);
+  assert.equal(bench.length, 3, 'two sets with a rest row between');
+  assert.deepEqual(bench[0], [9, 5, false]);
+  assert.equal(bench[1][2], true, 'the break became a rest row');
+  assert.deepEqual(bench[2], [9, 5, false]);
+  assert.deepEqual(items[1].sets.map(s => [s.value, s.weight_kg]), [[8, null]]);
+});
+
+test('watch: a training without a connection is sent later', async h => {
+  await openWatch(h);
+  await h.page.waitForSelector('#ui [data-do="pick"]');
+  await h.net('down');
+  await watchTap(h, '[data-do="pick"][data-id="1"]');
+  await watchTap(h, '[data-do="start"]');
+  await watchTap(h, '[data-do="log"]');
+  await watchTap(h, '[data-do="saveLog"]');
+  await h.page.waitForSelector('#ui .dot.wait'); // amber: not sent yet
+  await h.page.waitForTimeout(500); // (the watch writes its copy right away; a reload in the same instant could miss it)
+  // The page is closed and opened again, still without a connection
+  await h.page.reload();
+  await h.page.waitForSelector('#ui [data-do="log"]');
+  assert.equal(h.fake.trainings().length, 0);
+  await h.net('online');
+  await h.synced();
+  const t = h.fake.trainings().at(-1);
+  assert.deepEqual(t.training_items[0].sets.map(s => s.value), [8]);
+  await h.page.waitForSelector('#ui .dot:not(.wait)');
+});
+
+test('watch: a training started on the phone shows up, and finishing it there ends it', async h => {
+  await openWatch(h);
+  await h.page.waitForSelector('#ui [data-do="pick"]');
+  const cid = '22222222-2222-4222-8222-222222222222';
+  const doc = (set, n) => ({ v: 1, batch_id: `33333333-3333-4333-8333-33333333333${n}`, source: 'phone', training: { client_id: cid, at: new Date().toISOString(), set }, items: [], sets: [], deleted: [] });
+  h.fake.sync(doc({ started_at: new Date().toISOString(), ended_at: null, plan_id: 1, note: null, archived: false }, 1));
+  await h.page.waitForSelector('#ui [data-do="log"]', { timeout: 15_000 }); // the next check (every 10 s) finds it
+  assert.match(await watchText(h), /Bench press/);
+  h.fake.sync(doc({ ended_at: new Date().toISOString() }, 2));
+  await h.page.waitForSelector('#ui [data-do="pick"]', { timeout: 15_000 });
+}, { timeout: 40_000 });
+
+test('watch: connecting with a code', async h => {
+  let polls = 0;
+  await h.context.route(/functions\/v1\/watch/, async route => {
+    const body = JSON.parse(route.request().postData() ?? '{}');
+    const { session, USER } = require('./fake-supabase');
+    if (body.action === 'start') {
+      assert.equal(body.name, 'Apple Watch');
+      return route.fulfill({ json: { id: '11111111-1111-4111-8111-111111111111', code: '482913', expires_in: 600 } });
+    }
+    polls++;
+    if (polls < 2) return route.fulfill({ json: { status: 'waiting' } });
+    const s = session(USER);
+    return route.fulfill({ json: { status: 'allowed', access_token: s.access_token, refresh_token: s.refresh_token, expires_in: 3600 } });
+  });
+  await h.page.goto(h.url); // no login on this watch yet
+  await h.page.evaluate(key => { sessionStorage.setItem('no-session', '1'); localStorage.removeItem(key); }, AUTH_KEY);
+  await openWatch(h);
+  await watchTap(h, '[data-do="pairStart"]');
+  await h.until(() => document.querySelector('#ui .code')?.textContent, { label: 'code shown' });
+  assert.equal((await h.page.textContent('#ui .code')).replace(/\s/g, ''), '482913');
+  await h.page.waitForSelector('#ui [data-do="pick"]', { timeout: 15_000 }); // allowed: the plans load
+}, { timeout: 30_000 });
+
+// ---------------------------------------------------------------------------
 
 (async () => {
   const filter = process.argv[2] ?? '';

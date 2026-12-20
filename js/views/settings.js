@@ -20,7 +20,7 @@ const MCP_URL = `${window.REPS_CONFIG.supabaseUrl}/functions/v1/mcp`;
 
 // AI apps connected through the MCP server (OAuth). Empty while the OAuth server is off.
 let grants = [];
-// Garmin watches connected with a code (0021): { id, name, connected_at }.
+// Watches (Garmin app, Apple Watch page) connected with a code (0021): { id, name, connected_at }.
 let watches = [];
 let asked = false;
 
@@ -85,24 +85,35 @@ export function render() {
 
 const fmtDate = iso => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 
-/** Smart watches: the connected ones, with Disconnect; Add Garmin opens a sheet for the code the watch shows. The weight step above applies to watches too. */
+/** Smart watches: the connected ones, with Disconnect; Add Apple Watch / Add Garmin open a sheet for the code the watch shows. The weight step above applies to watches too. */
 function watchSection() {
   return `<section class="card apps watchset">
       <div class="name">Smart watches</div>
       ${watches.map(w => `<div class="approw"><span>${esc(w.name)}<br><span class="small mute">Connected ${esc(fmtDate(w.connected_at))}</span></span>
         <button class="btn" data-act="disconnectWatch" data-watch="${w.id}">Disconnect</button></div>`).join('')}
-      <button class="btn wide" data-act="garmin">Add Garmin</button>
+      <div class="choice watchadd"><button class="btn" data-act="appleWatch">Add Apple Watch</button><button class="btn" data-act="garmin">Add Garmin</button></div>
     </section>`;
 }
 
-/** Add Garmin: the code the watch shows, then Allow or Deny (like the Share sheet). */
-function garminSheet() {
-  const html = `<p class="small mute">On your watch, open Reps and tap Log in. Type the code it shows:</p>
+// The Apple Watch has no app store app: Reps runs in its web view, opened from a link.
+const WATCH_URL = 'https://welko.github.io/fit/watch.html';
+
+/** Add a watch: how to start on the watch, then the code it shows, then Allow or Deny (like the Share sheet). */
+function pairSheet(kind) {
+  const steps = kind === 'apple'
+    ? `<ol class="small watchsteps">
+        <li><a class="btn" href="sms:&body=${encodeURIComponent(WATCH_URL)}">Send the link in Messages</a>
+          <span class="mute">Send it to yourself.</span></li>
+        <li>On the watch, open that message and tap the link. Tap <b>Connect</b>.</li>
+        <li>Type the code the watch shows:</li>
+      </ol>`
+    : '<p class="small mute">On your watch, open Reps and tap Log in. Type the code it shows:</p>';
+  const html = `${steps}
     <input class="paircode" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000 000" aria-label="Code on the watch" data-paircode>
     <p class="small pairmsg" role="status" data-pairmsg></p>
     <div class="choice"><button class="btn" data-pair="deny">Deny</button><button class="btn ink" data-pair="allow">Allow</button></div>`;
   let busy = false;
-  openSheet('Add a Garmin watch', html, {
+  openSheet(kind === 'apple' ? 'Add an Apple Watch' : 'Add a Garmin watch', html, {
     async onClick(ev, close) {
       const button = ev.target.closest('[data-pair]');
       if (!button || busy) return;
@@ -119,7 +130,7 @@ function garminSheet() {
       try {
         const name = await call(db.rpc('watch_pair_answer', { p_code: code, p_allow: allow }));
         if (!name) {
-          msg.textContent = 'No watch is waiting with this code. Check it, or tap Log in on the watch again.';
+          msg.textContent = 'No watch is waiting with this code. Check it, or start again on the watch.';
           return;
         }
         toast(allow ? `${name} connected. It loads your plans now.` : `${name} was not connected.`);
@@ -222,7 +233,10 @@ export const actions = {
     location.reload();
   },
   garmin() {
-    garminSheet();
+    pairSheet('garmin');
+  },
+  appleWatch() {
+    pairSheet('apple');
   },
   async disconnectWatch(el) {
     await call(db.rpc('disconnect_watch', { p_id: Number(el.dataset.watch) }));

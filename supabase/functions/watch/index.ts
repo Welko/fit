@@ -1,4 +1,4 @@
-// Connects a Garmin watch to a Reps account, without a password on the watch:
+// Connects a watch (Garmin app, or the Apple Watch page) to a Reps account, without a password on the watch:
 //  1. { action: 'start', name }  → { id, code, expires_in }: the watch shows the code.
 //  2. In Reps on the phone (Settings → Smart watches → Add Garmin) the user types the
 //     code and taps Allow or Deny (watch_pair_answer, 0021).
@@ -15,8 +15,15 @@ const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? 'https://tpwvkixdxrsszkrtdn
 const PUBLISHABLE_KEY = Deno.env.get('REPS_PUBLISHABLE_KEY') ?? 'sb_publishable_jeZLYGlAocmvKA7D9awecg_JVJokwF7';
 const NO_SESSION = { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false };
 
+// The Apple Watch page (watch.html) calls this from the browser, so it needs CORS.
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
+};
+
 const reply = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+  new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 
 /** The token's claims (it was just made by Supabase Auth). */
 function claims(token: string): Record<string, unknown> {
@@ -29,6 +36,7 @@ function claims(token: string): Record<string, unknown> {
 }
 
 export async function handle(req: Request): Promise<Response> {
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
   if (req.method !== 'POST') return reply({ error: 'Use POST.' }, 405);
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   if (!serviceKey) return reply({ error: 'The server is not set up for watches.' }, 500);

@@ -26,6 +26,9 @@ import { toast } from '../ui/toast.js';
 //   gone:     ids of rows removed in a batch; such an id is never sent again
 //   version:  counts changes, to know whether a reload from the server may replace the training
 const meta = new WeakMap();
+let source = 'phone'; // written into every batch: which device saved it
+/** The watch page sends its batches as 'apple-watch'. */
+export const setSource = name => { source = name; };
 const pending = new Set(); // trainings with changes or batches the server does not have yet
 let sends = 0; // sends started so far; see sentSince
 const listeners = new Set();
@@ -131,7 +134,7 @@ function queueChanges(training, m) {
   const cur = snapshot(withIds(training, m));
   const changes = diff(m.base, cur);
   if (!changes) return;
-  m.queue.push(toBatch(changes, training.clientId, newId(), Date.now()));
+  m.queue.push(toBatch(changes, training.clientId, newId(), Date.now(), source));
   m.gone = [...new Set([...m.gone, ...changes.deleted.map(d => d.client_id)])];
   m.base = cur;
 }

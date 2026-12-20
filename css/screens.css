@@ -315,4 +315,8 @@ textarea.note { display: block; width: 100%; margin-top: 10px; padding: 8px 10px
 .pairmsg { min-height: 1.5em; margin: 10px 0 0; }
 .sheet .choice { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
 .watchset > .btn.wide { margin-top: 12px; }
+.watchset .watchadd { margin-top: 12px; }
+.watchsteps { margin: 0 0 4px; padding-left: 20px; display: grid; gap: 10px; }
+.watchsteps .btn { display: inline-flex; margin: 4px 0 2px; text-decoration: none; }
+.watchsteps .mute { display: block; }
 .watchset .approw:first-of-type { margin-top: 4px; }

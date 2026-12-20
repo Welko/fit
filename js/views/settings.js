@@ -123,7 +123,7 @@ function pairSheet(kind) {
       if (ev.target.closest('[data-sharelink]')) {
         // The iPhone's share sheet (Messages, Mail, …); else the link is copied.
         if (navigator.share) navigator.share({ url: WATCH_URL }).catch(() => {});
-        else navigator.clipboard?.writeText(WATCH_URL).then(() => toast('Link copied.'), () => {});
+        else navigator.clipboard?.writeText(WATCH_URL).then(() => toast('Link copied.', { ok: true }), () => {});
         return;
       }
       const button = ev.target.closest('[data-pair]');
@@ -144,7 +144,7 @@ function pairSheet(kind) {
           msg.textContent = 'No watch is waiting with this code. Check it, or start again on the watch.';
           return;
         }
-        toast(allow ? `${name} connected. It loads your plans now.` : `${name} was not connected.`);
+        toast(allow ? `${name} connected. It loads your plans now.` : `${name} was not connected.`, { ok: true });
         close();
         if (allow) setTimeout(loadWatches, 4000); // the watch takes its login within a few seconds
       } catch (error) {
@@ -253,7 +253,7 @@ export const actions = {
     await call(db.rpc('disconnect_watch', { p_id: Number(el.dataset.watch) }));
     watches = watches.filter(w => w.id !== Number(el.dataset.watch));
     refresh();
-    toast('Disconnected. What it logged stays.');
+    toast('Disconnected. What it logged stays.', { ok: true });
   },
   async disconnect(el) {
     const { error } = await db.auth.oauth.revokeGrant({ clientId: el.dataset.client });

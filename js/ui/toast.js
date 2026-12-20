@@ -2,9 +2,10 @@ import { esc } from '../dom.js';
 
 let timer;
 
-export function toast(message) {
+/** A message at the top for 5 s: red for a problem, `{ ok: true }` for good news (dark, not red). */
+export function toast(message, { ok = false } = {}) {
   document.querySelector('.toast')?.remove();
-  document.body.insertAdjacentHTML('beforeend', `<div class="toast" role="alert">${esc(message)}</div>`);
+  document.body.insertAdjacentHTML('beforeend', `<div class="toast${ok ? ' ok' : ''}" role="${ok ? 'status' : 'alert'}">${esc(message)}</div>`);
   clearTimeout(timer);
   timer = setTimeout(() => document.querySelector('.toast')?.remove(), 5000);
 }

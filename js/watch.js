@@ -561,5 +561,3 @@ function boot() {
 db.auth.onAuthStateChange((_event, session) => setTimeout(() => onSession(session), 0));
 boot();
 
-// Opens without a connection too (sw.js keeps the files).
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});

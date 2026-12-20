@@ -99,7 +99,7 @@ export const actions = {
     const training = trainingByKey(el.dataset.id);
     const how = await pickShare();
     if (how === 'text') {
-      if (await shareText(trainingText(training)) === 'copied') toast('Copied to the clipboard');
+      if (await shareText(trainingText(training)) === 'copied') toast('Copied to the clipboard', { ok: true });
     } else if (how === 'image') {
       const name = `Training ${shareDate(training.start).replace(/[^\w ]+/g, '')}.png`;
       await shareFile(new File([await viewImage(`${topBar(esc(shareDate(training.start)))}${content(training)}`)], name, { type: 'image/png' }));

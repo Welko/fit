@@ -114,6 +114,13 @@
         show('Could not start: ' + (e.message || (e.target && (e.target.src || e.target.href)) || 'error') + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : ''));
       }, true);
       window.addEventListener('unhandledrejection', function (e) { show('Could not start: ' + (e.reason && e.reason.message || e.reason)); });
+      // No service worker on the watch: one put there by an earlier version could
+      // hold up loading the app's files. (The phone app installs its own again.)
+      if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+        navigator.serviceWorker.getRegistrations().then(function (list) {
+          list.forEach(function (r) { r.unregister(); });
+        }, function () {});
+      }
       // Where start-up is, shown under "Loading…" (js/watch.js calls it).
       window.__stage = function (text) {
         var el = document.getElementById('stage');
@@ -122,7 +129,7 @@
       setTimeout(function () {
         if (window.__watchStarted === 'ok') return;
         var stage = document.getElementById('stage');
-        show('Still loading after 15 s at "' + (stage ? stage.textContent : '?') + '". Library: ' + (window.supabase ? 'yes' : 'no') + ', settings: ' + (window.REPS_CONFIG ? 'yes' : 'no') + ', app: no');
+        show('Still loading after 15 s, at: ' + (stage ? stage.textContent : '?') + '. Library ' + (window.supabase ? 'loaded' : 'missing') + ', settings ' + (window.REPS_CONFIG ? 'loaded' : 'missing') + ', app not started. Close the page and open it again.');
       }, 15000);
     })();
   </script>
@@ -131,7 +138,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
   <script>__stage('settings');</script>
   <script src="config.js"></script>
-  <script>__stage('app code');</script>
+  <script>__stage('app files');</script>
   <script type="module" src="js/watch.js"></script>
 </body>
 </html>

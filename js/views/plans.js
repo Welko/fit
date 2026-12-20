@@ -51,6 +51,6 @@ export async function change(el) {
     return toast(problem);
   }
   const plan = savePlan(draft);
-  toast(`Imported “${plan.name}”`);
+  toast(`Imported “${plan.name}”`, { ok: true });
   go(`#/plans/${plan.id}`);
 }

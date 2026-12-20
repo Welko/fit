@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <!-- Apple Watch: show this page as designed, not in its reader-style layout. -->
   <meta name="disable-adaptations" content="watch">
   <meta name="theme-color" content="#000000">
@@ -21,7 +21,14 @@
     * { box-sizing: border-box; }
     /* One screen, no scrolling, any size: everything scales with the screen
        (the smaller of its width and height), from a small watch to a phone. */
-    html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); }
+    html, body { margin: 0; background: var(--bg); color: var(--text); }
+    /* manipulation: taps stay taps (no double-tap zoom) */
+    html { touch-action: manipulation; overflow-x: hidden; }
+    *, *::before, *::after { touch-action: manipulation; }
+    /* Full screen height (vh), which can be taller than what is visible under
+       the watch's address bar: the page then scrolls just enough to push the
+       bar off the top (done on load, below). */
+    body { height: 100vh; overflow: hidden; }
     body {
       font-weight: 600; line-height: 1.15; font-family: -apple-system, system-ui, sans-serif;
       font-size: 6.4vw; font-size: min(6.4vw, 5.2vh);
@@ -274,6 +281,21 @@
     kgEl.addEventListener('change', typed);
 
     document.getElementById('reload').addEventListener('click', function () { location.reload(); });
+
+    // Push the browser's address bar off the top: scroll down by whatever the
+    // page is taller than the visible area (nothing happens if they match).
+    function hideBar() { window.scrollTo(0, document.documentElement.scrollHeight); }
+    window.addEventListener('load', function () { setTimeout(hideBar, 50); setTimeout(hideBar, 600); });
+
+    // Double tap: stop zooming where the browser ignores the settings above.
+    var lastTouch = 0;
+    document.addEventListener('touchend', function (e) {
+      var now = Date.now();
+      if (now - lastTouch < 350 && e.target.tagName !== 'INPUT') { e.preventDefault(); if (e.target.click) e.target.click(); }
+      lastTouch = now;
+    }, { passive: false });
+    document.addEventListener('dblclick', function (e) { e.preventDefault(); }, { passive: false });
+    document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, { passive: false });
 
     score();
   })();

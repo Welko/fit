@@ -580,11 +580,23 @@ onRemote(kind => {
   else render();
 });
 
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden || !state.user) return;
-  poll().catch(() => {});
+// Back on screen (wrist raised, page reopened or resized): the watch can leave
+// the page anywhere in the tall area the Crown scrolls, where the screen may
+// not be drawn (black until the Crown or a swipe moved it). Put it back in the
+// middle and draw again, now and once more after the browser settles.
+function wake() {
+  toMiddle();
   render();
+  setTimeout(() => { toMiddle(); render(); }, 300);
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  wake();
+  if (state.user) poll().catch(() => {});
 });
+addEventListener('pageshow', wake);
+addEventListener('focus', wake);
+addEventListener('resize', () => { toMiddle(); render(); });
 
 function boot() {
   view.screen = 'loading';

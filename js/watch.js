@@ -492,9 +492,16 @@ async function load(user) {
   view.message = '';
   render();
   const fromWatch = await openLocal().catch(() => false);
+  // The quick checks start now, not after the full reload below: over the
+  // watch's connection that can take long, and the copy from last time may be
+  // out of date (e.g. the training was finished on the phone meanwhile).
+  if (hasWebSocket) listen(user.id); // (the Apple Watch has none: the checks do it)
+  clearInterval(pollTimer);
+  pollTimer = setInterval(() => { if (!document.hidden) poll().catch(() => {}); }, POLL_MS);
   if (fromWatch) {
     view.screen = training() ? 'training' : 'plans';
     render();
+    poll().catch(() => {});
   }
   try {
     await refreshFromServer();
@@ -509,9 +516,6 @@ async function load(user) {
   }
   if (view.screen === 'loading') view.screen = training() ? 'training' : 'plans';
   render();
-  if (hasWebSocket) listen(user.id); // (the Apple Watch has none: the checks below do it)
-  clearInterval(pollTimer);
-  pollTimer = setInterval(() => { if (!document.hidden) poll(); }, POLL_MS);
 }
 
 /**

@@ -746,6 +746,24 @@ test('watch: works in a browser without WebSockets (the Apple Watch)', async h =
   assert.deepEqual(h.fake.trainings().at(-1).training_items[0].sets.map(s => s.value), [8]);
 });
 
+test('watch: opening with an old copy of a training finished meanwhile on the phone', async h => {
+  await openWatch(h);
+  await h.page.waitForSelector('#ui [data-do="pick"]');
+  await watchTap(h, '[data-do="pick"][data-id="1"]');
+  await watchTap(h, '[data-do="start"]');
+  await watchTap(h, '[data-do="log"]');
+  await watchTap(h, '[data-do="saveLog"]');
+  await h.synced();
+  await h.page.waitForTimeout(500);
+  // Finished on the phone while the watch page was closed
+  const cid = h.fake.trainings().at(-1).client_id;
+  h.fake.sync({ v: 1, batch_id: '44444444-4444-4444-8444-444444444444', source: 'phone', training: { client_id: cid, at: new Date().toISOString(), set: { ended_at: new Date().toISOString() } }, items: [], sets: [], deleted: [] });
+  // A slow connection: the full reload of all trainings does not come back
+  await h.context.route(url => url.pathname.endsWith('/rest/v1/trainings') && url.search.includes('order=started_at'), () => new Promise(() => {}));
+  await h.page.reload();
+  await h.page.waitForSelector('#ui [data-do="pick"]', { timeout: 8000 }); // back to the plans quickly anyway
+});
+
 test('watch: connecting with a code', async h => {
   let polls = 0;
   await h.context.route(/functions\/v1\/watch/, async route => {

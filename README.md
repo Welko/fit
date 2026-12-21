@@ -112,7 +112,7 @@ psql -d reps_test -v ON_ERROR_STOP=1 -f supabase/tests/local_stub.sql \
   -f supabase/migrations/0011_plan_sets_range.sql -f supabase/migrations/0012_set_rest.sql -f supabase/migrations/0013_anyone_adds_exercises.sql -f supabase/migrations/0014_break_rows.sql -f supabase/migrations/0015_drop_rest_seconds.sql \
   -f supabase/migrations/0016_private_creator.sql -f supabase/migrations/0017_ai_app_limits.sql \
   -f supabase/migrations/0018_admin.sql -f supabase/migrations/0019_row_sync.sql -f supabase/migrations/0020_plan_client_id.sql \
-  -f supabase/migrations/0021_watch.sql \
+  -f supabase/migrations/0021_watch.sql -f supabase/migrations/0022_counts_previous_week.sql \
   -f supabase/tests/rls_test.sql
 ```
 

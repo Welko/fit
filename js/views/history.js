@@ -3,7 +3,8 @@ import { icon } from '../icons.js';
 import { fmtDay, plural } from '../format.js';
 import { addDays, isoWeek, monthKey, monthStart, sameDay, startOfWeek, weekDays, weekdayLetter } from '../dates.js';
 import { keyOf, state } from '../data/state.js';
-import { setsByCategory, total } from '../stats.js';
+import { goalTrainings, setsByCategory, total } from '../stats.js';
+import { showTip } from '../ui/tip.js';
 import { colorVar, goalRings, legend, topBar } from '../ui/parts.js';
 import { go, refresh } from '../router.js';
 import { issueLines, unresolved } from '../data/issues.js';
@@ -32,7 +33,7 @@ function dayRows(day, trainings, max) {
   return trainings.map((training, i) => `<a class="hday"${i ? '' : mark} href="#/trainings/${keyOf(training)}" aria-label="${fmtDay(training.start)}">
       <span class="hl${today}">${i ? '' : letter}</span><span class="hd">${i ? '' : date}</span>
       ${boxes(setsByCategory([training]), max)}
-      ${training.end === null ? '<span class="pulse"></span>' : ''}
+      ${training.end === null ? '<span class="pulse"></span>' : training.prevWeek ? `<span class="pwk" role="button" data-act="prevWeekHelp" aria-label="Counts towards the week before">${icon('up', 18)}</span>` : ''}
     </a>`).join('');
 }
 
@@ -59,12 +60,12 @@ export function render(param) {
   for (let monday = startOfWeek(first); monthIndex(monday) <= monthIndex(first) && monday <= now; monday = addDays(monday, 7)) {
     const days = weekDays(monday).filter(day => day <= now);
     const trainings = days.map(day => state.trainings.filter(t => sameDay(t.start, day)).reverse());
-    weeks.push({ number: isoWeek(monday), days, trainings }); // oldest week first, like the days
+    weeks.push({ monday, number: isoWeek(monday), days, trainings }); // oldest week first, like the days
   }
   const max = Math.max(MIN_SCALE, ...weeks.flatMap(w => w.trainings.flat()).map(t => total(setsByCategory([t]))));
 
   const sections = weeks.map(week => `<section class="wkg">
-      <div class="wkt"><h2>Week ${week.number}</h2>${goalRings(week.trainings.flat())}</div>
+      <div class="wkt"><h2>Week ${week.number}</h2>${goalRings(goalTrainings(week.monday))}</div>
       <div class="wkbody">${week.days.map((day, i) => dayRows(day, week.trainings[i], max)).join('')}</div>
     </section>`);
   const title = first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
@@ -99,6 +100,11 @@ function issueWarning() {
 }
 
 export const actions = {
+  /** The ↑ on a training's row: what it means (the row itself still opens the training). */
+  prevWeekHelp(el, ev) {
+    ev.preventDefault();
+    showTip(el, `The icon ${icon('up', 16)} means that this training counts towards the previous week's goals.`);
+  },
   issues() {
     openIssues({ all: false, onClose: () => refresh() });
   },

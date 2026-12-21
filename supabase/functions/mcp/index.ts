@@ -411,7 +411,7 @@ export function buildServer(db: SupabaseClient) {
 
   server.registerTool('weekly_progress', {
     title: 'Weekly progress',
-    description: 'Sets done per category in one week (Monday to Sunday) against the user\'s weekly goals, and the trainings of that week.',
+    description: 'Sets done per category in one week (Monday to Sunday) against the user\'s weekly goals, and the number of trainings counted. A training marked as counting towards the week before counts there instead.',
     inputSchema: {
       week_of: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Any day of the week (YYYY-MM-DD). Default: this week.'),
       time_zone: timeZoneArg,
@@ -423,12 +423,15 @@ export function buildServer(db: SupabaseClient) {
     const [cat, goals, rows] = await Promise.all([
       catalog(db),
       db.from('weekly_goals').select('category_id, sets').then(must) as Promise<Row[]>,
-      db.from('trainings').select(`id, started_at, training_items(kind, exercise_id, sets(${SET_COLUMNS}))`).eq('archived', false)
+      // this week and the next: a training can count towards the week before it (0022)
+      db.from('trainings').select(`id, started_at, counts_previous_week, training_items(kind, exercise_id, sets(${SET_COLUMNS}))`).eq('archived', false)
         .gte('started_at', zonedMidnight(monday, time_zone).toISOString())
-        .lt('started_at', zonedMidnight(addDays(monday, 7), time_zone).toISOString()).then(must) as Promise<Row[]>,
+        .lt('started_at', zonedMidnight(addDays(monday, 14), time_zone).toISOString()).then(must) as Promise<Row[]>,
     ]);
+    const nextMonday = zonedMidnight(addDays(monday, 7), time_zone).getTime();
+    const counted = rows.filter(t => (new Date(t.started_at).getTime() < nextMonday) !== Boolean(t.counts_previous_week));
     const done = new Map<number, number>();
-    for (const item of rows.flatMap(t => t.training_items ?? [])) {
+    for (const item of counted.flatMap(t => t.training_items ?? [])) {
       if (item.kind !== 'exercise') continue;
       const categoryId = cat.exercise.get(item.exercise_id)?.category_id;
       const sets = [...item.sets].sort((a: Row, b: Row) => a.position - b.position);
@@ -437,7 +440,7 @@ export function buildServer(db: SupabaseClient) {
     const goal = new Map(goals.map(g => [g.category_id, g.sets]));
     return {
       week: { from: monday, to: addDays(monday, 6) },
-      trainings: rows.length,
+      trainings: counted.length,
       categories: cat.categories
         .filter(c => goal.has(c.id) || done.get(c.id))
         .map(c => ({ category: c.name, sets: done.get(c.id) ?? 0, goal: goal.get(c.id) ?? null })),

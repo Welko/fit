@@ -47,6 +47,12 @@ export function startTraining() {
 }
 
 export const saveTrainingNote = training => changed(training);
+
+/** A finished training's sets count towards the goals of the week before (or not). */
+export function setPrevWeek(training, on) {
+  training.prevWeek = on;
+  changed(training);
+}
 export const saveStart = training => changed(training);
 /** The end time of a finished training, edited later. */
 export const saveEnd = training => changed(training);

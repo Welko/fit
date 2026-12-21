@@ -7,7 +7,7 @@ import { syncLabel } from '../data/sync.js';
 import {
   addExercise, addSet, archiveTraining, dropEmptyExercises, loggedSets, endBreaks, finishTraining, isRunningBreak, isRunningExercise, setNumbers,
   lastEndedBreak, resumeBreak, takeBreakAsRest, cycleRow, addBreakAt,
-  removeItem, removeSet, saveEnd, saveItem, saveSet, saveStart, saveTrainingNote, setTrainingPlan, startBreak,
+  removeItem, removeSet, saveEnd, saveItem, saveSet, saveStart, saveTrainingNote, setPrevWeek, setTrainingPlan, startBreak,
 } from '../data/trainings.js';
 import { previousSets } from '../stats.js';
 import { categoryChip, planThumb, thumb, timer, topBar } from '../ui/parts.js';
@@ -16,6 +16,7 @@ import { pickExercise, pickSwap } from '../ui/exercise-grid.js';
 import { toast } from '../ui/toast.js';
 import { backTo, go, refresh } from '../router.js';
 import { zeroClears } from '../steps.js';
+import { addDays, isoWeek, startOfWeek } from '../dates.js';
 
 // Every exercise shows its sets plus one empty row. Typing into the empty
 // row turns it into a set and adds a new empty row below. Tapping a set's
@@ -208,6 +209,7 @@ export function render(param) {
   const { text, cls } = syncLabel(training);
   const sync = `<span class="sync ${cls}" data-sync="${training.clientId}">${text}</span>`;
   return `${live ? topBar('Training', null, sync) : topBar(`Edit · ${fmtDay(training.start)}`, backTo(`#/trainings/${keyOf(training)}`), sync)}
+    ${live ? '' : prevWeekBox(training)}
     <div class="clock">
       ${live ? `<span class="num">${timer(training.start)}</span>` : ''}
       <div class="times">
@@ -219,6 +221,13 @@ export function render(param) {
     ${items.join('') || '<div class="card empty">Add your first exercise to get going.</div>'}
     ${upNext(training)}
     ${dock}`;
+}
+
+/** A finished training: its sets can count towards the goals of the week before. */
+function prevWeekBox(training) {
+  const week = isoWeek(addDays(startOfWeek(new Date(training.start)), -7));
+  return `<label class="pwbox"><input type="checkbox" data-field="prevWeek"${training.prevWeek ? ' checked' : ''}>
+      <span>Counts for last week<small>Its sets count towards the goals of week ${week}</small></span></label>`;
 }
 
 /** A plan name too long for its button fades out at the end. */
@@ -355,6 +364,7 @@ export function input(el) {
 export function change(el) {
   const training = shown();
   const field = el.dataset.field;
+  if (field === 'prevWeek') return setPrevWeek(training, el.checked);
 
   if (field === 'start' && el.value) {
     const start = withTime(training.start, el.value);

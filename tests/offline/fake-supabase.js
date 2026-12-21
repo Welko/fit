@@ -238,7 +238,7 @@ class FakeSupabase {
     for (const ch of doc.items) if (ch.set?.exercise_id != null) this.mustExist('exercise', ch.set.exercise_id);
     if (doc.training.set?.plan_id != null) this.mustExist('plan', doc.training.set.plan_id);
     if (!t) {
-      t = { id: db.ids.training++, client_id: cid, revision: 0, archived: false, started_at: null, ended_at: null, note: null, plan_id: null, items: new Map() };
+      t = { id: db.ids.training++, client_id: cid, revision: 0, archived: false, started_at: null, ended_at: null, note: null, plan_id: null, counts_previous_week: false, items: new Map() };
       db.trainings.set(cid, t);
     }
     Object.assign(t, doc.training.set ?? {});

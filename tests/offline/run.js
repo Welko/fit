@@ -97,6 +97,41 @@ test('a training with a connection', async h => {
   assert.equal(serverSets(t[0]).length, 4);
 });
 
+test('a finished training counts towards the week before', async h => {
+  await h.open();
+  await startTraining(h);
+  await followPlan(h, 1);
+  await planAdd(h);
+  await logSet(h, 0, 0, 8, 40);
+  await finish(h);
+  await h.synced();
+  const t0 = h.fake.trainings()[0];
+  assert.equal(Boolean(t0.counts_previous_week), false);
+  // The edit screen of the finished training: tick the box.
+  await h.page.goto(h.url + `#/training/${t0.id}`);
+  await h.page.waitForSelector('input[data-field="prevWeek"]');
+  await h.tap('input[data-field="prevWeek"]');
+  await h.synced();
+  assert.equal(h.fake.trainings()[0].counts_previous_week, true, 'saved on the server');
+  // Home: the ↑ on its row, and tapping it shows what it means (without opening the training).
+  await h.page.goto(h.url + '#/');
+  await h.page.waitForSelector('.pwk');
+  await h.tap('.pwk');
+  await h.page.waitForSelector('.tip');
+  assert.match(await h.page.textContent('.tip'), /previous week/);
+  assert.equal(new URL(h.page.url()).hash, '#/', 'still on Home');
+  await h.tap('.tip');
+  assert.equal(await h.page.$('.tip'), null, 'tapping the bubble closes it');
+  // Its sets count in the week before: this week's rings do not have them.
+  const counted = await h.page.evaluate(async () => {
+    const { goalTrainings } = await import('./js/stats.js');
+    const { startOfWeek, addDays } = await import('./js/dates.js');
+    const monday = startOfWeek(new Date());
+    return [goalTrainings(monday).length, goalTrainings(addDays(monday, -7)).length];
+  });
+  assert.deepEqual(counted, [0, 1]);
+});
+
 test('emptying a set, then tapping the next field: typing goes into that field', async h => {
   await h.open();
   await startTraining(h);

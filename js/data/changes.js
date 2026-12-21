@@ -10,7 +10,7 @@ const iso = ms => (ms === null || ms === undefined ? null : new Date(ms).toISOSt
 /** Kilograms with at most 2 decimals, as the database keeps them (no float noise like 61.250000001). */
 export const roundKg = kg => (kg === null || kg === undefined ? null : Math.round(kg * 100) / 100);
 
-const TRAINING_FIELDS = ['started_at', 'ended_at', 'note', 'plan_id', 'archived'];
+const TRAINING_FIELDS = ['started_at', 'ended_at', 'note', 'plan_id', 'archived', 'counts_previous_week'];
 const ITEM_FIELDS = ['position', 'kind', 'exercise_id', 'break_seconds', 'break_started_at', 'started_at', 'ended_at', 'note'];
 const SET_FIELDS = ['position', 'value', 'weight_kg', 'continues', 'is_break'];
 
@@ -65,6 +65,7 @@ export function snapshot(t) {
       note: t.note?.trim() || null,
       plan_id: t.planId ?? null,
       archived: Boolean(t.archived),
+      counts_previous_week: Boolean(t.prevWeek),
     },
     items,
     sets,

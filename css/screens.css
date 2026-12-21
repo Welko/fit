@@ -32,6 +32,8 @@
 .hday { display: flex; align-items: center; gap: 12px; width: 100%; height: 40px; }
 a.hday { position: relative; padding-right: 30px; border-radius: 10px; } /* room for the live dot on every row, so all bars share one scale */
 .hday .pulse { position: absolute; top: 50%; right: 8px; margin-top: -5px; }
+/* A training counting towards the week before: an ↑ where the live dot goes; tap it for what it means (ui/tip.js) */
+.hday .pwk { position: absolute; top: 50%; right: 0; display: grid; place-items: center; width: 30px; height: 30px; margin-top: -15px; color: var(--mute); cursor: pointer; }
 a.hday:hover { background: var(--field); }
 .hl { flex: none; width: 14px; color: var(--mute); font-size: 14px; font-weight: 600; text-align: center; }
 .hl.today { color: var(--ink); }
@@ -323,3 +325,8 @@ textarea.note { display: block; width: 100%; margin-top: 10px; padding: 8px 10px
 .watchsteps .linkrow { display: flex; gap: 8px; margin-top: 6px; }
 .watchsteps .watchlink { flex: 1; min-width: 0; padding: 10px; border: 0; border-radius: 12px; background: var(--field); color: var(--ink); font: inherit; }
 .watchset .approw:first-of-type { margin-top: 4px; }
+
+/* Edit screen of a finished training: count it towards the week before */
+.pwbox { display: flex; align-items: center; gap: 12px; margin: 4px 0 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); font-size: 16px; cursor: pointer; }
+.pwbox input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--ink); }
+.pwbox small { display: block; color: var(--mute); font-size: 13px; }

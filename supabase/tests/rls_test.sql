@@ -396,6 +396,11 @@ select pg_temp.eq($q$select count(*) from public.sync_issues where doc->>'kind' 
 select pg_temp.sync(format($j${"v": 1, "batch_id": "%s", "training": {"client_id": "22222222-0000-0000-0000-000000000001",
   "set": {"ended_at": "%s"}, "was": {"ended_at": null}}}$j$, gen_random_uuid(), now() - interval '5 minutes'));
 select pg_temp.eq($q$select count(*) from public.trainings where client_id = '22222222-0000-0000-0000-000000000001' and note = 'sync' and ended_at is not null$q$, 1);
+-- Counting towards the week before (0022): false until set, then saved like any field.
+select pg_temp.eq($q$select count(*) from public.trainings where client_id = '22222222-0000-0000-0000-000000000001' and not counts_previous_week$q$, 1);
+select pg_temp.eq(format($q$select (pg_temp.sync(%L)->>'status' = 'saved')::int$q$, format($j${"v": 1, "batch_id": "%s", "training": {"client_id": "22222222-0000-0000-0000-000000000001",
+  "set": {"counts_previous_week": true}, "was": {"counts_previous_week": false}}}$j$, gen_random_uuid())), 1);
+select pg_temp.eq($q$select count(*) from public.trainings where client_id = '22222222-0000-0000-0000-000000000001' and counts_previous_week$q$, 1);
 -- A removed set stays removed; a later change for it becomes an issue.
 select pg_temp.sync(format($j${"v": 1, "batch_id": "%s", "training": {"client_id": "22222222-0000-0000-0000-000000000001"},
   "deleted": [{"client_id": "22222222-0000-0000-0000-0000000000b2", "was": {"value": 9}}]}$j$, gen_random_uuid()));

@@ -5,7 +5,7 @@ import { fmtSeconds, initials, parseDuration, parseNumber } from '../format.js';
 import { state, exerciseById, planById } from '../data/state.js';
 import { deletePlan, planProblem, planToJson, savePlan, setsPerGroup } from '../data/plans.js';
 import { categoryChip, colorVar, legend, planThumb, thumb, topBar } from '../ui/parts.js';
-import { setsByCategory } from '../stats.js';
+import { goalTrainings, setsByCategory } from '../stats.js';
 import { startOfWeek } from '../dates.js';
 import { pickExercise, pickSwap } from '../ui/exercise-grid.js';
 import { confirmDialog, openSheet } from '../ui/dialog.js';
@@ -131,8 +131,8 @@ function goalRing(c, done, plan) {
 
 /** The rings: sets done this week and what the plan adds (the lower number of a range). */
 function goalRingsFor() {
-  const monday = startOfWeek(new Date()).getTime();
-  const done = setsByCategory(state.trainings.filter(t => !t.archived && t.start >= monday));
+  // what counts towards this week's goals (a training can count towards the week before)
+  const done = setsByCategory(goalTrainings(startOfWeek(new Date())));
   const plan = setsPerGroup(draft);
   const rings = state.categories.filter(c => state.goals[c.id]).map(c => goalRing(c, done[c.id] ?? 0, plan[c.id]?.[0] ?? 0));
   return `<div class="pgoals">${rings.join('')}</div>`;

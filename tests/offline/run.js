@@ -600,6 +600,56 @@ test('leaving an exercise with unsaved changes asks first', async h => {
   assert.ok(!h.fake.db.exercises.some(e => e.name === 'Farmer walk'));
 });
 
+test('a break before going back to an earlier exercise becomes rest in that exercise', async h => {
+  await h.open();
+  await startTraining(h);
+  await followPlan(h, 1);
+  await planAdd(h); // Bench press
+  await logSet(h, 0, 0, 8, 40);
+  await planAdd(h); // Row
+  await logSet(h, 1, 0, 10, 30);
+  await h.page.locator(':focus').blur().catch(() => {});
+  await h.tap('[data-act="takeBreak"]');
+  await h.page.waitForTimeout(1100);
+  await h.tap('[data-act="endBreak"]');
+  // Back to Bench press: the break is the rest before its set 2 (which then moves down a row)
+  await h.type(set(0, 1, 'value'), '8');
+  await h.type(set(0, 2, 'weight'), '40');
+  await h.page.locator(':focus').blur().catch(() => {});
+  await h.synced();
+  let t = h.fake.trainings()[0];
+  const kinds = t.training_items.sort((a, b) => a.position - b.position).map(i => i.kind);
+  assert.deepEqual(kinds, ['exercise', 'exercise'], 'no break card left');
+  const bench = t.training_items.find(i => i.exercise_id === 1).sets.sort((a, b) => a.position - b.position);
+  assert.deepEqual(bench.map(s => s.is_break), [false, true, false], 'set, rest, set');
+  assert.ok(bench[1].value >= 1, 'the rest has the break\'s length');
+  // Emptying that set again (reps and kg) puts the break back at the end
+  await h.type(set(0, 2, 'weight'), '');
+  await h.type(set(0, 2, 'value'), '');
+  await h.page.locator(':focus').blur().catch(() => {});
+  await h.synced();
+  t = h.fake.trainings()[0];
+  assert.deepEqual(t.training_items.sort((a, b) => a.position - b.position).map(i => i.kind), ['exercise', 'exercise', 'break']);
+  assert.deepEqual(t.training_items.find(i => i.exercise_id === 1).sets.map(s => s.is_break), [false]);
+});
+
+test('a break before a new exercise stays a break card', async h => {
+  await h.open();
+  await startTraining(h);
+  await followPlan(h, 1);
+  await planAdd(h);
+  await logSet(h, 0, 0, 8, 40);
+  await h.page.locator(':focus').blur().catch(() => {});
+  await h.tap('[data-act="takeBreak"]');
+  await h.tap('[data-act="endBreak"]');
+  await planAdd(h); // a new exercise after the break
+  await logSet(h, 2, 0, 10, 30);
+  await h.page.locator(':focus').blur().catch(() => {});
+  await h.synced();
+  const t = h.fake.trainings()[0];
+  assert.deepEqual(t.training_items.sort((a, b) => a.position - b.position).map(i => i.kind), ['exercise', 'break', 'exercise']);
+});
+
 test('a plan exercise can be changed from its picture', async h => {
   await h.page.goto(`${h.url}#/plans/1`);
   await h.tap('.pitem [data-act="swap"][data-k="0"]');
@@ -762,6 +812,33 @@ test('watch: opening with an old copy of a training finished meanwhile on the ph
   await h.context.route(url => url.pathname.endsWith('/rest/v1/trainings') && url.search.includes('order=started_at'), () => new Promise(() => {}));
   await h.page.reload();
   await h.page.waitForSelector('#ui [data-do="pick"]', { timeout: 8000 }); // back to the plans quickly anyway
+});
+
+test('watch: chin-ups, lateral raise, break, chin-ups again: the break is rest between the chin-ups', async h => {
+  await openWatch(h);
+  await h.page.waitForSelector('#ui [data-do="pick"]');
+  await watchTap(h, '[data-do="pick"][data-id="1"]');
+  await watchTap(h, '[data-do="start"]');
+  await watchTap(h, '[data-do="log"]');
+  await watchTap(h, '[data-do="saveLog"]'); // Bench press, set 1
+  await h.page.mouse.move(100, 40);
+  await h.page.mouse.wheel(0, 40); // next: Row
+  await h.until(() => document.querySelector('#ui').textContent.includes('Row'), { label: 'Row' });
+  await watchTap(h, '[data-do="log"]');
+  await watchTap(h, '[data-do="saveLog"]'); // Row, set 1
+  await watchTap(h, '[data-do="break"]');
+  await h.page.waitForTimeout(1100);
+  await watchTap(h, '[data-do="endBreak"]');
+  await h.page.waitForTimeout(400);
+  await h.page.mouse.wheel(0, -40); // back to Bench press
+  await h.until(() => document.querySelector('#ui').textContent.includes('Bench press'), { label: 'Bench press' });
+  await watchTap(h, '[data-do="log"]');
+  await watchTap(h, '[data-do="saveLog"]'); // Bench press, set 2
+  await h.synced();
+  const t = h.fake.trainings().at(-1);
+  assert.deepEqual(t.training_items.sort((a, b) => a.position - b.position).map(i => i.kind), ['exercise', 'exercise']);
+  const bench = t.training_items.find(i => i.exercise_id === 1).sets.sort((a, b) => a.position - b.position);
+  assert.deepEqual(bench.map(s => s.is_break), [false, true, false]);
 });
 
 test('watch: connecting with a code', async h => {

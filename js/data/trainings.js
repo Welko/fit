@@ -152,20 +152,27 @@ export function resumeBreak(training) {
 }
 
 /**
- * A new set typed into the exercise just before the training's last break
- * takes that break with it: the break becomes a row in between the sets.
- * Returns true if it did.
+ * A break is the rest before the next set. While the training's last item is
+ * a break (running or ended: no set was logged since), a new set in an
+ * exercise already in the training takes that break with it: the break
+ * becomes a rest row right before the set. That is also so when the set goes
+ * to an earlier exercise (chin-ups, lateral raise, break, chin-ups again: the
+ * rest sits between the chin-ups). A new exercise keeps the break as a card
+ * before it (addExercise). Needs another set in that exercise already, and no
+ * note on the break. Returns true if it did.
  */
 export function takeBreakAsRest(training, item, set) {
-  const k = training.items.indexOf(item);
-  const brk = training.items[k + 1];
-  if (brk?.kind !== 'break' || k + 2 !== training.items.length || brk.note || !loggedSets(item).some(s => s !== set)) return false;
+  const brk = training.items.at(-1);
+  if (brk?.kind !== 'break' || brk.note || !training.items.includes(item) || !loggedSets(item).some(s => s !== set)) return false;
   const seconds = isRunningBreak(brk) ? Math.round((Date.now() - brk.breakStartedAt) / 1000) : brk.breakSeconds;
   const row = { id: null, clientId: newId(), position: 0, value: seconds, weight: null, continues: false, isBreak: true };
   item.sets.splice(item.sets.indexOf(set), 0, row);
-  Object.assign(set, { fromBreak: brk, breakRow: row }); // put back if this new set is emptied again
-  training.items.splice(k + 1, 1);
-  if (training.end === null) item.end = null; // the exercise goes on
+  training.items.pop();
+  const reopened = training.end === null && training.items.at(-1) === item && item.end !== null;
+  if (reopened) item.end = null; // the exercise right before the break goes on
+  // put back if this new set is emptied again (removeSet)
+  // (by id: the training is copied when saved on the phone and opened again)
+  Object.assign(set, { fromBreak: brk, breakRow: row.clientId, breakAfter: training.items.at(-1)?.clientId ?? null, reopened });
   changed(training);
   return true;
 }
@@ -215,7 +222,7 @@ export function saveSet(item) {
 
 /**
  * Returns true if the set had just taken a break, which is put back at the end
- * of the training. The set remembers that break only in memory; after the app
+ * of the training (if nothing was added after it meanwhile). The set remembers that break only in memory; after the app
  * was opened again (or the training reloaded), a training in progress whose
  * last exercise now ends with a break row gets that row back as its break,
  * running on from its length (see takeBreakAsRest).
@@ -226,11 +233,12 @@ export function removeSet(item, set) {
   const training = trainingOf(item);
   const isLastItem = training?.items.at(-1) === item;
   let restore = false;
-  if (set.fromBreak && isLastItem) {
+  if (set.fromBreak && (training?.items.at(-1)?.clientId ?? null) === set.breakAfter) {
+    // Nothing was added after it: the break goes back to the end of the training.
     restore = true;
-    item.sets = item.sets.filter(s => s !== set.breakRow);
+    item.sets = item.sets.filter(s => s.clientId !== (set.breakRow?.clientId ?? set.breakRow));
     training.items.push(set.fromBreak);
-    if (training.end === null) item.end = set.fromBreak.breakStartedAt ?? item.end;
+    if (set.reopened && training.end === null) item.end = set.fromBreak.breakStartedAt ?? item.end;
   } else if (isLastItem && wasLast && !set.isBreak && training.end === null && item.sets.at(-1)?.isBreak && item.sets.length > 1) {
     restore = true;
     const row = item.sets.pop();

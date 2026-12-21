@@ -20,6 +20,26 @@ import './ui/viewer.js';
 import './ui/dial.js';
 
 const app = document.getElementById('app');
+
+// A stylesheet that did not arrive (a download that failed on a weak
+// connection, with no copy on the phone yet) would leave screens half styled
+// (huge photos, no pulsing dot) until the app is opened again. Each sheet sets
+// --loaded-<name>; a missing one is fetched again, a few times.
+function checkStyles(tries = 0) {
+  const css = getComputedStyle(document.documentElement);
+  for (const link of document.querySelectorAll('link[rel="stylesheet"][href^="css/"]')) {
+    const name = link.getAttribute('href').replace(/^css\/|\.css(\?.*)?$/g, '');
+    if (css.getPropertyValue(`--loaded-${name}`).trim()) continue;
+    log('load', `stylesheet ${name} missing, fetching it again (${tries + 1})`);
+    const again = link.cloneNode();
+    again.href = `css/${name}.css?r=${Date.now()}`;
+    again.addEventListener('load', () => link.remove(), { once: true });
+    link.after(again);
+  }
+  if (tries < 3) setTimeout(() => checkStyles(tries + 1), 3000 * (tries + 1));
+}
+if (document.readyState === 'complete') checkStyles();
+else addEventListener('load', () => checkStyles(), { once: true });
 const RELOAD_AFTER_MS = 60_000;
 let started = false;
 

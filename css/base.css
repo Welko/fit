@@ -1,4 +1,6 @@
 /* Tokens, layout, buttons and form fields. */
+/* (--loaded-*: main.js checks each stylesheet arrived, and fetches a missing one again) */
+:root { --loaded-base: 1; }
 :root {
   color-scheme: light dark;
   --bg: light-dark(#f4f4f1, #111213);

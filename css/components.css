@@ -1,4 +1,5 @@
 /* Pieces shared by several screens. Category colours arrive as --c. */
+:root { --loaded-components: 1; } /* see main.js */
 
 .dot { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
 

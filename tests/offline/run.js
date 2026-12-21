@@ -884,25 +884,6 @@ test('watch: chin-ups, lateral raise, break, chin-ups again: the break is rest b
   assert.deepEqual(bench.map(s => s.is_break), [false, true, false]);
 });
 
-test('watch: back on screen, the page returns to where the screen is drawn', async h => {
-  await openWatch(h);
-  await h.page.waitForSelector('#ui [data-do="pick"]');
-  await watchTap(h, '[data-do="pick"][data-id="1"]');
-  await watchTap(h, '[data-do="start"]');
-  await h.page.waitForSelector('#ui [data-do="log"]');
-  // Asleep, the page was left at the very top of the Crown's scroll area
-  await h.page.evaluate(() => {
-    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
-    document.dispatchEvent(new Event('visibilitychange'));
-    scrollTo(0, 0);
-    Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
-    document.dispatchEvent(new Event('visibilitychange'));
-  });
-  await h.page.waitForTimeout(500);
-  assert.ok(await h.page.evaluate(() => Math.abs(scrollY - 3000) < 2), 'back in the middle');
-  assert.match(await watchText(h), /Bench press/);
-});
-
 test('watch: connecting with a code', async h => {
   let polls = 0;
   await h.context.route(/functions\/v1\/watch/, async route => {

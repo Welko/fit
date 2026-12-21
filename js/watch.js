@@ -345,7 +345,7 @@ ui.addEventListener('click', e => {
 // ------------------------------------------------------------------ Crown and swipes
 let lastMove = 0;
 /** One step from the Crown or a swipe. dir +1: up / more / previous exercise. */
-function step(dir, how = 'swipe') {
+function step(dir) {
   if (view.screen === 'log') {
     const timed = isTimed(entries(training())[view.at].exerciseId);
     if (view.sel === 'kg' && !timed) {
@@ -356,11 +356,7 @@ function step(dir, how = 'swipe') {
     }
     render();
   } else if (view.screen === 'training') {
-    // One exercise per Crown turn (however far it spins on) or per swipe.
-    if (how === 'crown') {
-      if (turnMoved) return;
-      turnMoved = true;
-    } else if (Date.now() - lastMove < 350) return;
+    if (Date.now() - lastMove < 350) return; // one exercise per gesture
     const n = entries(training()).length;
     const next = view.at - dir;
     if (next < 0 || next > n) return;
@@ -375,40 +371,22 @@ function step(dir, how = 'swipe') {
 }
 
 // The Crown scrolls a tall empty page behind the fixed screen; every 18 px is
-// one step. The Crown keeps spinning a little after the finger stops (momentum):
-// after each step the page jumps back to the middle, which in WebKit stops that
-// spin; and scrolling with no pause of TURN_MS is one turn, which moves at most
-// one exercise (reps and kg still take every step).
+// one step, and the page is put back in the middle when the Crown rests.
 const MID = 3000;
-const TURN_MS = 250;
-let last = MID, settling = false, rest = null, lastScrollAt = 0, turnMoved = false;
+let last = MID, settling = false, rest = null;
 function toMiddle() { settling = true; scrollTo(0, MID); last = MID; setTimeout(() => { settling = false; }, 80); }
-function turnTick() {
-  const now = Date.now();
-  if (now - lastScrollAt > TURN_MS) turnMoved = false; // a new turn
-  lastScrollAt = now;
-}
 addEventListener('scroll', () => {
-  turnTick();
   if (settling) { last = scrollY; return; }
   let d = scrollY - last;
-  let stepped = false;
   while (Math.abs(d) >= 18) {
-    step(d > 0 ? -1 : 1, 'crown'); // Crown up (page up) = more
-    stepped = true;
+    step(d > 0 ? -1 : 1); // Crown up (page up) = more
     last += d > 0 ? 18 : -18;
     d = scrollY - last;
   }
   clearTimeout(rest);
-  if (stepped) toMiddle(); // stops the spin
-  else rest = setTimeout(toMiddle, 400);
+  rest = setTimeout(toMiddle, 400);
 }, { passive: true });
-addEventListener('wheel', e => {
-  if (Math.abs(e.deltaY) < 1) return;
-  e.preventDefault();
-  turnTick();
-  step(e.deltaY > 0 ? -1 : 1, 'crown');
-}, { passive: false });
+addEventListener('wheel', e => { if (Math.abs(e.deltaY) >= 1) { e.preventDefault(); step(e.deltaY > 0 ? -1 : 1); } }, { passive: false });
 addEventListener('load', () => { setTimeout(toMiddle, 50); setTimeout(toMiddle, 600); });
 toMiddle();
 

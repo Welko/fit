@@ -201,9 +201,8 @@ export function render(param) {
       ${breakButton(training)}
       ${endButton(logged)}
     </div>`
-    : `<div class="dock two">
+    : `<div class="dock one">
       <button class="btn" data-act="addExercise">${icon('plus', 24)} Exercise</button>
-      <button class="btn ink" data-act="done">Done</button>
     </div>`;
 
   const { text, cls } = syncLabel(training);
@@ -228,6 +227,13 @@ function prevWeekBox(training) {
   const week = isoWeek(addDays(startOfWeek(new Date(training.start)), -7));
   return `<label class="pwbox"><input type="checkbox" data-field="prevWeek"${training.prevWeek ? ' checked' : ''}>
       <span>Counts for last week<small>Its sets count towards the goals of week ${week}</small></span></label>`;
+}
+
+/** Leaving the edit screen of a finished training (every change is already saved): exercises left without sets go. */
+export function leave() {
+  const training = shown();
+  if (!training || training.end === null) return;
+  if (training.items.some(item => item.kind === 'exercise' && !loggedSets(item).length)) dropEmptyExercises(training);
 }
 
 /** A plan name too long for its button fades out at the end. */
@@ -489,11 +495,6 @@ export const actions = {
   remove(el) {
     removeItem(shown(), itemOf(el));
     refresh();
-  },
-  async done() {
-    const training = shown();
-    dropEmptyExercises(training);
-    go(`#/trainings/${keyOf(training)}`);
   },
   /** A training without any logged set is hidden instead of finished. */
   async discard() {

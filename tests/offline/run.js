@@ -131,6 +131,27 @@ test('a plan shared with a code is imported by typing the code', async h => {
   assert.equal(h.fake.db.plans.length, before + 1);
 });
 
+test('editing a finished training: no Done button; an exercise left empty goes when leaving', async h => {
+  await h.open();
+  await startTraining(h);
+  await followPlan(h, 1);
+  await planAdd(h);
+  await logSet(h, 0, 0, 8, 40);
+  await finish(h);
+  await h.synced();
+  const id = h.fake.trainings()[0].id;
+  await h.page.goto(h.url + `#/training/${id}`);
+  await h.page.waitForSelector('[data-act="addExercise"]');
+  assert.equal(await h.page.$('[data-act="done"]'), null, 'no Done button');
+  await addExercise(h, 'Row');                     // added, but nothing logged
+  await h.page.waitForSelector('.ex >> nth=1');
+  await h.tap('.nav a[href="#/"]');               // leave by another screen
+  await h.page.waitForSelector('.wkg');
+  await h.synced();
+  const items = h.fake.trainings()[0].training_items.filter(i => i.kind === 'exercise');
+  assert.equal(items.length, 1, 'the empty exercise was dropped');
+});
+
 test('a finished training counts towards the week before', async h => {
   await h.open();
   await startTraining(h);

@@ -121,6 +121,7 @@ a.hday:hover { background: var(--field); }
 .brmin { width: 96px; padding: 6px 10px; font: 600 22px var(--cond); text-align: right; }
 .dock { position: fixed; bottom: var(--nav); left: 50%; z-index: 4; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; width: 100%; max-width: 480px; padding: 12px 16px; background: linear-gradient(transparent, var(--bg) 30%); transform: translateX(-50%); }
 .dock.two { grid-template-columns: 2fr 1fr; }
+.dock.one { grid-template-columns: 1fr; }
 .dock .btn { min-height: 52px; border: 1px solid var(--line); background: var(--card); }
 .dock .btn.ink { border-color: var(--ink); background: var(--ink); }
 

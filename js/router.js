@@ -1,5 +1,5 @@
 // Screens are picked from the URL hash: #/history/2026-11, #/exercises/12, …
-// Each view module exports render(param) and optionally enter, mount,
+// Each view module exports render(param) and optionally enter, leave, mount,
 // actions (keyed by data-act), input, change and submit.
 import { state, currentTraining } from './data/state.js';
 import { navBar, tickTimers } from './ui/parts.js';
@@ -93,6 +93,7 @@ function scrollToY(y) {
 }
 
 window.addEventListener('hashchange', ev => {
+  current?.leave?.();
   const from = new URL(ev.oldURL).hash;
   const back = trail.at(-1)?.hash === location.hash ? trail.pop() : null;
   if (!back) {

@@ -884,6 +884,38 @@ test('watch: chin-ups, lateral raise, break, chin-ups again: the break is rest b
   assert.deepEqual(bench.map(s => s.is_break), [false, true, false]);
 });
 
+test('watch: a Crown that spins on moves one exercise per turn', async h => {
+  await openWatch(h);
+  await h.page.waitForSelector('#ui [data-do="pick"]');
+  await watchTap(h, '[data-do="pick"][data-id="1"]');
+  await watchTap(h, '[data-do="start"]');
+  await h.page.waitForSelector('#ui [data-do="log"]');
+  const at = () => h.page.textContent('#ui .head');
+  assert.match(await at(), /1 \/ 4/);
+  // One turn that keeps spinning: 25 scrolls 30 ms apart (momentum), no pause
+  await h.page.evaluate(async () => {
+    for (let i = 0; i < 25; i++) { scrollBy(0, 40); await new Promise(r => setTimeout(r, 30)); }
+  });
+  await h.page.waitForTimeout(100);
+  assert.match(await at(), /2 \/ 4/, 'one exercise on, not more');
+  // After a pause, the next turn moves one more
+  await h.page.waitForTimeout(400);
+  await h.page.evaluate(async () => {
+    for (let i = 0; i < 10; i++) { scrollBy(0, 40); await new Promise(r => setTimeout(r, 30)); }
+  });
+  await h.page.waitForTimeout(100);
+  assert.match(await at(), /3 \/ 4/);
+  // On Log, a turn still changes the number by each step
+  await watchTap(h, '[data-do="log"]');
+  const reps = () => h.page.textContent('#ui [data-field="reps"] b');
+  const before = Number(await reps());
+  await h.page.evaluate(async () => {
+    for (let i = 0; i < 3; i++) { scrollBy(0, -20); await new Promise(r => setTimeout(r, 120)); }
+  });
+  await h.page.waitForTimeout(100);
+  assert.equal(Number(await reps()), before + 3);
+});
+
 test('watch: connecting with a code', async h => {
   let polls = 0;
   await h.context.route(/functions\/v1\/watch/, async route => {

@@ -2,12 +2,11 @@ import { call, db } from '../supabase.js';
 import { esc } from '../dom.js';
 import { parseNumber, plural } from '../format.js';
 import { icon } from '../icons.js';
-import { roundKg } from '../data/changes.js';
 import { needsLook } from '../data/issues.js';
 import { openIssues } from '../ui/issues-sheet.js';
 import { toast } from '../ui/toast.js';
 import { state } from '../data/state.js';
-import { setGoal, setWeightStep } from '../data/goals.js';
+import { setGoal } from '../data/goals.js';
 import { failed, waiting } from '../data/outbox.js';
 import { pendingTrainings } from '../data/sync.js';
 import { netStatus, onStatus } from '../data/net.js';
@@ -66,11 +65,6 @@ export function render() {
         <input inputmode="numeric" data-goal="${c.id}" value="${state.goals[c.id] ?? ''}" placeholder="–" aria-label="${esc(c.name)} sets per week">
         <span class="u">sets</span></label>`).join('')}
     </section>
-    <section class="card stepset oneline">
-      <label class="goalrow"><span>Weight step</span>
-        <input inputmode="decimal" data-step value="${fmtKg(state.profile.weightStep)}" aria-label="Weight step in kg">
-        <span class="u">kg</span></label>
-    </section>
     ${watchSection()}
     <p class="small mute notsaved" id="notSaved">${esc(notSavedLine())}</p>
     <div id="issuesButton">${issuesButton()}</div>
@@ -85,7 +79,7 @@ export function render() {
 
 const fmtDate = iso => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 
-/** Smart watches: the connected ones, with Disconnect; Add Apple Watch / Add Garmin open a sheet for the code the watch shows. The weight step above applies to watches too. */
+/** Smart watches: the connected ones, with Disconnect; Add Apple Watch / Add Garmin open a sheet for the code the watch shows. */
 function watchSection() {
   return `<section class="card apps watchset">
       <div class="name">Smart watches</div>
@@ -188,20 +182,6 @@ function updateNotSaved() {
 onStatus(() => {
   if (currentView().render === render) updateNotSaved();
 });
-
-const fmtKg = kg => String(Number(kg)).replace('.', (1.5).toLocaleString().charAt(1));
-
-export function change(el) {
-  if (!el.matches('[data-step]')) return;
-  const kg = roundKg(parseNumber(el.value));
-  if (!(kg > 0 && kg <= 20)) {
-    el.value = fmtKg(state.profile.weightStep);
-    toast('The step must be more than 0 and at most 20 kg.');
-    return;
-  }
-  el.value = fmtKg(kg);
-  setWeightStep(kg);
-}
 
 export function input(el) {
   if (!el.dataset.goal) return;

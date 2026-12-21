@@ -73,7 +73,7 @@ function setRow(training, item, k, i) {
     ${numberCell}
     <input inputmode="numeric" ${field('value')}${timed ? ' data-duration data-dial="time"' : ' data-dial="1"'} data-zero-clears value="${set?.value == null ? '' : show(set.value)}" placeholder="${hint?.value ?? ''}" data-fill="${fill}" aria-label="Set ${n + 1} ${timed ? 'time' : 'reps'}">
     <span class="u">${unit}</span>
-    <input inputmode="decimal" ${field('weight')} data-dial="${state.profile.weightStep}" data-zero-clears value="${set?.weight ?? ''}" placeholder="${hint?.weight ?? ''}" aria-label="Set ${n + 1} weight">
+    <input inputmode="decimal" ${field('weight')} data-dial="kg" data-zero-clears value="${set?.weight ?? ''}" placeholder="${hint?.weight ?? ''}" aria-label="Set ${n + 1} weight">
     <span class="u">kg</span>
   </div>`;
 }

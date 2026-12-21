@@ -380,17 +380,31 @@ test('plans made, changed and deleted without a connection', async h => {
   assert.deepEqual(h.fake.db.plans.find(p => p.name === 'Push day').items.map(i => i.exercise_id), [1, 8]);
 });
 
-test('goals and the weight step without a connection', async h => {
+test('a stylesheet that did not arrive is fetched again', async h => {
+  let failed = 0;
+  await h.context.route(/css\/components\.css$/, route => (failed++ ? route.fallback() : route.abort('connectionreset')));
+  await h.open();
+  assert.equal(failed, 1, 'the first download failed');
+  await h.until(() => getComputedStyle(document.documentElement).getPropertyValue('--loaded-components').trim(), { label: 'components.css loaded again', timeout: 10_000 });
+  const pulse = await h.page.evaluate(() => {
+    const el = document.createElement('span');
+    el.className = 'pulse';
+    document.body.append(el);
+    return getComputedStyle(el).animationName;
+  });
+  assert.equal(pulse, 'pulse', 'its styles apply');
+});
+
+test('goals without a connection', async h => {
   await h.open();
   await h.net('down');
   await h.page.goto(`${h.url}#/settings`);
   await h.type('[data-goal="1"]', '12');
-  await h.type('[data-step]', '5');
-  await h.page.locator('[data-step]').blur();
+  await h.page.locator('[data-goal="1"]').blur();
   await h.net('online');
   await h.synced();
   assert.equal(h.fake.db.goals.get(1), 12);
-  assert.equal(h.fake.db.profile.weight_step, 5);
+  assert.equal(await h.page.$('[data-step]'), null, 'no weight step setting any more');
 });
 
 test('a refused change waits aside; the rest goes on', async h => {
@@ -650,6 +664,35 @@ test('a break before a new exercise stays a break card', async h => {
   assert.deepEqual(t.training_items.sort((a, b) => a.position - b.position).map(i => i.kind), ['exercise', 'break', 'exercise']);
 });
 
+test('the weight dial: ±1 and ±1.25 first, then multiples of 2.5', async h => {
+  await h.open();
+  await startTraining(h);
+  await followPlan(h, 1);
+  await planAdd(h);
+  await logSet(h, 0, 0, 8, 60);
+  await h.page.locator(':focus').blur().catch(() => {});
+  const field = set(0, 0, 'weight');
+  const box = await h.page.locator(field).boundingBox();
+  const x = box.x + box.width / 2, y = box.y + box.height / 2;
+  const rows = () => h.page.$$eval('.dial .dial-row', els => els.map(e => e.textContent));
+  // A finger (touch events, as on the phone)
+  const touch = (type, ty) => h.page.evaluate(([type, sel, x, y]) => {
+    const el = document.querySelector(sel);
+    const t = new Touch({ identifier: 1, target: el, clientX: x, clientY: y });
+    const list = type === 'touchend' ? [] : [t];
+    el.dispatchEvent(new TouchEvent(type, { touches: list, targetTouches: list, changedTouches: [t], bubbles: true, cancelable: true }));
+  }, [type, field, x, ty]);
+  await touch('touchstart', y);
+  await h.page.waitForTimeout(450); // hold: the dial opens
+  await h.page.waitForSelector('.dial');
+  const shown = (await rows()).filter(Boolean);
+  for (const v of ['55', '57.5', '58.75', '59', '60', '61', '61.25', '62.5', '65']) assert.ok(shown.includes(v), `${v} in ${shown}`);
+  for (let i = 1; i <= 6; i++) await touch('touchmove', y - (i * (3 * 34 + 5)) / 6); // three rows up: 60 → 61 → 61.25 → 62.5
+  await touch('touchend', y - 3 * 34 - 5);
+  await h.page.waitForTimeout(300);
+  assert.equal(await h.page.inputValue(field), '62.5');
+});
+
 test('a plan exercise can be changed from its picture', async h => {
   await h.page.goto(`${h.url}#/plans/1`);
   await h.tap('.pitem [data-act="swap"][data-k="0"]');
@@ -705,7 +748,7 @@ test('watch: a whole training from a plan', async h => {
   assert.match(await watchText(h), /Bench press/);
   assert.match(await watchText(h), /3–4 × 8–10/);
 
-  // Set 1: the plan's 8 reps, + to 9, kg + twice (weight step 2.5)
+  // Set 1: the plan's 8 reps, + to 9, kg + twice (no plan weight: 1, then 1.25)
   await watchTap(h, '[data-do="log"]');
   await watchTap(h, '[data-do="more"][data-f="reps"]');
   await watchTap(h, '[data-do="more"][data-f="kg"]');
@@ -745,9 +788,9 @@ test('watch: a whole training from a plan', async h => {
   assert.deepEqual(items.map(i => i.exercise_id), [1, 3]);
   const bench = items[0].sets.sort((a, b) => a.position - b.position).map(s => [s.value, s.weight_kg === null ? null : Number(s.weight_kg), s.is_break]);
   assert.equal(bench.length, 3, 'two sets with a rest row between');
-  assert.deepEqual(bench[0], [9, 5, false]);
+  assert.deepEqual(bench[0], [9, 1.25, false]);
   assert.equal(bench[1][2], true, 'the break became a rest row');
-  assert.deepEqual(bench[2], [9, 5, false]);
+  assert.deepEqual(bench[2], [9, 1.25, false]);
   assert.deepEqual(items[1].sets.map(s => [s.value, s.weight_kg]), [[8, null]]);
 });
 

@@ -11,11 +11,13 @@ const out = new URL('../../watch/garmin/source/TestsSteps.mc', import.meta.url);
 export function garminTests() {
   const { cases } = JSON.parse(readFileSync(json));
   const k = v => (v === null ? 'null' : String(Math.round(v * 1000)));
+  // (The dial is the phone's only; the watch has + and − and the Crown.)
+  const call = c => (c.op === 'kgUp' || c.op === 'kgDown' ? `Steps.${c.op}(${k(c.value)})` : `Steps.${c.op}(${k(c.value)}, ${k(c.step)})`);
   const lines = cases
-    .filter(c => c.op === 'up' || c.op === 'down')
+    .filter(c => ['up', 'down', 'kgUp', 'kgDown'].includes(c.op))
     .map(c => (c.want === null
-      ? `    Test.assert(Steps.${c.op}(${k(c.value)}, ${k(c.step)}) == null);`
-      : `    Test.assertEqual(Steps.${c.op}(${k(c.value)}, ${k(c.step)}), ${k(c.want)});`));
+      ? `    Test.assert(${call(c)} == null);`
+      : `    Test.assertEqual(${call(c)}, ${k(c.want)});`));
   return `import Toybox.Lang;
 import Toybox.Test;
 

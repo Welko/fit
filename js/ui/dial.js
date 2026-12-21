@@ -5,11 +5,13 @@
 // usual way. A quick tap still focuses the field, and a swipe that starts
 // moving before the hold scrolls the page as usual.
 //
-// data-dial is the step ("1", "2.5") or "time": seconds shown as m:ss, in
+// data-dial is the step ("1", "2.5"), "kg" (±1 and ±1.25 kg from where the
+// drag starts, then multiples of 2.5 kg: get near first, fine-tune with a
+// second drag; js/steps.js kgDial) or "time": seconds shown as m:ss, in
 // steps of 15 s. Steps follow js/steps.js (shared with the watch). With
 // data-zero-clears, rolling down to 0 empties the field (shown as "–").
 import { fmtSeconds, parseDuration } from '../format.js';
-import { stepDown, stepUp } from '../steps.js';
+import { kgDial, stepDown, stepUp } from '../steps.js';
 
 export const options = {
   holdMs: 300, // how long to hold still before the dial opens
@@ -36,6 +38,18 @@ function kindOf(el) {
       fmt: v => fmtSeconds(v),
       up: v => stepUp(v, TIME_STEP), // 1:23 → 1:30 → 1:45
       down: v => stepDown(v, TIME_STEP) ?? 0, // 1:23 → 1:15 → 1:00
+    };
+  }
+  if (el.dataset.dial === 'kg') {
+    const round = v => Math.round(v * 100) / 100;
+    return {
+      parse: text => {
+        const n = parseFloat(String(text ?? '').replace(',', '.'));
+        return Number.isFinite(n) ? n : null;
+      },
+      fmt: v => String(round(v)),
+      up: v => v, down: v => v, // set from the start value when the dial opens (open)
+      fromStart: start => kgDial(start),
     };
   }
   const step = Number(el.dataset.dial) || 1;
@@ -120,6 +134,7 @@ function open(d) {
   d.active = true;
   lock(d.el);
   d.values = new Map([[0, startValue(d.el, d.kind)]]);
+  if (d.kind.fromStart) Object.assign(d.kind, d.kind.fromStart(d.values.get(0)));
   d.hi = d.lo = 0;
   const dial = document.createElement('div');
   dial.className = 'dial';

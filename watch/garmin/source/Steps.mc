@@ -18,4 +18,24 @@ module Steps {
         var next = ((v + step - 1) / step - 1) * step;
         return next > 0 ? next : null;
     }
+
+    // Kilograms, in grams: + and − go through every weight that is a whole
+    // kilo or a multiple of 1.25 kg (1, 1.25, 2, 2.5, 3, 3.75, 4, 5, …), as
+    // kgUp / kgDown in js/steps.js. All stops are on quarter kilos (250 g).
+    function isKgStop(g as Number) as Boolean {
+        return g % 1000 == 0 || g % 1250 == 0;
+    }
+
+    function kgUp(g as Number or Null) as Number {
+        var v = ((g == null ? 0 : g) / 250 + 1) * 250;
+        while (!isKgStop(v)) { v += 250; }
+        return v;
+    }
+
+    function kgDown(g as Number or Null) as Number or Null {
+        var x = g == null ? 0 : g;
+        var v = ((x + 249) / 250 - 1) * 250;
+        while (v > 0 && !isKgStop(v)) { v -= 250; }
+        return v > 0 ? v : null;
+    }
 }

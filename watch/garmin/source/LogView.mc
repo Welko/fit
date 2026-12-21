@@ -30,7 +30,7 @@ class LogView extends WatchUi.View {
             var s = timed ? 5 : 1;
             value = by > 0 ? Steps.up(value, s) : Steps.down(value, s);
         } else {
-            weightG = by > 0 ? Steps.up(weightG, Model.weightStepG) : Steps.down(weightG, Model.weightStepG);
+            weightG = by > 0 ? Steps.kgUp(weightG) : Steps.kgDown(weightG); // 1, 1.25, 2, 2.5, 3, 3.75, … kg
         }
         WatchUi.requestUpdate();
     }

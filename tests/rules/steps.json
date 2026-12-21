@@ -1,21 +1,389 @@
 {
-  "about": "Examples every Reps app must agree on (phone, watch page, Garmin). value null = empty field.",
-  "cases": [
-    { "op": "up",   "value": null, "step": 1,    "want": 1 },
-    { "op": "up",   "value": 8,    "step": 1,    "want": 9 },
-    { "op": "down", "value": 8,    "step": 1,    "want": 7 },
-    { "op": "down", "value": 1,    "step": 1,    "want": null },
-    { "op": "down", "value": null, "step": 1,    "want": null },
-    { "op": "up",   "value": 60,   "step": 1.25, "want": 61.25 },
-    { "op": "up",   "value": 61,   "step": 1.25, "want": 61.25 },
-    { "op": "down", "value": 61,   "step": 1.25, "want": 60 },
-    { "op": "down", "value": 1.25, "step": 1.25, "want": null },
-    { "op": "up",   "value": 0.2,  "step": 0.1,  "want": 0.3 },
-    { "op": "up",   "value": 83,   "step": 15,   "want": 90 },
-    { "op": "down", "value": 83,   "step": 15,   "want": 75 },
-    { "op": "down", "value": 15,   "step": 15,   "want": null },
-    { "op": "up",   "value": 45,   "step": 5,    "want": 50 },
-    { "op": "clear", "value": 0,   "want": null },
-    { "op": "clear", "value": 2.5, "want": 2.5 }
-  ]
+ "about": "Examples every Reps app must agree on (phone, watch page, Garmin). value null = empty field. kgUp/kgDown: + and − for kilograms. kgDialUp/kgDialDown: the phone's number dial from `start`.",
+ "cases": [
+  {
+   "op": "up",
+   "value": null,
+   "step": 1,
+   "want": 1
+  },
+  {
+   "op": "up",
+   "value": 8,
+   "step": 1,
+   "want": 9
+  },
+  {
+   "op": "down",
+   "value": 8,
+   "step": 1,
+   "want": 7
+  },
+  {
+   "op": "down",
+   "value": 1,
+   "step": 1,
+   "want": null
+  },
+  {
+   "op": "down",
+   "value": null,
+   "step": 1,
+   "want": null
+  },
+  {
+   "op": "up",
+   "value": 60,
+   "step": 1.25,
+   "want": 61.25
+  },
+  {
+   "op": "up",
+   "value": 61,
+   "step": 1.25,
+   "want": 61.25
+  },
+  {
+   "op": "down",
+   "value": 61,
+   "step": 1.25,
+   "want": 60
+  },
+  {
+   "op": "down",
+   "value": 1.25,
+   "step": 1.25,
+   "want": null
+  },
+  {
+   "op": "up",
+   "value": 0.2,
+   "step": 0.1,
+   "want": 0.3
+  },
+  {
+   "op": "up",
+   "value": 83,
+   "step": 15,
+   "want": 90
+  },
+  {
+   "op": "down",
+   "value": 83,
+   "step": 15,
+   "want": 75
+  },
+  {
+   "op": "down",
+   "value": 15,
+   "step": 15,
+   "want": null
+  },
+  {
+   "op": "up",
+   "value": 45,
+   "step": 5,
+   "want": 50
+  },
+  {
+   "op": "clear",
+   "value": 0,
+   "want": null
+  },
+  {
+   "op": "clear",
+   "value": 2.5,
+   "want": 2.5
+  },
+  {
+   "op": "kgUp",
+   "value": null,
+   "want": 1
+  },
+  {
+   "op": "kgUp",
+   "value": 1,
+   "want": 1.25
+  },
+  {
+   "op": "kgDown",
+   "value": 1.25,
+   "want": 1
+  },
+  {
+   "op": "kgUp",
+   "value": 1.25,
+   "want": 2
+  },
+  {
+   "op": "kgDown",
+   "value": 2,
+   "want": 1.25
+  },
+  {
+   "op": "kgUp",
+   "value": 2,
+   "want": 2.5
+  },
+  {
+   "op": "kgDown",
+   "value": 2.5,
+   "want": 2
+  },
+  {
+   "op": "kgUp",
+   "value": 2.5,
+   "want": 3
+  },
+  {
+   "op": "kgDown",
+   "value": 3,
+   "want": 2.5
+  },
+  {
+   "op": "kgUp",
+   "value": 3,
+   "want": 3.75
+  },
+  {
+   "op": "kgDown",
+   "value": 3.75,
+   "want": 3
+  },
+  {
+   "op": "kgUp",
+   "value": 3.75,
+   "want": 4
+  },
+  {
+   "op": "kgDown",
+   "value": 4,
+   "want": 3.75
+  },
+  {
+   "op": "kgUp",
+   "value": 4,
+   "want": 5
+  },
+  {
+   "op": "kgDown",
+   "value": 5,
+   "want": 4
+  },
+  {
+   "op": "kgUp",
+   "value": 5,
+   "want": 6
+  },
+  {
+   "op": "kgDown",
+   "value": 6,
+   "want": 5
+  },
+  {
+   "op": "kgUp",
+   "value": 6,
+   "want": 6.25
+  },
+  {
+   "op": "kgDown",
+   "value": 6.25,
+   "want": 6
+  },
+  {
+   "op": "kgUp",
+   "value": 6.25,
+   "want": 7
+  },
+  {
+   "op": "kgDown",
+   "value": 7,
+   "want": 6.25
+  },
+  {
+   "op": "kgUp",
+   "value": 7,
+   "want": 7.5
+  },
+  {
+   "op": "kgDown",
+   "value": 7.5,
+   "want": 7
+  },
+  {
+   "op": "kgUp",
+   "value": 7.5,
+   "want": 8
+  },
+  {
+   "op": "kgDown",
+   "value": 8,
+   "want": 7.5
+  },
+  {
+   "op": "kgUp",
+   "value": 8,
+   "want": 8.75
+  },
+  {
+   "op": "kgDown",
+   "value": 8.75,
+   "want": 8
+  },
+  {
+   "op": "kgUp",
+   "value": 8.75,
+   "want": 9
+  },
+  {
+   "op": "kgDown",
+   "value": 9,
+   "want": 8.75
+  },
+  {
+   "op": "kgUp",
+   "value": 9,
+   "want": 10
+  },
+  {
+   "op": "kgDown",
+   "value": 10,
+   "want": 9
+  },
+  {
+   "op": "kgUp",
+   "value": 10,
+   "want": 11
+  },
+  {
+   "op": "kgDown",
+   "value": 11,
+   "want": 10
+  },
+  {
+   "op": "kgUp",
+   "value": 11,
+   "want": 11.25
+  },
+  {
+   "op": "kgDown",
+   "value": 11.25,
+   "want": 11
+  },
+  {
+   "op": "kgUp",
+   "value": 11.25,
+   "want": 12
+  },
+  {
+   "op": "kgDown",
+   "value": 12,
+   "want": 11.25
+  },
+  {
+   "op": "kgUp",
+   "value": 12,
+   "want": 12.5
+  },
+  {
+   "op": "kgDown",
+   "value": 12.5,
+   "want": 12
+  },
+  {
+   "op": "kgDown",
+   "value": 1,
+   "want": null
+  },
+  {
+   "op": "kgUp",
+   "value": 60,
+   "want": 61
+  },
+  {
+   "op": "kgUp",
+   "value": 61.25,
+   "want": 62
+  },
+  {
+   "op": "kgDown",
+   "value": 61.25,
+   "want": 61
+  },
+  {
+   "op": "kgUp",
+   "value": 0.5,
+   "want": 1
+  },
+  {
+   "op": "kgDown",
+   "value": 2.2,
+   "want": 2
+  },
+  {
+   "op": "kgUp",
+   "value": 2.2,
+   "want": 2.5
+  },
+  {
+   "op": "kgDialUp",
+   "start": 60,
+   "value": 60,
+   "want": 61
+  },
+  {
+   "op": "kgDialUp",
+   "start": 60,
+   "value": 61,
+   "want": 61.25
+  },
+  {
+   "op": "kgDialUp",
+   "start": 60,
+   "value": 61.25,
+   "want": 62.5
+  },
+  {
+   "op": "kgDialUp",
+   "start": 60,
+   "value": 62.5,
+   "want": 65
+  },
+  {
+   "op": "kgDialDown",
+   "start": 60,
+   "value": 60,
+   "want": 59
+  },
+  {
+   "op": "kgDialDown",
+   "start": 60,
+   "value": 59,
+   "want": 58.75
+  },
+  {
+   "op": "kgDialDown",
+   "start": 60,
+   "value": 58.75,
+   "want": 57.5
+  },
+  {
+   "op": "kgDialDown",
+   "start": 60,
+   "value": 57.5,
+   "want": 55
+  },
+  {
+   "op": "kgDialUp",
+   "start": 61,
+   "value": 62.25,
+   "want": 62.5
+  },
+  {
+   "op": "kgDialDown",
+   "start": 1,
+   "value": 0,
+   "want": 0
+  }
+ ]
 }

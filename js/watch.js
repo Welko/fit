@@ -20,7 +20,7 @@ import { remainingItems } from './data/plans.js';
 import { busy, onRemote, revised, setSource } from './data/sync.js';
 import { setPaused } from './data/net.js';
 import { checkRunning, listen, stop } from './data/live.js';
-import { stepDown, stepUp } from './steps.js';
+import { kgDown, kgUp, stepDown, stepUp } from './steps.js';
 import { log } from './data/diag.js';
 import { icon } from './icons.js';
 
@@ -349,8 +349,7 @@ function step(dir) {
   if (view.screen === 'log') {
     const timed = isTimed(entries(training())[view.at].exerciseId);
     if (view.sel === 'kg' && !timed) {
-      const s = state.profile.weightStep || 1.25;
-      view.kg = dir > 0 ? stepUp(view.kg, s) : stepDown(view.kg, s);
+      view.kg = dir > 0 ? kgUp(view.kg) : kgDown(view.kg); // 1, 1.25, 2, 2.5, 3, 3.75, … (js/steps.js)
     } else {
       const s = timed ? TIME_STEP : 1;
       view.reps = dir > 0 ? stepUp(view.reps, s) : stepDown(view.reps, s);

@@ -361,12 +361,14 @@ ui.addEventListener('click', e => {
   render();
 });
 
-// Waking up (see js/wake.js): the watch may keep the screen black although the
-// page drew, until something on it really changes. So the screen gets its own
-// layer for a moment, then loses it again: a real change, without moving the
-// page (moving it by code fights the Crown).
-onWake(() => {
-  note('rebuild screen layer', false);
+// The watch can show the fixed screen out of date: black after waking (see
+// js/wake.js), or still where it was before the page was put in the middle on
+// opening (an empty band at the top, taps landing on something else). The page
+// itself is right; it is drawn again once something on it really changes. So
+// the screen gets its own layer for a moment, then loses it again: a real
+// change, without moving the page (moving it by code fights the Crown).
+function rebuildLayer(why) {
+  note(`rebuild screen layer (${why})`, false);
   ui.style.transform = 'translateZ(0)';
   ui.style.opacity = '0.99';
   setTimeout(() => requestAnimationFrame(() => {
@@ -374,7 +376,8 @@ onWake(() => {
     ui.style.opacity = '';
     note('layer back', false);
   }), 150);
-});
+}
+onWake(() => rebuildLayer('woke'));
 
 // ------------------------------------------------------------------ Crown and swipes
 let lastMove = 0;
@@ -424,7 +427,9 @@ addEventListener('scroll', () => {
   rest = setTimeout(toMiddle, 400);
 }, { passive: true });
 addEventListener('wheel', e => { if (Math.abs(e.deltaY) >= 1) { e.preventDefault(); step(e.deltaY > 0 ? -1 : 1); } }, { passive: false });
-addEventListener('load', () => { setTimeout(toMiddle, 50); setTimeout(toMiddle, 600); });
+addEventListener('load', () => {
+  for (const ms of [50, 600]) setTimeout(() => { toMiddle(); rebuildLayer('opened'); }, ms);
+});
 toMiddle();
 
 // Swipes: on a number, 1 step per 18 px; on an exercise, one swipe = next or previous.

@@ -104,4 +104,11 @@ addEventListener('scroll', () => firstInput('scroll'), { passive: true });
 addEventListener('wheel', () => firstInput('wheel'), { passive: true });
 document.addEventListener('touchstart', () => firstInput('touch'), { passive: true });
 
+// Taps: where, and what the page has there (to compare with what was on screen).
+document.addEventListener('click', e => {
+  const el = e.target.closest?.('[data-do]') ?? e.target;
+  const what = el.dataset?.do ? `${el.dataset.do}${el.dataset.id ? ` ${el.dataset.id}` : ''}` : el.tagName?.toLowerCase();
+  note(`tap ${Math.round(e.clientX)},${Math.round(e.clientY)} on ${what}`);
+}, true);
+
 note('page opened');

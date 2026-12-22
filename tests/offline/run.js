@@ -827,6 +827,25 @@ test('watch: a training started on the phone shows up, and finishing it there en
   await h.page.waitForSelector('#ui [data-do="pick"]', { timeout: 15_000 });
 }, { timeout: 40_000 });
 
+test('watch: a set that continues the one before (made on the phone) is no set of its own', async h => {
+  await openWatch(h);
+  await h.page.waitForSelector('#ui [data-do="pick"]');
+  const cid = '44444444-4444-4444-8444-444444444444', item = '55555555-5555-4555-8555-555555555555';
+  const set = (n, value, continues) => ({ client_id: `6666666${n}-6666-4666-8666-666666666666`, item, set: { position: n, value, weight_kg: 20, continues, is_break: false } });
+  h.fake.sync({
+    v: 1, batch_id: '77777777-7777-4777-8777-777777777777', source: 'phone',
+    training: { client_id: cid, at: new Date().toISOString(), set: { started_at: new Date().toISOString(), ended_at: null, plan_id: null, note: null, archived: false } },
+    items: [{ client_id: item, set: { position: 1, kind: 'exercise', exercise_id: 1, note: null, started_at: new Date().toISOString(), ended_at: null } }],
+    sets: [set(1, 8, false), set(2, 3, true), set(3, 8, false)],
+    deleted: [],
+  });
+  await h.page.waitForSelector('#ui [data-do="log"]', { timeout: 15_000 });
+  assert.equal(await h.page.locator('#ui .sets i.f').count(), 2, 'two filled dots, not three');
+  for (let i = 0; i < 2; i++) { await h.page.mouse.move(100, 40); await h.page.mouse.wheel(0, 40); await h.page.waitForTimeout(400); }
+  await h.page.waitForSelector('#ui [data-do="askFinish"]');
+  assert.match(await watchText(h), /2\s*sets/);
+}, { timeout: 40_000 });
+
 test('watch: works in a browser without WebSockets (the Apple Watch)', async h => {
   await h.context.addInitScript(() => { delete window.WebSocket; });
   await openWatch(h);

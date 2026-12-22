@@ -14,7 +14,7 @@ import { state, resetState, currentTraining, exerciseById, planById } from './da
 import { openLocal, refreshFromServer } from './data/load.js';
 import {
   startTraining, setTrainingPlan, addExercise, addSet, saveSet, takeBreakAsRest, startBreak, endBreaks,
-  resumeBreak, lastEndedBreak, isRunningBreak, loggedSets, finishTraining, archiveTraining,
+  resumeBreak, lastEndedBreak, isRunningBreak, loggedSets, setNumbers, finishTraining, archiveTraining,
 } from './data/trainings.js';
 import { remainingItems } from './data/plans.js';
 import { busy, onRemote, revised, setSource } from './data/sync.js';
@@ -118,7 +118,9 @@ function place(list) {
 
 const runningBreak = t => t.items.find(isRunningBreak) ?? null;
 const volume = t => t.items.reduce((sum, i) => sum + (isTimed(i.exerciseId) ? 0 : loggedSets(i).reduce((s, x) => s + x.value * (x.weight ?? 0), 0)), 0);
-const setCount = t => t.items.reduce((n, i) => n + (i.kind === 'exercise' ? loggedSets(i).length : 0), 0);
+/** Sets as the phone counts them: a set that continues the one before is part of it. */
+const fullSets = item => setNumbers(loggedSets(item)).filter(n => n !== null).length;
+const setCount = t => t.items.reduce((n, i) => n + (i.kind === 'exercise' ? fullSets(i) : 0), 0);
 const exerciseCount = t => t.items.filter(i => i.kind === 'exercise' && loggedSets(i).length).length;
 const fmtVolume = kg => (kg >= 1000 ? `${(kg / 1000).toFixed(1)} t` : `${Math.round(kg)} kg`);
 
@@ -180,7 +182,7 @@ const screens = {
     const e = list[view.at];
     const name = exerciseById(e.exerciseId)?.name ?? 'Exercise';
     const timed = isTimed(e.exerciseId);
-    const logged = e.item ? loggedSets(e.item).length : 0;
+    const logged = e.item ? fullSets(e.item) : 0;
     const planned = Math.max(e.target?.sets ?? 0, logged);
     const dots = [];
     for (let i = 0; i < Math.max(planned, e.target?.setsMax ?? 0); i++) dots.push(`<i class="${i < logged ? 'f' : i < planned ? '' : 'o'}"></i>`);

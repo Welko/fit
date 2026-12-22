@@ -23,7 +23,7 @@ import { checkRunning, listen, stop } from './data/live.js';
 import { kgDown, kgUp, stepDown, stepUp } from './steps.js';
 import { log } from './data/diag.js';
 import { icon } from './icons.js';
-import { note, wakeLines } from './wake.js';
+import { note, onWake, wakeLines } from './wake.js';
 
 setSource('apple-watch');
 
@@ -357,6 +357,21 @@ ui.addEventListener('click', e => {
     log('watch', `${el.dataset.do}: ${error.message}`);
   }
   render();
+});
+
+// Waking up (see js/wake.js): the watch may keep the screen black although the
+// page drew, until something on it really changes. So the screen gets its own
+// layer for a moment, then loses it again: a real change, without moving the
+// page (moving it by code fights the Crown).
+onWake(() => {
+  note('rebuild screen layer', false);
+  ui.style.transform = 'translateZ(0)';
+  ui.style.opacity = '0.99';
+  setTimeout(() => requestAnimationFrame(() => {
+    ui.style.transform = '';
+    ui.style.opacity = '';
+    note('layer back', false);
+  }), 150);
 });
 
 // ------------------------------------------------------------------ Crown and swipes

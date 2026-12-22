@@ -909,6 +909,8 @@ test('watch: the wake log records waking, opens by holding a finger, and never m
   const text = await watchText(h);
   assert.match(text, /pageshow · y\d+ h150 /);
   assert.match(text, /frame \+\d+ms/);
+  assert.match(text, /layer back[^]*rebuild screen layer/, 'woken: the screen layer was rebuilt (newest first)');
+  assert.equal(await h.page.evaluate(() => document.getElementById('ui').style.transform), '', 'and given back');
   assert.match(text, /log opened/);
   await watchTap(h, '[data-do="wakeBlack"]');
   assert.match(await watchText(h), /marked: the screen was black/);

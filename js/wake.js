@@ -1,6 +1,12 @@
 // Watch page only: a log of what happens when the watch screen wakes up, to find
 // out why it is sometimes black when the wrist is raised. It only looks: it never
-// scrolls, redraws or changes the page.
+// scrolls, redraws or changes the page itself (watch.js can ask to hear of each
+// waking with onWake).
+//
+// What the Apple Watch showed (Ant Browser): on raising the wrist there is no
+// visibilitychange or pageshow; the only sign is that the page's timers run
+// again after a pause ("gap"). The page then draws, all in place, yet the screen
+// can stay black until the page scrolls.
 //
 // It records the page's events (visible/hidden, pageshow, focus, resize, …), long
 // pauses of the page's timers (the watch stopped the page while the wrist was
@@ -52,12 +58,18 @@ export const wakeLines = () => lines.slice().reverse();
 // After something that looks like waking, watch for one drawn frame and for the
 // first scroll, touch or Crown turn (how long it took to get the screen back).
 let wokeAt = 0, waitingInput = false;
+const wakeHandlers = [];
+/** Calls fn once each time the page seems to wake up. */
+export const onWake = fn => wakeHandlers.push(fn);
 function woke(why) {
   note(why);
   const now = Date.now();
   if (now - wokeAt < 1500) return; // the same waking (several events arrive at once)
   wokeAt = now;
   waitingInput = true;
+  for (const fn of wakeHandlers) {
+    try { fn(); } catch (error) { note(`on wake: ${error.message}`, false); }
+  }
   let framed = false;
   requestAnimationFrame(() => { framed = true; note(`frame +${Date.now() - now}ms`); });
   setTimeout(() => { if (!framed) note('no frame within 3 s'); }, 3000);

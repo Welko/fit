@@ -884,6 +884,42 @@ test('watch: chin-ups, lateral raise, break, chin-ups again: the break is rest b
   assert.deepEqual(bench.map(s => s.is_break), [false, true, false]);
 });
 
+test('watch: the wake log records waking, opens by holding a finger, and never moves the page', async h => {
+  await openWatch(h);
+  await h.page.waitForSelector('#ui [data-do="pick"]');
+  await watchTap(h, '[data-do="pick"][data-id="1"]');
+  await watchTap(h, '[data-do="start"]');
+  await h.page.waitForSelector('#ui [data-do="log"]');
+  const y = await h.page.evaluate(() => scrollY);
+  // Waking: the page shows again and gets focus
+  await h.page.waitForTimeout(1600); // (not the same waking as opening)
+  await h.page.evaluate(() => { dispatchEvent(new PageTransitionEvent('pageshow')); dispatchEvent(new Event('focus')); });
+  await h.page.waitForTimeout(1200);
+  assert.equal(await h.page.evaluate(() => scrollY), y, 'the log does not scroll the page');
+  // Hold a finger still for a second
+  const touch = type => h.page.evaluate(type => {
+    const el = document.querySelector('#ui .name') ?? document.querySelector('#ui');
+    const t = new Touch({ identifier: 1, target: el, clientX: 100, clientY: 60 });
+    el.dispatchEvent(new TouchEvent(type, { touches: type === 'touchend' ? [] : [t], changedTouches: [t], bubbles: true }));
+  }, type);
+  await touch('touchstart');
+  await h.page.waitForSelector('#ui .wake', { timeout: 3000 });
+  await touch('touchend');
+  await h.page.waitForTimeout(100); // (the finger's release is no tap)
+  const text = await watchText(h);
+  assert.match(text, /pageshow · y\d+ h150 /);
+  assert.match(text, /frame \+\d+ms/);
+  assert.match(text, /log opened/);
+  await watchTap(h, '[data-do="wakeBlack"]');
+  assert.match(await watchText(h), /marked: the screen was black/);
+  await watchTap(h, '[data-do="wakeBack"]');
+  await h.page.waitForSelector('#ui [data-do="log"]');
+  assert.match(await watchText(h), /Bench press/);
+  // Kept on the watch
+  await h.page.waitForTimeout(700);
+  assert.match(await h.page.evaluate(() => localStorage.getItem('reps.watch.wake') ?? ''), /marked/);
+});
+
 test('watch: connecting with a code', async h => {
   let polls = 0;
   await h.context.route(/functions\/v1\/watch/, async route => {

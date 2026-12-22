@@ -23,6 +23,7 @@ import { checkRunning, listen, stop } from './data/live.js';
 import { kgDown, kgUp, stepDown, stepUp } from './steps.js';
 import { log } from './data/diag.js';
 import { icon } from './icons.js';
+import { note, wakeLines } from './wake.js';
 
 setSource('apple-watch');
 
@@ -63,7 +64,8 @@ const ui = document.getElementById('ui');
 
 // What the screen shows right now (the data itself is in `state`).
 const view = {
-  screen: 'loading', // loading | pair | plans | confirm | training | log | finish | done | error
+  screen: 'loading', // loading | pair | plans | confirm | training | log | finish | done | error | wake
+  back: 'plans', // the screen to return to from the wake log
   pick: null, // plan id chosen, before Start
   at: 0, // position in the training's exercise list
   key: null, // that entry, so it stays put when the list changes
@@ -173,7 +175,7 @@ const screens = {
     if (view.at >= list.length) {
       return `${head}
         <div class="stats"><div><b>${exerciseCount(t)}</b><span>exercises</span></div><div><b>${setCount(t)}</b><span>sets</span></div><div><b>${fmtVolume(volume(t))}</b><span>volume</span></div></div>
-        <div class="row"><button class="go" data-do="askFinish">Finish</button></div>`;
+        <div class="row"><button data-do="wake">Wake log</button><button class="go" data-do="askFinish">Finish</button></div>`;
     }
     const e = list[view.at];
     const name = exerciseById(e.exerciseId)?.name ?? 'Exercise';
@@ -216,6 +218,11 @@ const screens = {
       ${nothing ? '<div class="muted" style="font-size:.8em">Nothing was logged.</div>' : ''}
       <div class="row"><button data-do="toTraining">Back</button><button class="go" data-do="finish">${nothing ? 'Discard' : 'Finish'}</button></div>`);
   },
+
+  // The wake log (js/wake.js), newest first. Opened by holding a finger on the
+  // screen for a second, or with "Wake log" on a training's end page.
+  wake: () => `<div class="list wake" id="list">${wakeLines().map(l => `<div>${esc(l)}</div>`).join('')}</div>
+    <div class="row"><button data-do="wakeBack">Back</button><button data-do="wakeBlack">Was black</button></div>`,
 
   done: () => center(0.5, `<div class="title" style="color:var(--accent)">${esc(view.message)}</div>
     <div class="row"><button class="go" data-do="plans">OK</button></div>`),
@@ -323,8 +330,18 @@ const actions = {
     }
     view.screen = 'done';
   },
+  wake() { openWake(); },
+  wakeBack() { view.screen = view.back; },
+  wakeBlack() { note('--- marked: the screen was black', false); },
   none() {},
 };
+
+function openWake() {
+  if (view.screen === 'wake') return;
+  note('log opened', false);
+  view.back = view.screen;
+  view.screen = 'wake';
+}
 
 let swiped = false;
 ui.addEventListener('click', e => {
@@ -367,6 +384,9 @@ function step(dir) {
   } else if (view.screen === 'plans') {
     const list = document.getElementById('list');
     if (list) { list.scrollTop -= dir * 40; view.listTop = list.scrollTop; }
+  } else if (view.screen === 'wake') {
+    const list = document.getElementById('list');
+    if (list) list.scrollTop -= dir * 40;
   }
 }
 
@@ -394,7 +414,7 @@ toMiddle();
 let y0 = null;
 ui.addEventListener('touchstart', e => { y0 = e.touches[0].clientY; swiped = false; }, { passive: true });
 ui.addEventListener('touchmove', e => {
-  if (y0 === null || view.screen === 'plans') return;
+  if (y0 === null || view.screen === 'plans' || view.screen === 'wake') return;
   e.preventDefault();
   const dy = y0 - e.touches[0].clientY;
   if (view.screen === 'log') {
@@ -420,6 +440,18 @@ document.addEventListener('touchend', e => {
   if (Date.now() - lastTouch < 350 && tap) { e.preventDefault(); if (!swiped) e.target.click?.(); }
   lastTouch = tap ? Date.now() : 0;
 }, { passive: false });
+// Holding a finger still on the screen for a second opens the wake log.
+let hold = null, hx = 0, hy = 0;
+document.addEventListener('touchstart', e => {
+  clearTimeout(hold);
+  hx = e.touches[0].clientX; hy = e.touches[0].clientY;
+  hold = setTimeout(() => { swiped = true; openWake(); render(); }, 1000);
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (Math.hypot(e.touches[0].clientX - hx, e.touches[0].clientY - hy) > 10) clearTimeout(hold);
+}, { passive: true });
+document.addEventListener('touchend', () => clearTimeout(hold), { passive: true });
+document.addEventListener('touchcancel', () => clearTimeout(hold), { passive: true });
 document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
 document.addEventListener('gesturestart', e => e.preventDefault(), { passive: false });
 

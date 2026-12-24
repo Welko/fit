@@ -97,6 +97,38 @@ test('a training with a connection', async h => {
   assert.equal(serverSets(t[0]).length, 4);
 });
 
+test('a break goes on when an exercise is added, and ends with its first set', async h => {
+  await h.open();
+  await startTraining(h);
+  await addExercise(h, 'Row');
+  await logSet(h, 0, 0, 8, 40);
+  await h.tap('[data-act="takeBreak"]');
+  await h.page.waitForSelector('[data-act="endBreak"]');
+  await addExercise(h, 'Squat');
+  await h.page.waitForSelector('.ex >> nth=1');
+  assert.ok(await h.page.$('.dock [data-act="endBreak"]'), 'the break still runs');
+  const items = () => h.page.evaluate(async () => (await import('./js/data/state.js')).state.trainings[0].items);
+  const t0 = await items();
+  assert.equal(t0[1].breakSeconds, null);
+  assert.equal(t0[2].start, null, 'the new exercise waits');
+  await logSet(h, 2, 0, 5, 60);
+  await h.page.waitForSelector('.dock [data-act="takeBreak"]');
+  assert.ok(await h.page.$('.brk .brmin'), 'the break card shows its length');
+  const t1 = await items();
+  assert.notEqual(t1[1].breakSeconds, null, 'the break ended');
+  assert.ok(t1[2].start >= t1[1].breakStartedAt, 'the exercise started with its set');
+  // Back to rows during the next break, with a waiting exercise after it: the break is the rest before that set.
+  await h.tap('[data-act="takeBreak"]');
+  await addExercise(h, 'Row');
+  await h.type(set(0, 1, 'value'), '8');          // the break becomes the row above: kg moves down one
+  await h.type(set(0, 2, 'weight'), '40');
+  await h.page.waitForSelector('.dock [data-act="takeBreak"]');
+  const t2 = await items();
+  assert.equal(t2.filter(i => i.kind === 'break').length, 1, 'the second break became a rest row');
+  assert.equal(t2[0].sets.length, 3);
+  assert.ok(t2[0].sets[1].isBreak);
+});
+
 test('a plan shared with a code is imported by typing the code', async h => {
   await h.open('#/plans');
   await h.page.waitForSelector('a[href="#/plans/new"]');

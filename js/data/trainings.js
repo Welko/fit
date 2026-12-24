@@ -106,12 +106,12 @@ function addItem(training, fields, at = training.items.length) {
 
 /**
  * In a training in progress, a new exercise starts now and ends the one
- * before (unless that one already has an end time). Exercises added to a
- * finished training get no times.
+ * before (unless that one already has an end time). During a break it waits
+ * instead: the break goes on, and the exercise starts with its first set
+ * (logSet). Exercises added to a finished training get no times.
  */
 export function addExercise(training, exerciseId) {
-  endBreaks(training);
-  if (training.end !== null) return addItem(training, { exerciseId });
+  if (training.end !== null || training.items.some(isRunningBreak)) return addItem(training, { exerciseId });
   const now = Date.now();
   endExercises(training, now);
   return addItem(training, { exerciseId, start: now });
@@ -136,10 +136,10 @@ export function endBreaks(training) {
   if (running.length) changed(training);
 }
 
-/** The ended break at the end of the training, which can be resumed. */
+/** The ended break at the end of the training (past exercises waiting after it), which can be resumed. */
 export function lastEndedBreak(training) {
-  const last = training.items.at(-1);
-  return last?.kind === 'break' && !isRunningBreak(last) ? last : null;
+  const last = training.items[lastBreakAt(training)];
+  return last && !isRunningBreak(last) ? last : null;
 }
 
 /** Runs the last break again from its start, as if it had never ended. */
@@ -162,19 +162,48 @@ export function resumeBreak(training) {
  * note on the break. Returns true if it did.
  */
 export function takeBreakAsRest(training, item, set) {
-  const brk = training.items.at(-1);
-  if (brk?.kind !== 'break' || brk.note || !training.items.includes(item) || !loggedSets(item).some(s => s !== set)) return false;
+  const k = lastBreakAt(training);
+  const brk = training.items[k];
+  if (!brk || brk.note || !training.items.includes(item) || !loggedSets(item).some(s => s !== set)) return false;
   const seconds = isRunningBreak(brk) ? Math.round((Date.now() - brk.breakStartedAt) / 1000) : brk.breakSeconds;
   const row = { id: null, clientId: newId(), position: 0, value: seconds, weight: null, continues: false, isBreak: true };
   item.sets.splice(item.sets.indexOf(set), 0, row);
-  training.items.pop();
-  const reopened = training.end === null && training.items.at(-1) === item && item.end !== null;
+  training.items.splice(k, 1);
+  const reopened = training.end === null && training.items[k - 1] === item && item.end !== null;
   if (reopened) item.end = null; // the exercise right before the break goes on
   // put back if this new set is emptied again (removeSet)
   // (by id: the training is copied when saved on the phone and opened again)
-  Object.assign(set, { fromBreak: brk, breakRow: row.clientId, breakAfter: training.items.at(-1)?.clientId ?? null, reopened });
+  Object.assign(set, { fromBreak: brk, breakRow: row.clientId, breakAfter: training.items[k - 1]?.clientId ?? null, reopened });
   changed(training);
   return true;
+}
+
+/** An exercise added during a break, with nothing logged yet (addExercise). */
+const isWaiting = (training, item) => training.end === null && item.kind === 'exercise' && item.start === null && !loggedSets(item).length;
+
+/** Index of the training's last item if it is a break (past exercises waiting after it), else -1. */
+function lastBreakAt(training) {
+  let k = training.items.length - 1;
+  while (k >= 0 && isWaiting(training, training.items[k])) k--;
+  return training.items[k]?.kind === 'break' ? k : -1;
+}
+
+/**
+ * A set just logged in a training in progress: it takes the last break as its
+ * rest (takeBreakAsRest), or else ends a running break; an exercise waiting
+ * since the break starts now. Returns true if the break became a rest row.
+ */
+export function logSet(training, item, set) {
+  if (takeBreakAsRest(training, item, set)) return true;
+  if (training.end !== null) return false;
+  endBreaks(training);
+  if (item.kind === 'exercise' && item.start === null) {
+    const now = Date.now();
+    endExercises(training, now);
+    item.start = now;
+    changed(training);
+  }
+  return false;
 }
 
 /** A break between two exercises, added afterwards: as long as the gap between them, else a minute. */
@@ -233,11 +262,13 @@ export function removeSet(item, set) {
   const training = trainingOf(item);
   const isLastItem = training?.items.at(-1) === item;
   let restore = false;
-  if (set.fromBreak && (training?.items.at(-1)?.clientId ?? null) === set.breakAfter) {
-    // Nothing was added after it: the break goes back to the end of the training.
+  const after = set.fromBreak ? training.items.findIndex(i => i.clientId === set.breakAfter) : -1;
+  if (set.fromBreak && (after >= 0 || set.breakAfter === null)
+    && training.items.slice(after + 1).every(i => i !== item && isWaiting(training, i))) {
+    // Nothing was logged after it: the break goes back where it was.
     restore = true;
     item.sets = item.sets.filter(s => s.clientId !== (set.breakRow?.clientId ?? set.breakRow));
-    training.items.push(set.fromBreak);
+    training.items.splice(after + 1, 0, set.fromBreak);
     if (set.reopened && training.end === null) item.end = set.fromBreak.breakStartedAt ?? item.end;
   } else if (isLastItem && wasLast && !set.isBreak && training.end === null && item.sets.at(-1)?.isBreak && item.sets.length > 1) {
     restore = true;

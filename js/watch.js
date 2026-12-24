@@ -13,7 +13,7 @@ import { db, hasWebSocket } from './supabase.js';
 import { state, resetState, currentTraining, exerciseById, planById } from './data/state.js';
 import { openLocal, refreshFromServer } from './data/load.js';
 import {
-  startTraining, setTrainingPlan, addExercise, addSet, saveSet, takeBreakAsRest, startBreak, endBreaks,
+  startTraining, setTrainingPlan, addExercise, addSet, saveSet, logSet, startBreak, endBreaks,
   resumeBreak, lastEndedBreak, isRunningBreak, loggedSets, setNumbers, finishTraining, archiveTraining,
 } from './data/trainings.js';
 import { remainingItems } from './data/plans.js';
@@ -306,7 +306,7 @@ const actions = {
     const set = addSet(item);
     set.value = view.reps;
     set.weight = isTimed(e.exerciseId) ? null : view.kg;
-    takeBreakAsRest(t, item, set); // a set right before the last break turns it into a rest row
+    logSet(t, item, set); // a set after a break: the break becomes its rest row, or ends
     saveSet(item);
     view.key = item.clientId; // stay on it (it may have moved up from "Up next")
   },

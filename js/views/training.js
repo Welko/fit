@@ -6,7 +6,7 @@ import { fmtTarget, remainingItems } from '../data/plans.js';
 import { syncLabel } from '../data/sync.js';
 import {
   addExercise, addSet, archiveTraining, dropEmptyExercises, loggedSets, endBreaks, finishTraining, isRunningBreak, isRunningExercise, setNumbers,
-  lastEndedBreak, resumeBreak, takeBreakAsRest, cycleRow, addBreakAt,
+  lastEndedBreak, resumeBreak, logSet, cycleRow, addBreakAt,
   removeItem, removeSet, saveEnd, saveItem, saveSet, saveStart, saveTrainingNote, setPrevWeek, setTrainingPlan, startBreak,
 } from '../data/trainings.js';
 import { previousSets } from '../stats.js';
@@ -304,7 +304,9 @@ function editSet(item, el) {
     set = addSet(item);
     const k = el.dataset.k;
     let at = i;
-    if (takeBreakAsRest(shown(), item, set)) {
+    const running = shown().items.findIndex(isRunningBreak);
+    const waited = item.start === null;
+    if (logSet(shown(), item, set)) {
       // The break becomes the row above; this row and the ones after move down one.
       row.insertAdjacentHTML('beforebegin', setRow(shown(), item, k, i));
       at = i + 1;
@@ -313,6 +315,13 @@ function editSet(item, el) {
       const times = el.closest('.ex').querySelector('.extimes');
       if (times) times.outerHTML = timesRow(shown(), item, k); // the exercise runs again
       const button = document.querySelector('.dock [data-act="endBreak"], .dock [data-act="resumeBreak"]');
+      if (button) button.outerHTML = breakButton(shown());
+    } else if (running >= 0 && !isRunningBreak(shown().items[running])) {
+      // The set ended the break: its card shows its length, and the exercise (if it waited) its times.
+      document.querySelectorAll('.ex, .brk')[running].outerHTML = breakCard(shown().items[running], running);
+      const times = el.closest('.ex').querySelector('.extimes');
+      if (times && waited) times.outerHTML = timesRow(shown(), item, el.dataset.k);
+      const button = document.querySelector('.dock [data-act="endBreak"]');
       if (button) button.outerHTML = breakButton(shown());
     }
     row.querySelector('.i').outerHTML = numberOnly(item, k, at);

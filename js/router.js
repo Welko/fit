@@ -8,8 +8,8 @@ import { confirmDialog } from './ui/dialog.js';
 import * as login from './views/login.js';
 import * as history from './views/history.js';
 import * as detail from './views/detail.js';
-import * as progress from './views/progress.js';
 import * as exercises from './views/exercises.js';
+import * as exercise from './views/exercise.js';
 import * as exerciseEdit from './views/exercise-edit.js';
 import * as training from './views/training.js';
 import * as plans from './views/plans.js';
@@ -17,7 +17,7 @@ import * as planEdit from './views/plan-edit.js';
 import * as settings from './views/settings.js';
 import * as admin from './views/admin.js';
 
-const ROUTES = { '': history, history, trainings: detail, progress, exercises, training, settings, plans, admin };
+const ROUTES = { '': history, history, trainings: detail, exercises, training, settings, plans, admin };
 const app = document.getElementById('app');
 let current = login;
 login.onRefresh(() => refresh());
@@ -26,9 +26,11 @@ let homeHash = '#/'; // the Home tab returns to the month last shown
 export const currentView = () => current;
 
 function resolve() {
-  const [name = '', param = null] = location.hash.replace(/^#\/?/, '').split('/');
+  const [name = '', param = null, sub = null] = location.hash.replace(/^#\/?/, '').split('/');
   if (!state.user || state.relogin) return [login, null];
-  if (name === 'exercises' && param) return [exerciseEdit, param];
+  // An exercise's page (its progress; the old #/progress/12 too), its details (…/edit), a new one
+  if (name === 'exercises' && param) return param === 'new' || sub === 'edit' ? [exerciseEdit, param] : [exercise, param];
+  if (name === 'progress') return param ? [exercise, param] : [exercises, null];
   if (name === 'plans' && param) return [planEdit, param];
   return [ROUTES[name] ?? home, param];
 }
@@ -58,9 +60,7 @@ app.addEventListener('click', async ev => {
   if (!link || !app.contains(link)) return;
   ev.preventDefault();
   ev.stopImmediatePropagation();
-  const ok = await confirmDialog({ title: 'Leave without saving?', text: 'Your changes will be lost.', ok: 'Leave', cancel: 'Keep editing' });
-  if (!ok) return;
-  current.discard?.();
+  if (!(await mayLeave())) return;
   leaving = true;
   try {
     link.click(); // the same tap again, now let through
@@ -68,6 +68,19 @@ app.addEventListener('click', async ev => {
     leaving = false;
   }
 }, true);
+
+/** True if the screen may be left: no unsaved changes, or the answer was to drop them. */
+async function mayLeave() {
+  if (!current.unsaved?.()) return true;
+  const ok = await confirmDialog({ title: 'Leave without saving?', text: 'Your changes will be lost.', ok: 'Leave', cancel: 'Keep editing' });
+  if (ok) current.discard?.();
+  return ok;
+}
+
+/** Goes to `hash` as a tap on a link would, from outside the screen (a sheet): asking first about unsaved changes. */
+export async function goAsking(hash) {
+  if (await mayLeave()) go(hash);
+}
 
 export function go(hash) {
   if (location.hash === hash) refresh();

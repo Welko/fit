@@ -46,7 +46,6 @@ function monthLink(key, iconName, label) {
 export function render(param) {
   const crown = state.profile.isAdmin ? `<a class="ic" href="#/admin" aria-label="Admin">${icon('crown')}</a>` : '';
   const head = topBar('Home', null, `${crown}<button class="ic" data-act="today" aria-label="Today">${icon('today')}</button>
-    <a class="ic" href="#/progress" aria-label="Progress">${icon('line')}</a>
     <a class="ic" href="#/settings" aria-label="Settings">${icon('gear')}</a>`);
   const months = [...new Set(state.trainings.map(t => monthKey(new Date(t.start))))]; // newest first
   if (!months.length) return `${head}<p class="mute">No trainings yet.</p>`;

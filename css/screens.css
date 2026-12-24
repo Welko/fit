@@ -79,9 +79,39 @@ a.hday:hover { background: var(--field); }
 .detail-actions { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
 
 /* Progress */
-.prog-head { display: flex; align-items: flex-start; gap: 12px; }
-.prog-head > div:first-child { flex: 1; }
-.prog-head .seg2 { width: 150px; }
+/* Exercise progress (ui/exercise-stats.js) */
+.exstats .seg3 { display: grid; grid-template-columns: 1fr 1fr 1fr; margin-top: 12px; padding: 3px; border-radius: 12px; background: var(--field); }
+.exstats .seg3 button { min-height: 40px; border-radius: 9px; color: var(--mute); font-weight: 600; }
+.exstats .seg3 button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgb(0 0 0 / .12); }
+.exstats .seg3 + .metric { margin-top: 8px; }
+.exstats > .mute + .seg3, .exstats > p.mute { margin-top: 12px; }
+.zoom { position: relative; margin: 12px -16px -16px; }
+.zscroll { margin-left: 40px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
+.zscroll::-webkit-scrollbar { display: none; }
+.zrow { position: relative; display: flex; width: max-content; padding-right: 16px; }
+.zgrid { position: absolute; left: 0; right: 0; height: 1px; background: var(--line); }
+.zline { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.zline path { fill: none; stroke: var(--c); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.zcol { position: relative; flex: none; min-width: 84px; border-left: 1px solid var(--line); color: var(--ink); text-decoration: none; }
+.zcol:first-of-type { border-left: 0; }
+.zplot { position: relative; height: 210px; }
+.zdot { position: absolute; left: 50%; z-index: 1; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%; background: var(--c); }
+.zdot.n { display: grid; place-items: center; width: 17px; height: 17px; margin: -8.5px 0 0 -8.5px; color: #fff; font: 700 10px var(--cond); font-style: normal; }
+.zdate { display: block; padding: 8px 8px 4px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.zl { display: grid; grid-template-columns: 12px max-content; align-items: baseline; column-gap: 4px; padding: 0 8px 14px; }
+.zl div { display: contents; }
+.zl .k { color: var(--mute); font-size: 11px; text-align: right; }
+.zl b { font: 600 14px var(--cond); white-space: nowrap; }
+.zl b i { margin: 0 1px; color: var(--mute); font: 500 11px var(--sans, system-ui); font-style: normal; }
+.zl .rest { grid-column: 2; color: var(--mute); font-size: 11px; }
+.zaxis { position: absolute; left: 0; top: 0; width: 40px; height: 210px; pointer-events: none; }
+.zaxis span { position: absolute; right: 6px; color: var(--mute); font-size: 12px; transform: translateY(-50%); }
+.zfade { position: absolute; left: 40px; top: 0; bottom: 0; z-index: 2; width: 36px; background: linear-gradient(90deg, var(--card), transparent); pointer-events: none; opacity: 0; transition: opacity .2s; }
+.zoom.left .zfade { opacity: 1; }
+.zolder { position: absolute; left: 44px; top: 170px; z-index: 3; display: flex; align-items: center; gap: 2px; padding: 6px 10px 6px 6px; border-radius: 999px;
+  background: var(--ink); color: var(--bg); font-size: 13px; font-weight: 600; box-shadow: 0 2px 8px rgb(0 0 0 / .2); }
+.zolder[hidden] { display: none; }
+.sheet .exstats { margin-top: 16px; }
 .hero { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; margin-top: 6px; }
 .hero .num { font-size: 44px; line-height: 1; }
 .fig { position: relative; height: 240px; margin: 4px 0 0; }
@@ -128,7 +158,6 @@ a.hday:hover { background: var(--field); }
 /* Settings */
 .account { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
 .account .who { flex: 1; overflow: hidden; text-overflow: ellipsis; }
-.prog-head + .metric { margin-top: 12px; }
 .img-hint { margin: -8px 0 18px; }
 .set button.i { position: relative; align-self: stretch; min-height: 40px; border-radius: 10px; touch-action: manipulation; }
 /* A blank number (a continuation) is easy to miss, so the tap area reaches the card edge and the input. */

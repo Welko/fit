@@ -4,7 +4,6 @@ const PATHS = {
   star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
   chev: '<path d="M9 5l7 7-7 7"/>',
-  line: '<path d="M4 19h16M5 15l4-5 4 3 6-7"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   note: '<path d="M5 5h14v15H5z"/><path d="M8 3v4M12 3v4M16 3v4M8 11h8M8 15h5"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',

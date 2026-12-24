@@ -3,7 +3,7 @@ import { fmtK, fmtSeconds } from '../format.js';
 const PAD = { left: 40, right: 10, top: 26, bottom: 24 };
 
 /** Round grid step for values up to `max`: 0.5, 1, 2 × a power of ten. */
-function niceStep(max) {
+export function niceStep(max) {
   const magnitude = 10 ** Math.floor(Math.log10(max));
   const ratio = max / magnitude;
   return magnitude * (ratio > 5 ? 2 : ratio > 2 ? 1 : 0.5);
@@ -11,7 +11,7 @@ function niceStep(max) {
 
 /** For seconds: whole steps of 5 s … 1 h, so the axis reads 5m, 10m, 15m. */
 const SECOND_STEPS = [5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600];
-const timeStep = max => SECOND_STEPS.find(s => max / s <= 5) ?? 3600 * Math.ceil(max / 18000);
+export const timeStep = max => SECOND_STEPS.find(s => max / s <= 5) ?? 3600 * Math.ceil(max / 18000);
 
 /** Draws weekly rows ({ from, week, value }) into an SVG, with a hover tip. */
 export function drawLineChart(svg, tip, { rows, unit }) {

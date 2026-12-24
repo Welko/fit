@@ -70,7 +70,7 @@ const sorted = list => [...list].map(x => JSON.stringify(x)).sort();
 
 test('every screen opens', async h => {
   await h.open();
-  const routes = ['#/', '#/progress', '#/exercises', '#/exercises/1', '#/exercises/new', '#/progress/1', '#/plans', '#/plans/1', '#/plans/new',
+  const routes = ['#/', '#/progress', '#/exercises', '#/exercises/1', '#/exercises/1/edit', '#/exercises/new', '#/progress/1', '#/plans', '#/plans/1', '#/plans/new',
     '#/settings', '#/training', `#/trainings/${h.fake.trainings()[0].id}`, `#/training/${h.fake.trainings()[0].id}`];
   for (const route of routes) {
     await h.page.goto(h.url + route);
@@ -396,7 +396,7 @@ test('a new exercise, favourite and plan without a connection', async h => {
   await newExercise(h, 'Cable fly');
   const tempId = await h.page.evaluate(async () => (await import('./js/data/state.js')).state.exercises.find(e => e.name === 'Cable fly').id);
   assert.ok(tempId < 0, 'a temporary id until the server makes it');
-  await h.page.goto(`${h.url}#/exercises/${tempId}`);
+  await h.page.goto(`${h.url}#/exercises/${tempId}/edit`);
   await h.tap('[data-act="favourite"]');
   await h.page.goto(`${h.url}#/`);
   await startTraining(h);
@@ -536,7 +536,7 @@ test('a refused change waits aside; the rest goes on', async h => {
   await h.page.goto(`${h.url}#/settings`);
   await h.type('[data-goal="2"]', '7');
   await h.page.locator('[data-goal="2"]').blur();
-  await h.page.goto(`${h.url}#/exercises/5`);
+  await h.page.goto(`${h.url}#/exercises/5/edit`);
   await h.tap('[data-act="favourite"]');
   await h.until(async () => (await import('./js/data/outbox.js')).failed().length === 1, { label: 'the goal marked as not saved' });
   await h.synced();
@@ -815,6 +815,52 @@ test('the weight dial: ±1 and ±1.25 first, then multiples of 2.5', async h => 
   await h.page.waitForTimeout(300);
   assert.equal(await h.page.inputValue(field), '62.5');
 });
+
+test("an exercise's progress: a column per training, older ones drawn on the way left, a tap opens the training", async h => {
+  await h.open('#/exercises');
+  await h.tap('.exl a[href="#/exercises/1"]');
+  await h.page.waitForSelector('.exstats .zcol');
+  const count = await h.page.evaluate(async () => {
+    const { state } = await import('./js/data/state.js');
+    return state.trainings.filter(t => t.items.some(i => i.exerciseId === 1 && i.sets.length)).length;
+  });
+  const columns = () => h.page.$$eval('.exstats .zcol', c => c.length);
+  assert.equal(await columns(), Math.min(20, count));
+  // The newest is on screen, on the right; the line goes through a dot of each column.
+  assert.ok(await h.page.$eval('.zscroll', s => s.scrollLeft > 0 && s.scrollLeft + s.clientWidth >= s.scrollWidth - 1), 'scrolled to the newest');
+  assert.ok(await h.page.isVisible('.zolder'), 'a sign that there is more on the left');
+  assert.equal((await h.page.getAttribute('.zline path', 'd')).split('L').length, await columns());
+  assert.match(await h.page.textContent('.zcol:last-of-type .zl'), /10×40kg/);
+  // All the way left: the rest is drawn.
+  for (let i = 0; i < 5; i++) await h.page.$eval('.zscroll', s => { s.scrollLeft = 0; s.dispatchEvent(new Event('scroll')); });
+  assert.equal(await columns(), count);
+  // The weekly views still work.
+  await h.tap('[data-stats-range="year"]');
+  await h.page.waitForSelector('.exstats .plot path', { state: 'attached' });
+  await h.tap('[data-stats-range="trainings"]');
+  await h.page.waitForSelector('.exstats .zcol');
+  // A training opens its page.
+  const href = await h.page.getAttribute('.zcol:last-of-type', 'href');
+  await h.tap('.zcol:last-of-type');
+  await h.page.waitForSelector('.detail-actions');
+  assert.equal(new URL(h.page.url()).hash, href);
+  // Details (and the star) one tap further.
+  await h.page.goto(`${h.url}#/exercises/1`);
+  await h.tap('.top a[href="#/exercises/1/edit"]');
+  await h.page.waitForSelector('[data-act="favourite"]');
+}, { fake: { trainings: 30 } });
+
+test('changing an exercise shows its progress; a training tapped there closes the sheet', async h => {
+  await h.page.goto(`${h.url}#/plans/1`);
+  await h.tap('.pitem [data-act="swap"][data-k="0"]');
+  await h.page.waitForSelector('.sheet .exstats .zcol');
+  await h.tap('.sheet [data-stats-range="max"]');
+  await h.page.waitForSelector('.sheet .exstats .plot path', { state: 'attached' });
+  await h.tap('.sheet [data-stats-range="trainings"]');
+  await h.tap('.sheet .zcol:last-of-type');
+  await h.page.waitForSelector('.detail-actions');
+  assert.equal(await h.page.$('.scrim'), null, 'the sheet closed');
+}, { fake: { trainings: 5 } });
 
 test('a plan exercise can be changed from its picture', async h => {
   await h.page.goto(`${h.url}#/plans/1`);

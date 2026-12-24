@@ -3,6 +3,8 @@ import { icon } from '../icons.js';
 import { state, visibleExercises } from '../data/state.js';
 import { dot, thumb } from './parts.js';
 import { openSheet } from './dialog.js';
+import { mountStats, statsCard } from './exercise-stats.js';
+import { goAsking } from '../router.js';
 
 /**
  * Favourites first, then all exercises by category.
@@ -49,18 +51,31 @@ export function pickExercise() {
   });
 }
 
-/** The exercise's photo and name, then the list to pick another one. Resolves with its id, or null. */
+/**
+ * The exercise's photo, name and progress, then the list to pick another one.
+ * Resolves with its id, or null. A training tapped in the progress closes the
+ * sheet and opens it.
+ */
 export function pickSwap(exercise) {
   return new Promise(resolve => {
     const html = `<div class="swaphead">${thumb(exercise, { large: true })}</div>
+      ${statsCard(exercise.id)}
       <h3 class="swapq">Change this exercise</h3>
       ${exerciseGrid({ pick: true, selected: exercise.id })}`;
     openSheet(exercise.name, html, {
       onClick(ev, close) {
+        const link = ev.target.closest('a[href^="#"]');
+        if (link) {
+          ev.preventDefault();
+          close();
+          goAsking(link.getAttribute('href'));
+          return;
+        }
         const tile = ev.target.closest('[data-pick]');
         if (tile) close(Number(tile.dataset.pick));
       },
       onClose: resolve,
     });
+    mountStats([...document.querySelectorAll('.scrim .sheet')].at(-1));
   });
 }

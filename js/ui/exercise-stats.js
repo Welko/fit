@@ -9,6 +9,12 @@
 // its largest weight, and a number in a dot counts the sets at that weight.
 // A line joins each training's heaviest dot. Below, the sets as on the
 // training's own page; tapping a column opens it.
+//
+// Between two trainings, a pill says how long the break was (3d, 2wk, 1mo,
+// 1yr 2mo): tinted from a week. From a month the trainings move apart; from
+// two months the line across is dashed with a break mark; from a year it stops,
+// and the years show in the space. A last, empty column, Today, has the break
+// since the last training before it. Dates in another year than this one show the year.
 import { esc } from '../dom.js';
 import { icon } from '../icons.js';
 import { state, exerciseById, keyOf } from '../data/state.js';
@@ -91,6 +97,44 @@ function scaleOf({ columns, timed }) {
   return { y, ticks, label: v => (timed ? fmtSeconds(Math.round(v)) : fmtK(v)) };
 }
 
+// Breaks between trainings
+
+const dayOf = ms => new Date(ms).setHours(0, 0, 0, 0);
+const daysBetween = (a, b) => Math.round((dayOf(b) - dayOf(a)) / 864e5);
+/** Whole calendar months from a to b (31 Jan → 28 Feb is 0). */
+function monthsBetween(a, b) {
+  const from = new Date(a);
+  const to = new Date(b);
+  const months = (to.getFullYear() - from.getFullYear()) * 12 + to.getMonth() - from.getMonth();
+  return to.getDate() < from.getDate() ? months - 1 : months;
+}
+
+/** A break from a to b: its pill text and its step ('', 'wk', 'mo', 'mo2' or 'yr'). */
+export function breakOf(a, b) {
+  const days = daysBetween(a, b);
+  const months = monthsBetween(a, b);
+  if (months >= 12) return { step: 'yr', text: `${Math.floor(months / 12)}yr${months % 12 ? ` ${months % 12}mo` : ''}` };
+  if (months >= 1) return { step: months >= 2 ? 'mo2' : 'mo', text: `${months}mo` };
+  if (days >= 14) return { step: 'wk', text: `${Math.round(days / 7)}wk` };
+  return { step: days >= 7 ? 'wk' : '', text: days ? `${days}d` : 'same day' };
+}
+
+/** What goes between an older training (at `a`) and the next one (at `b`): a pill, or a space with the pill. */
+function breakHtml(a, b) {
+  const { step, text } = breakOf(a, b);
+  const pill = `<span class="zgap ${step}">${text}</span>`;
+  if (step !== 'mo' && step !== 'mo2' && step !== 'yr') return `<span class="zat">${pill}</span>`;
+  const years = step === 'yr' ? `<span class="zyears">${new Date(a).getFullYear()} – ${new Date(b).getFullYear()}</span>` : '';
+  return `<span class="zspace ${step}">${years}${pill}</span>`;
+}
+
+function todayHtml(last) {
+  if (dayOf(last.start) === dayOf(Date.now())) return '';
+  return `<span class="zitem">${breakHtml(last.start, Date.now())}<span class="zcol ztoday">
+    <span class="zplot"></span><span class="zdate">Today</span>
+  </span></span>`;
+}
+
 function trainingsView(exercise, ranges) {
   const data = columnsOf(exercise);
   const label = data.weighted ? 'Heaviest set of each training' : data.timed ? 'Longest set of each training' : 'Most reps in a set, each training';
@@ -103,8 +147,9 @@ function trainingsView(exercise, ranges) {
       <div class="zaxis">${scale.ticks.map(v => `<span style="top:${scale.y(v)}px">${scale.label(v)}</span>`).join('')}</div>
       <div class="zscroll"><div class="zrow">
         ${scale.ticks.map(v => `<i class="zgrid" style="top:${scale.y(v)}px"></i>`).join('')}
-        <svg class="zline" height="${PLOT}"><path/></svg>
+        <svg class="zline" height="${PLOT}"></svg>
         ${shown.map(c => columnHtml(c, data, exercise, scale)).join('')}
+        ${todayHtml(data.columns[0].training)}
       </div></div>
       <div class="zfade"></div>
       <button class="zolder" data-stats-older hidden>${icon('back', 16)}Older</button>
@@ -121,24 +166,45 @@ function columnHtml(column, data, exercise, scale) {
   }).join('');
   const t = column.training;
   const href = t.end === null ? '#/training' : `#/trainings/${keyOf(t)}`;
-  return `<a class="zcol" href="${href}" data-at="${data.columns.indexOf(column)}">
+  const older = data.columns[data.columns.indexOf(column) + 1]?.training; // the one before it (its break)
+  const year = new Date(t.start).getFullYear();
+  const date = fmtDay(t.start) + (year === new Date().getFullYear() ? '' : ` <span class="y">${year}</span>`);
+  return `<span class="zitem">${older ? breakHtml(older.start, t.start) : ''}<a class="zcol" href="${href}" data-break="${older ? breakOf(older.start, t.start).step : ''}">
     <div class="zplot">${dots}</div>
-    <span class="zdate">${fmtDay(t.start)}</span>
+    <span class="zdate">${date}</span>
     <div class="zl">${rows}</div>
-  </a>`;
+  </a></span>`;
 }
 
-/** The line through each column's heaviest dot, from where the dots are laid out. */
+/**
+ * The line through each column's heaviest dot, from where the dots are laid
+ * out: dashed with a break mark across two months or more, none across a year.
+ */
 function drawLine(zoom) {
   const row = zoom.querySelector('.zrow');
   const svg = row.querySelector('.zline');
   const base = row.getBoundingClientRect();
-  const points = [...row.querySelectorAll('.zdot.peak')].map(dot => {
-    const r = dot.getBoundingClientRect();
-    return `${(r.left + r.width / 2 - base.left).toFixed(1)},${(r.top + r.height / 2 - base.top).toFixed(1)}`;
+  const columns = [...row.querySelectorAll('a.zcol')];
+  const points = columns.map(column => {
+    const r = column.querySelector('.zdot.peak').getBoundingClientRect();
+    return [r.left + r.width / 2 - base.left, r.top + r.height / 2 - base.top].map(n => Number(n.toFixed(1)));
+  });
+  let solid = '';
+  let dashed = '';
+  let marks = '';
+  columns.forEach((column, k) => {
+    if (!k || column.dataset.break === 'yr') return;
+    const segment = `M${points[k - 1]}L${points[k]}`;
+    if (column.dataset.break !== 'mo2') {
+      solid += segment;
+      return;
+    }
+    dashed += segment;
+    const [x, y] = [(points[k - 1][0] + points[k][0]) / 2, (points[k - 1][1] + points[k][1]) / 2];
+    marks += `M${x - 7},${y + 9}L${x - 1},${y - 9}M${x + 1},${y + 9}L${x + 7},${y - 9}`;
   });
   svg.setAttribute('width', row.scrollWidth);
-  svg.firstElementChild.setAttribute('d', points.length ? `M${points.join('L')}` : '');
+  svg.innerHTML = `<path d="${solid}"/><path class="dash" d="${dashed}"/><path class="gapmark" d="${marks}"/><path class="mark" d="${marks}"/>`;
 }
 
 function mountTrainings(card) {
@@ -161,7 +227,7 @@ function mountTrainings(card) {
       const next = data.columns.slice(drawn, drawn + BATCH).reverse();
       drawn += next.length;
       const width = scroller.scrollWidth;
-      zoom.querySelector('.zcol').insertAdjacentHTML('beforebegin', next.map(c => columnHtml(c, data, exercise, scale)).join(''));
+      zoom.querySelector('.zitem').insertAdjacentHTML('beforebegin', next.map(c => columnHtml(c, data, exercise, scale)).join(''));
       drawLine(zoom);
       scroller.scrollLeft += scroller.scrollWidth - width;
     }

@@ -824,13 +824,25 @@ test("an exercise's progress: a column per training, older ones drawn on the way
     const { state } = await import('./js/data/state.js');
     return state.trainings.filter(t => t.items.some(i => i.exerciseId === 1 && i.sets.length)).length;
   });
-  const columns = () => h.page.$$eval('.exstats .zcol', c => c.length);
+  const columns = () => h.page.$$eval('.exstats a.zcol', c => c.length);
   assert.equal(await columns(), Math.min(20, count));
   // The newest is on screen, on the right; the line goes through a dot of each column.
   assert.ok(await h.page.$eval('.zscroll', s => s.scrollLeft > 0 && s.scrollLeft + s.clientWidth >= s.scrollWidth - 1), 'scrolled to the newest');
   assert.ok(await h.page.isVisible('.zolder'), 'a sign that there is more on the left');
   assert.equal((await h.page.getAttribute('.zline path', 'd')).split('L').length, await columns());
-  assert.match(await h.page.textContent('.zcol:last-of-type .zl'), /10×40kg/);
+  assert.match(await h.page.textContent('a.zcol >> nth=-1'), /10×40kg/);
+  // The breaks between trainings (two days each here), and how long ago the last one was.
+  assert.equal(await h.page.textContent('.zgap >> nth=-2'), '2d');
+  assert.equal((await h.page.textContent('.ztoday')).trim(), 'Today');
+  assert.equal(await h.page.textContent('.zgap >> nth=-1'), '2d', 'the break since the last training, before Today');
+  const breaks = await h.page.evaluate(async () => {
+    const { breakOf } = await import('./js/ui/exercise-stats.js');
+    const at = s => new Date(s).getTime();
+    return [['2026-03-02', '2026-03-02'], ['2026-03-02', '2026-03-05'], ['2026-03-02', '2026-03-10'], ['2026-03-02', '2026-03-30'],
+      ['2026-01-31', '2026-02-28'], ['2026-01-31', '2026-03-01'], ['2026-01-10', '2026-03-12'], ['2025-02-10', '2026-04-12']]
+      .map(([a, b]) => { const x = breakOf(at(a), at(b)); return `${x.text} ${x.step}`; });
+  });
+  assert.deepEqual(breaks, ['same day ', '3d ', '8d wk', '4wk wk', '4wk wk', '1mo mo', '2mo mo2', '1yr 2mo yr']);
   // All the way left: the rest is drawn.
   for (let i = 0; i < 5; i++) await h.page.$eval('.zscroll', s => { s.scrollLeft = 0; s.dispatchEvent(new Event('scroll')); });
   assert.equal(await columns(), count);
@@ -840,8 +852,8 @@ test("an exercise's progress: a column per training, older ones drawn on the way
   await h.tap('[data-stats-range="trainings"]');
   await h.page.waitForSelector('.exstats .zcol');
   // A training opens its page.
-  const href = await h.page.getAttribute('.zcol:last-of-type', 'href');
-  await h.tap('.zcol:last-of-type');
+  const href = await h.page.getAttribute('a.zcol >> nth=-1', 'href');
+  await h.tap('a.zcol >> nth=-1');
   await h.page.waitForSelector('.detail-actions');
   assert.equal(new URL(h.page.url()).hash, href);
   // Details (and the star) one tap further.
@@ -857,7 +869,7 @@ test('changing an exercise shows its progress; a training tapped there closes th
   await h.tap('.sheet [data-stats-range="max"]');
   await h.page.waitForSelector('.sheet .exstats .plot path', { state: 'attached' });
   await h.tap('.sheet [data-stats-range="trainings"]');
-  await h.tap('.sheet .zcol:last-of-type');
+  await h.tap('.sheet a.zcol >> nth=-1');
   await h.page.waitForSelector('.detail-actions');
   assert.equal(await h.page.$('.scrim'), null, 'the sheet closed');
 }, { fake: { trainings: 5 } });

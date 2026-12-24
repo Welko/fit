@@ -92,8 +92,29 @@ a.hday:hover { background: var(--field); }
 .zgrid { position: absolute; left: 0; right: 0; height: 1px; background: var(--line); }
 .zline { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
 .zline path { fill: none; stroke: var(--c); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.zline .dash { stroke-dasharray: 2 6; }
+.zline .gapmark { stroke: var(--card); stroke-width: 7; stroke-linecap: butt; }
+.zline .mark { stroke: var(--mute); stroke-width: 1.6; }
 .zcol { position: relative; flex: none; min-width: 84px; border-left: 1px solid var(--line); color: var(--ink); text-decoration: none; }
-.zcol:first-of-type { border-left: 0; }
+.zitem { display: contents; }
+.zitem:first-of-type .zcol { border-left: 0; }
+.zat { position: relative; flex: none; width: 0; }
+.zgap { position: absolute; top: 196px; left: 0; z-index: 2; padding: 2px 6px; border-radius: 999px; background: var(--field); color: var(--mute);
+  font-size: 11px; font-weight: 600; white-space: nowrap; transform: translateX(-50%); }
+.zgap.wk, .zgap.mo { background: color-mix(in oklab, var(--c) 18%, var(--card)); color: var(--ink); }
+.zgap.mo2 { background: var(--c); color: #fff; }
+.zgap.yr { background: var(--ink); color: var(--bg); }
+.zspace { position: relative; flex: none; width: 36px; border-left: 1px dashed var(--line);
+  background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in oklab, var(--ink) 5%, transparent) 6px 12px); }
+.zspace .zgap { left: 50%; }
+.zspace.mo2 { width: 56px; }
+.zspace.yr { width: 76px; background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in oklab, var(--ink) 9%, transparent) 6px 12px); }
+.zspace + .zcol { border-left-style: dashed; }
+.zyears { position: absolute; top: 104px; left: 50%; color: color-mix(in oklab, var(--ink) 30%, transparent); font: 700 22px var(--cond); white-space: nowrap; transform: translate(-50%, -50%) rotate(-90deg); }
+.zdate .y { color: var(--mute); font-weight: 500; }
+.ztoday { display: block; width: 64px; min-width: 0; color: var(--mute);
+  background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in oklab, var(--ink) 4%, transparent) 6px 12px); }
+.ztoday .zplot { display: block; }
 .zplot { position: relative; height: 210px; }
 .zdot { position: absolute; left: 50%; z-index: 1; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%; background: var(--c); }
 .zdot.n { display: grid; place-items: center; width: 17px; height: 17px; margin: -8.5px 0 0 -8.5px; color: #fff; font: 700 10px var(--cond); font-style: normal; }
@@ -108,7 +129,7 @@ a.hday:hover { background: var(--field); }
 .zaxis span { position: absolute; right: 6px; color: var(--mute); font-size: 12px; transform: translateY(-50%); }
 .zfade { position: absolute; left: 40px; top: 0; bottom: 0; z-index: 2; width: 36px; background: linear-gradient(90deg, var(--card), transparent); pointer-events: none; opacity: 0; transition: opacity .2s; }
 .zoom.left .zfade { opacity: 1; }
-.zolder { position: absolute; left: 44px; top: 170px; z-index: 3; display: flex; align-items: center; gap: 2px; padding: 6px 10px 6px 6px; border-radius: 999px;
+.zolder { position: absolute; left: 44px; top: 156px; z-index: 3; display: flex; align-items: center; gap: 2px; padding: 6px 10px 6px 6px; border-radius: 999px;
   background: var(--ink); color: var(--bg); font-size: 13px; font-weight: 600; box-shadow: 0 2px 8px rgb(0 0 0 / .2); }
 .zolder[hidden] { display: none; }
 .sheet .exstats { margin-top: 16px; }

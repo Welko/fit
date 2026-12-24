@@ -846,9 +846,22 @@ test("an exercise's progress: a column per training, older ones drawn on the way
   // All the way left: the rest is drawn.
   for (let i = 0; i < 5; i++) await h.page.$eval('.zscroll', s => { s.scrollLeft = 0; s.dispatchEvent(new Event('scroll')); });
   assert.equal(await columns(), count);
-  // The weekly views still work.
+  // On top, the year and quarter of the trainings on screen.
+  assert.match(await h.page.textContent('.zq b >> nth=-1'), /^\d{4} Q[1-4]$/);
+  // 1 year: a line through each training; a tap shows the nearest one with its sets, the heaviest marked.
   await h.tap('[data-stats-range="year"]');
-  await h.page.waitForSelector('.exstats .plot path', { state: 'attached' });
+  await h.page.waitForSelector('.exstats .ychart .yline', { state: 'attached' });
+  assert.equal(await h.page.textContent('.exsub'), 'Heaviest set of each training');
+  assert.equal((await h.page.getAttribute('.yline', 'd')).split('L').length, count);
+  const box = await h.page.locator('.ychart').boundingBox();
+  await h.page.mouse.click(box.x + box.width - 8, box.y + 120);
+  await h.page.waitForSelector('.yd');
+  assert.match(await h.page.textContent('.yd .h b'), /\d{4}$/, 'the date, with the year');
+  assert.deepEqual(await h.page.$$eval('.yd b.hi', b => b.map(x => x.textContent)), ['10×40kg']);
+  assert.ok(await h.page.$('.yd a[href^="#/trainings/"]'), 'Open');
+  await h.tap('[data-stats-range="max"]');
+  await h.page.waitForSelector('.exstats .ychart .yline', { state: 'attached' });
+  assert.equal(await h.page.$('.yd'), null, 'nothing tapped yet');
   await h.tap('[data-stats-range="trainings"]');
   await h.page.waitForSelector('.exstats .zcol');
   // A training opens its page.
@@ -862,12 +875,56 @@ test("an exercise's progress: a column per training, older ones drawn on the way
   await h.page.waitForSelector('[data-act="favourite"]');
 }, { fake: { trainings: 30 } });
 
+test("the Trainings view's axis fits the trainings on screen", async h => {
+  await h.open('#/exercises');
+  await h.page.evaluate(async () => { // the older ones heavier
+    const { state } = await import('./js/data/state.js');
+    for (const t of state.trainings.slice(10)) for (const item of t.items) if (item.exerciseId === 1) for (const s of item.sets) s.weight = 80;
+  });
+  await h.tap('.exl a[href="#/exercises/1"]');
+  await h.page.waitForSelector('.exstats .zcol');
+  const axis = () => h.page.$$eval('.zaxis span', s => s.map(x => Number(x.textContent)));
+  const newest = await axis();
+  assert.ok(newest.includes(40) && Math.max(...newest) < 80, `newest: ${newest}`);
+  for (let i = 0; i < 5; i++) await h.page.$eval('.zscroll', s => { s.scrollLeft = 0; s.dispatchEvent(new Event('scroll')); });
+  const oldest = await axis();
+  assert.ok(oldest.includes(80) && Math.min(...oldest) > 40, `oldest: ${oldest}`);
+  // The dots and the line follow.
+  const top = await h.page.$eval('a.zcol .zdot', d => parseFloat(d.style.top));
+  assert.ok(top > 14 && top < 196, `a dot inside the plot: ${top}`);
+}, { fake: { trainings: 30 } });
+
+test('progress over many trainings: a point per week, a tapped week shows its heaviest training, and all of them in Trainings', async h => {
+  await h.open('#/exercises/1');
+  await h.page.waitForSelector('.exstats .zcol');
+  await h.tap('[data-stats-range="max"]');
+  await h.page.waitForSelector('.ychart .yline', { state: 'attached' });
+  assert.equal(await h.page.textContent('.exsub'), 'Heaviest set per week');
+  const box = await h.page.locator('.ychart').boundingBox();
+  await h.page.mouse.click(box.x + box.width / 2, box.y + 120);
+  await h.page.waitForSelector('.yd .all');
+  assert.match(await h.page.textContent('.yd .h b'), /^Week \d+, \d{4}$/);
+  const n = Number((await h.page.textContent('.yd .sub')).match(/^(\d+) trainings · the heaviest:$/)[1]);
+  assert.ok(n >= 3 && n <= 4, `trainings in a week, two days apart: ${n}`);
+  assert.equal((await h.page.textContent('.yd .all')).trim(), `See all ${n} in Trainings`);
+  const key = await h.page.getAttribute('.yd .all', 'data-stats-see');
+  await h.tap('.yd .all');
+  await h.page.waitForSelector('.exstats .zcol');
+  assert.equal(await h.page.getAttribute('[data-stats-range="trainings"]', 'class'), 'on');
+  const onScreen = await h.page.evaluate(k => {
+    const view = document.querySelector('.zscroll').getBoundingClientRect();
+    const column = document.querySelector(`a.zcol[data-k="${k}"]`).getBoundingClientRect();
+    return column.left >= view.left - 1 && column.right <= view.right + 1;
+  }, key);
+  assert.ok(onScreen, "the week's last training is on screen");
+}, { fake: { trainings: 200 } });
+
 test('changing an exercise shows its progress; a training tapped there closes the sheet', async h => {
   await h.page.goto(`${h.url}#/plans/1`);
   await h.tap('.pitem [data-act="swap"][data-k="0"]');
   await h.page.waitForSelector('.sheet .exstats .zcol');
   await h.tap('.sheet [data-stats-range="max"]');
-  await h.page.waitForSelector('.sheet .exstats .plot path', { state: 'attached' });
+  await h.page.waitForSelector('.sheet .exstats .ychart .yline', { state: 'attached' });
   await h.tap('.sheet [data-stats-range="trainings"]');
   await h.tap('.sheet a.zcol >> nth=-1');
   await h.page.waitForSelector('.detail-actions');

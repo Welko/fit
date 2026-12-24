@@ -580,6 +580,34 @@ select pg_temp.fails($q$select public.sync_training('{"v": 1}')$q$);
 select pg_temp.fails($q$select public.save_plan('{"client_id": "33333333-0000-0000-0000-000000000002", "name": "anon", "abbr": "AN"}')$q$);
 select pg_temp.as_admin();
 
+-- Sharing a plan with a code (0023).
+select pg_temp.as_user('aaaaaaaa-0000-0000-0000-00000000000a');
+select set_config('rls_test.code', public.share_plan('{"reps_plan": 1, "name": "Shared", "abbr": "SH", "items": [{"exercise": "Push-ups", "sets": 3}]}'), true);
+select pg_temp.eq($q$select (current_setting('rls_test.code') ~ '^[2-9A-HJ-NP-Z]{8}$')::int$q$, 1);
+select pg_temp.fails($q$select public.share_plan('{"name": "not a plan"}')$q$);
+select pg_temp.fails($q$select count(*) from public.plan_shares$q$);                        -- not readable directly
+select pg_temp.fails($q$insert into public.plan_shares (code, plan) values ('AAAAAAAA', '{}')$q$);
+select pg_temp.as_admin();
+select pg_temp.as_user('bbbbbbbb-0000-0000-0000-00000000000b');
+select pg_temp.fails($q$select count(*) from public.plan_shares$q$);
+-- Another user copies it, typed in any case and with the dash.
+select pg_temp.eq(format($q$select (public.import_plan_share(%L)->>'name' = 'Shared')::int$q$,
+  lower(left(current_setting('rls_test.code'), 4) || '-' || right(current_setting('rls_test.code'), 4))), 1);
+select pg_temp.eq($q$select (public.import_plan_share('22222222') is null)::int$q$, 1);     -- no such code
+-- At most 10 tries a minute (2 so far, 8 more are allowed).
+select pg_temp.eq($q$select count(*) from (select public.import_plan_share('22222222') from generate_series(1, 8)) x$q$, 8);
+select pg_temp.fails($q$select public.import_plan_share('22222222')$q$);
+select pg_temp.as_admin();
+-- A code that ran out is not found.
+update public.plan_shares set expires_at = now() - interval '1 minute' where code = current_setting('rls_test.code');
+delete from private.plan_share_tries;
+select pg_temp.as_user('bbbbbbbb-0000-0000-0000-00000000000b');
+select pg_temp.eq(format($q$select (public.import_plan_share(%L) is null)::int$q$, current_setting('rls_test.code')), 1);
+select pg_temp.as_admin();
+set local role anon;
+select pg_temp.fails($q$select public.import_plan_share('22222222')$q$);
+select pg_temp.as_admin();
+
 rollback;
 -- Only reached if nothing above failed.
 select 'ALL RLS TESTS PASSED' as result;

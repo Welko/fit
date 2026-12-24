@@ -3,7 +3,7 @@ import { firstChars } from '../text.js';
 import { icon } from '../icons.js';
 import { fmtSeconds, initials, parseDuration, parseNumber } from '../format.js';
 import { state, exerciseById, planById } from '../data/state.js';
-import { deletePlan, planProblem, planToJson, savePlan, setsPerGroup } from '../data/plans.js';
+import { deletePlan, fmtCode, planProblem, planToJson, savePlan, setsPerGroup, sharePlanCode } from '../data/plans.js';
 import { categoryChip, colorVar, legend, planThumb, thumb, topBar } from '../ui/parts.js';
 import { goalTrainings, setsByCategory } from '../stats.js';
 import { startOfWeek } from '../dates.js';
@@ -181,7 +181,7 @@ export function input(el) {
 function pickShare() {
   const option = (value, name, sub) => `<button class="opt" data-how="${value}"><span class="meta"><span class="name">${name}</span><br><span class="mute small">${sub}</span></span></button>`;
   return new Promise(resolve => {
-    openSheet('Share plan', option('image', 'Image', 'A picture of the plan, for chats or Photos')
+    openSheet('Share plan', option('image', 'Image', 'A picture of the plan, with a code to copy it in Reps')
       + option('file', 'File', 'For importing into Reps'), {
       onClick(ev, close) {
         const button = ev.target.closest('[data-how]');
@@ -247,9 +247,17 @@ export const actions = {
     const how = await pickShare();
     if (!how) return;
     const base = plan.name.replace(/[^\w -]+/g, '').trim() || 'plan';
-    const file = how === 'image'
-      ? new File([await viewImage(planSheet(plan))], `${base}.png`, { type: 'image/png' })
-      : new File([JSON.stringify(planToJson(plan), null, 2)], `${base}.json`, { type: 'application/json' });
-    await shareFile(file);
+    if (how === 'file') {
+      return shareFile(new File([JSON.stringify(planToJson(plan), null, 2)], `${base}.json`, { type: 'application/json' }));
+    }
+    // A picture, with a code to copy the plan (needs a connection; without one, the picture alone).
+    let code = null;
+    try {
+      code = await sharePlanCode(plan);
+    } catch (error) {
+      toast(error.kind === 'network' ? 'No connection: the picture goes without a code.' : error.message);
+    }
+    const file = new File([await viewImage(planSheet(plan, { code }))], `${base}.png`, { type: 'image/png' });
+    await shareFile(file, code ? `Copy “${plan.name}” in Reps with the code ${fmtCode(code)} (Plans → Import plan, for 7 days).` : undefined);
   },
 };

@@ -97,6 +97,40 @@ test('a training with a connection', async h => {
   assert.equal(serverSets(t[0]).length, 4);
 });
 
+test('a plan shared with a code is imported by typing the code', async h => {
+  await h.open('#/plans');
+  await h.page.waitForSelector('a[href="#/plans/new"]');
+  // Share a plan (as a picture would): a code, and the copy behind it has no notes.
+  const code = await h.page.evaluate(async () => {
+    const { state } = await import('./js/data/state.js');
+    const { sharePlanCode } = await import('./js/data/plans.js');
+    const plan = { ...state.plans[0], note: 'private', items: state.plans[0].items.map(i => ({ ...i, note: 'mine' })) };
+    return sharePlanCode(plan);
+  });
+  assert.match(code, /^[2-9A-HJ-NP-Z]{8}$/);
+  const shared = [...h.fake.shares.values()][0];
+  assert.equal(shared.note, null);
+  assert.ok(shared.items.every(i => i.note === null), 'no notes in the copy');
+  const before = await h.page.evaluate(async () => (await import('./js/data/state.js')).state.plans.length);
+  // Import plan → type the code (lower case, it is put right) → Import plan.
+  await h.tap('[data-act="importPlan"]');
+  await h.page.click('.sheet [data-code]');
+  await h.page.keyboard.type(code.toLowerCase());
+  assert.equal(await h.page.inputValue('.sheet [data-code]'), `${code.slice(0, 4)}-${code.slice(4)}`);
+  await h.tap('.sheet [data-import-code]');
+  await h.page.waitForSelector('.sheet', { state: 'detached' });
+  assert.match(new URL(h.page.url()).hash, /^#\/plans\/-?\d+$/, 'the imported plan opens');
+  assert.equal(await h.page.evaluate(async () => (await import('./js/data/state.js')).state.plans.length), before + 1);
+  // A wrong code: a message, nothing added.
+  await h.page.goto(h.url + '#/plans');
+  await h.tap('[data-act="importPlan"]');
+  await h.page.fill('.sheet [data-code]', '2222-2222');
+  await h.tap('.sheet [data-import-code]');
+  await h.page.waitForSelector('.toast:has-text("No plan with this code")');
+  await h.synced();
+  assert.equal(h.fake.db.plans.length, before + 1);
+});
+
 test('a finished training counts towards the week before', async h => {
   await h.open();
   await startTraining(h);

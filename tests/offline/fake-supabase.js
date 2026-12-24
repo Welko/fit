@@ -137,6 +137,17 @@ class FakeSupabase {
     if (p === '/rest/v1/rpc/save_plan') return { body: this.savePlan(json().doc) };
     if (p === '/rest/v1/rpc/my_exercise_ids') return { body: db.exercises.filter(e => e.created_by === USER).map(e => e.id) };
     if (p === '/rest/v1/rpc/save_training') throw new HttpError(400, { message: 'not in the fake' });
+    // Plan codes (0023): this.shares maps a code to the plan shared with it.
+    if (p === '/rest/v1/rpc/share_plan') {
+      this.shares ??= new Map();
+      const code = Array.from({ length: 8 }, () => '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random() * 32)]).join('');
+      this.shares.set(code, json().p_plan);
+      return { body: JSON.stringify(code) }; // a JSON string, as PostgREST sends a text result
+    }
+    if (p === '/rest/v1/rpc/import_plan_share') {
+      const code = String(json().p_code).replace(/[^0-9a-z]/gi, '').toUpperCase();
+      return { body: this.shares?.get(code) ?? null };
+    }
     // Watches (0021): a code waiting in this.pairing ({ code, name }), connected ones in this.watches.
     if (p === '/rest/v1/rpc/watch_pair_answer') {
       const { p_code: code, p_allow: allow } = json();

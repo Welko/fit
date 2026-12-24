@@ -149,6 +149,22 @@ export function planToJson(plan) {
   };
 }
 
+/** A code as shown and typed: K7QM-2XPA. */
+export const fmtCode = code => `${code.slice(0, 4)}-${code.slice(4)}`;
+
+/** A code (good for 7 days) others can copy this plan with (0023); the copy has no notes. Needs a connection. */
+export async function sharePlanCode(plan) {
+  const json = planToJson(plan);
+  return call(db.rpc('share_plan', { p_plan: { ...json, note: null, items: json.items.map(i => ({ ...i, note: null })) } }));
+}
+
+/** The plan behind a code, as a draft to save. Throws an error to show (also for no connection). */
+export async function planFromCode(code) {
+  const json = await call(db.rpc('import_plan_share', { p_code: code }));
+  if (!json) throw new Error('No plan with this code. Codes last 7 days.');
+  return planFromJson(json);
+}
+
 const intOrNull = value => (Number.isInteger(value) && value >= 0 ? value : null);
 
 /** A plan draft (not saved) from an exported file. Throws on unknown exercises. */

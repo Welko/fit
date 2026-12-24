@@ -12,12 +12,12 @@ const shareNow = async data => {
  * iOS opens the share sheet only right after a tap. When a file took a while to
  * make, the tap has expired: show a button so the next tap shares it.
  */
-function shareAfterTap(file) {
+function shareAfterTap(file, text) {
   return new Promise((resolve, reject) => {
     openSheet(file.name, '<button class="btn ink wide" data-share>Share</button>', {
       onClick(ev, close) {
         if (!ev.target.closest('[data-share]')) return;
-        shareNow({ files: [file] }).then(resolve, reject);
+        shareNow({ files: [file], ...(text ? { text } : {}) }).then(resolve, reject);
         close('shared');
       },
       onClose: value => { if (value === null) resolve(); },
@@ -25,14 +25,14 @@ function shareAfterTap(file) {
   });
 }
 
-/** The phone's share sheet (send, or save to Files); a download elsewhere. */
-export async function shareFile(file) {
+/** The phone's share sheet (send, or save to Files), with an optional line of text; a download elsewhere. */
+export async function shareFile(file, text) {
   if (navigator.canShare?.({ files: [file] })) {
     try {
-      await shareNow({ files: [file] });
+      await shareNow({ files: [file], ...(text ? { text } : {}) });
     } catch (error) {
       if (error.name !== 'NotAllowedError') throw error;
-      await shareAfterTap(file);
+      await shareAfterTap(file, text);
     }
     return;
   }

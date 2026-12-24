@@ -114,7 +114,6 @@ a.hday:hover { background: var(--field); }
 .zspace.yr { width: 76px; background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in oklab, var(--ink) 9%, transparent) 6px 12px); }
 .zspace + .zcol { border-left-style: dashed; }
 .zyears { position: absolute; top: 134px; left: 50%; color: color-mix(in oklab, var(--ink) 30%, transparent); font: 700 22px var(--cond); white-space: nowrap; transform: translate(-50%, -50%) rotate(-90deg); }
-.zdate .y { color: var(--mute); font-weight: 500; }
 .ztoday { display: block; width: 64px; min-width: 0; color: var(--mute);
   background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in oklab, var(--ink) 4%, transparent) 6px 12px); }
 .ztoday .zplot { display: block; }

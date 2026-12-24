@@ -18,7 +18,7 @@
 // 1yr 2mo): tinted from a week. From a month the trainings move apart; from
 // two months the line across is dashed with a break mark; from a year it stops,
 // and the years show in the space. A last, empty column, Today, has the break
-// since the last training before it. Dates in another year than this one show the year.
+// since the last training before it. The bar on top has the year, so the dates do not.
 //
 // 1 year and Max draw a line through the heaviest set of each training, or,
 // when there are too many for POINT px each, of each week, month, quarter or
@@ -228,11 +228,9 @@ function columnHtml(data, index, exercise, scale) {
   const dots = [...column.dots].map(([v, n]) => `<i class="zdot${n > 1 ? ' n' : ''}" data-v="${v}" style="top:${scale.y(v)}px">${n > 1 ? n : ''}</i>`).join('');
   const t = column.training;
   const older = data.columns[index + 1]?.training; // the one before it (its break)
-  const year = new Date(t.start).getFullYear();
-  const date = fmtDay(t.start) + (year === new Date().getFullYear() ? '' : ` <span class="y">${year}</span>`);
   return `<span class="zitem">${older ? breakHtml(older.start, t.start) : ''}<a class="zcol" href="${hrefOf(t)}" data-k="${keyOf(t)}" data-top="${column.top}" data-break="${older ? breakOf(older.start, t.start).step : ''}">
     <div class="zplot">${dots}</div>
-    <span class="zdate">${date}</span>
+    <span class="zdate">${fmtDay(t.start)}</span>
     <div class="zl">${rowsHtml(column, data, exercise)}</div>
   </a></span>`;
 }

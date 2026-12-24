@@ -10,9 +10,9 @@
 // training's sets as dots at the height of their weight (reps, or time, for
 // exercises without weight); a set and the rows continuing it are one dot at
 // its largest weight, and a number in a dot counts the sets at that weight.
-// A line joins each training's heaviest dot; the axis fits the trainings on
-// screen. Below, the sets as on the training's own page; tapping a column
-// opens it.
+// A line joins each training's heaviest dot; the axis fits the trainings
+// drawn so far, so it changes only when older ones are drawn. Below, the sets
+// as on the training's own page; tapping a column opens it.
 //
 // Between two trainings, a pill says how long the break was (3d, 2wk, 1mo,
 // 1yr 2mo): tinted from a week. From a month the trainings move apart; from
@@ -279,22 +279,17 @@ function mountTrainings(card) {
       return { el, left: r.left - base, right: r.right - base, top: Number(el.dataset.top), gap: el.dataset.break, values };
     });
   };
-  // The axis, from the trainings on screen.
+  // The axis, from the trainings drawn so far: it changes only when older ones are drawn.
   const fit = () => {
-    const from = scroller.scrollLeft;
-    const to = from + scroller.clientWidth;
-    const seen = layout.filter(c => c.right > from && c.left < to);
-    if (!seen.length) return;
-    const next = scaleOf(seen.flatMap(c => c.values), data, PLOT);
-    if (scale && next.lo === scale.lo && next.hi === scale.hi && next.ticks.length === scale.ticks.length) return;
-    scale = next;
+    measure();
+    scale = scaleOf(layout.flatMap(c => c.values), data, PLOT);
     row.querySelectorAll('.zgrid').forEach(line => line.remove());
     row.insertAdjacentHTML('afterbegin', scale.ticks.map(v => `<i class="zgrid" style="top:${TOP + scale.y(v)}px"></i>`).join(''));
     zoom.querySelector('.zaxis').innerHTML = scale.ticks.map(v => `<span style="top:${TOP + scale.y(v)}px">${scale.label(v)}</span>`).join('');
     for (const dot of row.querySelectorAll('.zdot')) dot.style.top = `${scale.y(Number(dot.dataset.v))}px`;
     drawLine(row, layout, scale);
   };
-  measure();
+  fit();
   const shown = target && layout.find(c => c.el.dataset.k === target);
   target = null;
   scroller.scrollLeft = shown ? shown.right - scroller.clientWidth : scroller.scrollWidth; // newest on screen
@@ -304,7 +299,7 @@ function mountTrainings(card) {
     older.hidden = !(scroller.scrollLeft > 2 && scroller.scrollLeft > end - 30); // until the first look left
     // Near the left end: the next older trainings, keeping the ones on screen in place.
     if (scroller.scrollLeft < scroller.clientWidth && drawn < data.columns.length) {
-      const items = itemsOf(data, exercise, scale ?? scaleOf([0], data, PLOT), drawn, drawn + BATCH);
+      const items = itemsOf(data, exercise, scale, drawn, drawn + BATCH);
       drawn += items.length;
       const width = scroller.scrollWidth;
       const first = row.querySelector('.zrun');
@@ -315,10 +310,8 @@ function mountTrainings(card) {
         run.remove();
       }
       scroller.scrollLeft += scroller.scrollWidth - width;
-      measure();
-      scale = null; // drawn again
+      fit();
     }
-    fit();
   };
   scroller.addEventListener('scroll', update, { passive: true });
   update();

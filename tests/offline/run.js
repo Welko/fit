@@ -875,23 +875,32 @@ test("an exercise's progress: a column per training, older ones drawn on the way
   await h.page.waitForSelector('[data-act="favourite"]');
 }, { fake: { trainings: 30 } });
 
-test("the Trainings view's axis fits the trainings on screen", async h => {
+test("the Trainings view's axis fits the trainings drawn so far, and stays while scrolling", async h => {
   await h.open('#/exercises');
-  await h.page.evaluate(async () => { // the older ones heavier
+  await h.page.evaluate(async () => { // the ones in the second batch heavier
     const { state } = await import('./js/data/state.js');
-    for (const t of state.trainings.slice(10)) for (const item of t.items) if (item.exerciseId === 1) for (const s of item.sets) s.weight = 80;
+    for (const t of state.trainings.slice(20)) for (const item of t.items) if (item.exerciseId === 1) for (const s of item.sets) s.weight = 80;
   });
   await h.tap('.exl a[href="#/exercises/1"]');
   await h.page.waitForSelector('.exstats .zcol');
   const axis = () => h.page.$$eval('.zaxis span', s => s.map(x => Number(x.textContent)));
-  const newest = await axis();
-  assert.ok(newest.includes(40) && Math.max(...newest) < 80, `newest: ${newest}`);
+  const dot = () => h.page.$eval('a.zcol >> nth=-1', c => c.querySelector('.zdot').style.top);
+  const first = await axis();
+  assert.ok(first.includes(40) && Math.max(...first) < 80, `the first batch: ${first}`);
+  // Scrolling through what is drawn changes nothing.
+  const at = await dot();
+  await h.page.$eval('.zscroll', s => { s.scrollLeft = s.scrollWidth - s.clientWidth - 300; s.dispatchEvent(new Event('scroll')); });
+  assert.deepEqual(await axis(), first);
+  assert.equal(await dot(), at);
+  // The next batch, heavier, widens it.
   for (let i = 0; i < 5; i++) await h.page.$eval('.zscroll', s => { s.scrollLeft = 0; s.dispatchEvent(new Event('scroll')); });
-  const oldest = await axis();
-  assert.ok(oldest.includes(80) && Math.min(...oldest) > 40, `oldest: ${oldest}`);
-  // The dots and the line follow.
-  const top = await h.page.$eval('a.zcol .zdot', d => parseFloat(d.style.top));
-  assert.ok(top > 14 && top < 196, `a dot inside the plot: ${top}`);
+  const both = await axis();
+  assert.ok(Math.min(...both) <= 40 && Math.max(...both) >= 80, `both batches: ${both}`);
+  const all = await h.page.$$eval('.zdot', d => d.map(x => parseFloat(x.style.top)));
+  assert.ok(all.every(top => top >= 14 && top <= 196), `dots inside the plot: ${all}`);
+  // and stays, back on the newest.
+  await h.page.$eval('.zscroll', s => { s.scrollLeft = s.scrollWidth; s.dispatchEvent(new Event('scroll')); });
+  assert.deepEqual(await axis(), both);
 }, { fake: { trainings: 30 } });
 
 test('progress over many trainings: a point per week, a tapped week shows its heaviest training, and all of them in Trainings', async h => {

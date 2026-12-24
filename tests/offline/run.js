@@ -129,6 +129,42 @@ test('a break goes on when an exercise is added, and ends with its first set', a
   assert.ok(t2[0].sets[1].isBreak);
 });
 
+test('holding a set number and dragging onto an arrow moves the set', async h => {
+  await h.open();
+  await startTraining(h);
+  await addExercise(h, 'Row');
+  await logSet(h, 0, 0, 10, 40);
+  await logSet(h, 0, 1, 8, 45);
+  await logSet(h, 0, 2, 6, 50);
+  await h.page.locator(':focus').blur().catch(() => {});
+  const num = i => h.page.locator(`[data-act="cycle"][data-k="0"][data-i="${i}"]`);
+  const ways = [];
+  const drag = async (i, dy) => {
+    const r = await num(i).boundingBox();
+    await h.page.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
+    await h.page.mouse.down();
+    await h.page.waitForSelector('.mover');
+    ways.push(await h.page.$$eval('.mover-a', a => a.map(x => x.dataset.by).join()));
+    await h.page.mouse.move(r.x + r.width / 2, r.y + r.height / 2 + dy, { steps: 4 });
+    await h.page.mouse.up();
+    await h.page.waitForSelector('.mover', { state: 'detached' });
+  };
+  await drag(1, -40);                              // set 2 onto ▲: it is set 1 now
+  const values = () => h.page.evaluate(async () => (await import('./js/data/state.js')).state.trainings[0].items[0].sets.map(s => s.value));
+  assert.deepEqual(await values(), [8, 10, 6]);
+  await drag(1, 200);                              // let go away from the arrows: nothing moves, and it is no tap
+  assert.deepEqual(await values(), [8, 10, 6]);
+  assert.equal(await num(1).textContent(), '2', 'still a set, not cycled');
+  await drag(0, 40);                               // set 1 onto ▼
+  assert.deepEqual(await values(), [10, 8, 6]);
+  assert.deepEqual(ways, ['-1,1', '-1,1', '1'], 'set 1 only goes down');
+  await h.synced();
+  const sets = h.fake.trainings()[0].training_items[0].sets.sort((a, b) => a.position - b.position);
+  assert.deepEqual(sets.map(s => s.value), [10, 8, 6]);
+  await num(0).click();                            // a tap still changes the row (set 1 → break)
+  assert.equal(await h.page.evaluate(async () => (await import('./js/data/state.js')).state.trainings[0].items[0].sets[0].isBreak), true);
+});
+
 test('a plan shared with a code is imported by typing the code', async h => {
   await h.open('#/plans');
   await h.page.waitForSelector('a[href="#/plans/new"]');

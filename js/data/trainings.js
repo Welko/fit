@@ -24,6 +24,16 @@ export function setNumbers(sets) {
   return sets.map((set, i) => (set.isBreak || (i > 0 && set.continues) ? null : ++n));
 }
 
+/** Moves row i of an exercise one up (by = -1) or down (by = 1). The first row never continues a set before it. */
+export function moveRow(item, i, by) {
+  const j = i + by;
+  if (j < 0 || j >= item.sets.length || !item.sets[i]) return;
+  [item.sets[i], item.sets[j]] = [item.sets[j], item.sets[i]];
+  if (item.sets[0].continues) item.sets[0].continues = false;
+  for (const set of [item.sets[i], item.sets[j]]) delete set.fromBreak;
+  saveSet(item);
+}
+
 /** Tapping a row's number: set → continues the set before (not the first row) → break → set. */
 export function cycleRow(item, i) {
   const set = item.sets[i];

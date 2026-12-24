@@ -95,3 +95,13 @@ input.dialing { -webkit-user-select: none; user-select: none; caret-color: trans
   font: 15px/1.35 Barlow, system-ui, sans-serif; box-shadow: 0 6px 20px rgb(0 0 0 / .2); cursor: pointer; }
 .tip .i { vertical-align: -3px; }
 .tip::after { content: ""; position: absolute; top: 100%; right: 14px; border: 7px solid transparent; border-top-color: var(--ink); }
+
+/* Moving a row (ui/mover.js): hold its number, drag onto an arrow */
+[data-move] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.mover { position: absolute; z-index: 45; width: 46px; border: 1px solid var(--line); border-radius: 14px; background: var(--card);
+  box-shadow: 0 8px 28px rgb(0 0 0 / .28); pointer-events: none; display: flex; flex-direction: column; }
+.mover-a, .mover-n { height: 40px; display: grid; place-items: center; border-radius: 10px; }
+.mover-a { color: var(--mute); }
+.mover-a.on { background: var(--ink); color: var(--bg); }
+.mover-n { color: var(--ink); font: 600 24px var(--cond); background: color-mix(in oklab, var(--ink) 8%, transparent); }
+.set:has(.moving) input { opacity: .35; }

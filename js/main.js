@@ -18,6 +18,7 @@ import { fit } from './ui/grow.js';
 import { fmtSeconds, fmtTyped, parseDuration } from './format.js';
 import './ui/viewer.js';
 import './ui/dial.js';
+import './ui/mover.js';
 
 const app = document.getElementById('app');
 
@@ -260,13 +261,13 @@ bootFromPhone();
 
 /**
  * Re-renders for news from the server, but not while typing (it would close
- * the keyboard), dragging the dial or looking at a sheet: then once that ends.
+ * the keyboard), dragging the dial, moving a row or looking at a sheet: then once that ends.
  */
 let refreshWaiting = false;
 function refreshSoon() {
   if (document.activeElement?.matches('input, textarea')) {
     document.activeElement.addEventListener('blur', () => setTimeout(refreshSoon, 0), { once: true });
-  } else if (document.querySelector('.scrim, .dial, .viewer')) {
+  } else if (document.querySelector('.scrim, .dial, .mover, .viewer')) {
     if (!refreshWaiting) {
       refreshWaiting = true;
       setTimeout(() => {

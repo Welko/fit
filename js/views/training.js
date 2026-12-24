@@ -6,7 +6,7 @@ import { fmtTarget, remainingItems } from '../data/plans.js';
 import { syncLabel } from '../data/sync.js';
 import {
   addExercise, addSet, archiveTraining, dropEmptyExercises, loggedSets, endBreaks, finishTraining, isRunningBreak, isRunningExercise, setNumbers,
-  lastEndedBreak, resumeBreak, logSet, cycleRow, addBreakAt,
+  lastEndedBreak, resumeBreak, logSet, cycleRow, moveRow, addBreakAt,
   removeItem, removeSet, saveEnd, saveItem, saveSet, saveStart, saveTrainingNote, setPrevWeek, setTrainingPlan, startBreak,
 } from '../data/trainings.js';
 import { previousSets } from '../stats.js';
@@ -43,12 +43,20 @@ function noteInput(item, k) {
   return `<textarea class="note grow" rows="1" data-k="${k}" data-field="note" placeholder="Short note" maxlength="500">${esc(item.note)}</textarea>`;
 }
 
+/** Which way a row can be moved (js/ui/mover.js): among the rows, not past the empty one at the end. */
+function moveWays(item, i) {
+  const up = i > 0 && i < item.sets.length;
+  const down = i < item.sets.length - 1;
+  return up && down ? 'both' : up ? 'up' : down ? 'down' : '';
+}
+
 function setRow(training, item, k, i) {
   const set = item.sets[i];
   const field = name => `data-k="${k}" data-i="${i}" data-field="${name}"`;
+  const ways = moveWays(item, i);
   if (set?.isBreak) {
     return `<div class="set brow">
-    <button class="num i" data-act="cycle" ${field('cycle')} aria-label="Break. Tap to make it a set">${icon('pause', 16)}</button>
+    <button class="num i" data-act="cycle" data-move="${ways}" ${field('cycle')} aria-label="Break. Tap to make it a set">${icon('pause', 16)}</button>
     <input inputmode="numeric" ${field('value')} data-duration data-dial="time" value="${set.value === null ? '' : fmtSeconds(set.value)}" aria-label="Break">
     <span class="u"></span>
   </div>`;
@@ -67,7 +75,7 @@ function setRow(training, item, k, i) {
   const fill = target?.min ?? target?.max ?? last?.value ?? '';
   const number = set ? setNumbers(item.sets)[i] ?? '' : '';
   const numberCell = set
-    ? `<button class="num i" data-act="cycle" ${field('cycle')} aria-label="${set.continues ? 'Continues the set before' : 'Set'}. Tap to change">${number}</button>`
+    ? `<button class="num i" data-act="cycle" data-move="${ways}" ${field('cycle')} aria-label="${set.continues ? 'Continues the set before' : 'Set'}. Tap to change">${number}</button>`
     : '<span class="num i"></span>';
   return `<div class="set">
     ${numberCell}
@@ -235,6 +243,21 @@ export function leave() {
   if (!training || training.end === null) return;
   if (training.items.some(item => item.kind === 'exercise' && !loggedSets(item).length)) dropEmptyExercises(training);
 }
+
+// Holding a row's number and dragging onto ▲ or ▼ moves the row (js/ui/mover.js).
+// Rows change in place as sets are typed, so the ways are worked out on holding.
+document.addEventListener('movestart', ev => {
+  const el = ev.target.closest?.('.ex [data-act="cycle"]');
+  const item = el && itemOf(el);
+  if (item) el.dataset.move = moveWays(item, Number(el.dataset.i));
+});
+document.addEventListener('move', ev => {
+  const el = ev.target.closest?.('.ex [data-act="cycle"]');
+  const item = el && itemOf(el);
+  if (!item) return;
+  moveRow(item, Number(el.dataset.i), ev.detail.by);
+  refresh();
+});
 
 /** A plan name too long for its button fades out at the end. */
 export function mount(root) {
